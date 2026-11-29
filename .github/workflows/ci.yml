@@ -2,7 +2,7 @@ name: ci
 
 # GitHub Free bills every job rounded up to a whole minute, and this repo is
 # developed as stacked PRs, so one rebase re-runs CI on the whole stack. To keep
-# that cheap: few jobs (each repeats checkout, setup-go and setup-task), no runs
+# that cheap: few jobs (each repeats checkout and setup), no runs
 # for drafts, and push-to-main runs only to warm the tool cache (merged.yml
 # re-tests a merge only when its content differs from what the PR already
 # tested).
@@ -12,9 +12,9 @@ on:
     # the PR below it merges, and that does not fire `synchronize`. It also
     # fires for title and body edits, which every job skips (see `if` below).
     types: [opened, synchronize, reopened, ready_for_review, edited]
-  # Only when the tool cache key inputs change. PR runs save caches scoped to
-  # their own PR, so without a main run every new PR rebuilds the tools from
-  # source; this run saves them where every PR can restore them.
+  # Only when the tool inputs change (go.mod, mise.toml). PR runs save caches
+  # scoped to their own PR, so without a main run every new PR reinstalls the
+  # tools; this run saves them where every PR can restore them.
   push:
     branches: [main]
     paths: [go.mod, mise.toml]
@@ -38,15 +38,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # One job for every static check: each extra job would repeat checkout,
-  # setup-go and setup-task and bill another rounded-up minute.
+  # One job for every static check: each extra job would repeat checkout, setup
+  # and the prek run, and bill another rounded-up minute.
   checks:
     name: checks
     # Skip drafts, and `edited` events that did not retarget the PR.
     if: ${{ !github.event.pull_request.draft && (github.event.action != 'edited' || github.event.changes.base) }}
     runs-on: ubuntu-24.04-arm
-    # Under a minute with a warm ./bin cache; a cold one rebuilds every tool
-    # from source. Well past either means the run hung.
+    # Under a minute with warm tool caches; a cold one installs every pinned
+    # tool. Well past either means the run hung.
     timeout-minutes: 15
     permissions:
       contents: read
@@ -56,34 +56,18 @@ jobs:
           persist-credentials: false
           # Empty on pull_request, which checks out the default ref.
           ref: ${{ inputs.ref }}
-      - uses: actions/setup-go@v7.0.0
-        id: setup-go
+      # Installs the tools pinned in mise.toml (Go from go.mod, prek, and the
+      # Go tools) and caches them.
+      - uses: zendern/gha-shared/setup@v3
         with:
           go-version-file: go.mod
-      - uses: $/.github/actions/setup-task
-      # The tool pins live in mise.toml and go.mod. A bumped pin in either
-      # changes the key and rebuilds the cache.
-      - uses: actions/cache@v5.1.0
-        with:
-          path: bin
-          key: tools-checks-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.mod', 'mise.toml') }}
-      # The prek pin in mise.toml is the one source for the prek version.
-      - name: Read the prek version
-        id: prek-version
-        run: |
-          version="$(sed -n 's/^prek = "\(.*\)"$/\1/p' mise.toml)"
-          [ -n "$version" ] || { echo "PREK_VERSION not found in mise.toml" >&2; exit 1; }
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
       # Every pre-commit hook, exactly as it runs locally: file hygiene,
       # gofumpt and golangci-lint (via mise), zizmor, the workflow lockfile
-      # coverage check, and the shared no-latest-runners hook. The token turns
-      # on zizmor's online audits.
-      - name: Run prek hooks
-        uses: j178/prek-action@v3.0.2
-        env:
-          GH_TOKEN: ${{ github.token }}
+      # coverage check, and the shared no-latest-runners hook. checks runs prek
+      # itself; the token turns on zizmor's online audits.
+      - uses: zendern/gha-shared/checks@v3
         with:
-          prek-version: ${{ steps.prek-version.outputs.version }}
+          token: ${{ github.token }}
       # Checks .github/workflows/actions.lock against GitHub, as the runner
       # does. Manual-stage hook: it needs the token, so commits stay offline.
       - name: Verify the workflow lockfile
@@ -110,17 +94,9 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ inputs.ref }}
-      - uses: actions/setup-go@v7.0.0
-        id: setup-go
+      - uses: zendern/gha-shared/setup@v3
         with:
           go-version-file: go.mod
-      - uses: $/.github/actions/setup-task
-      # Separate key from the checks job: both save ./bin at the end, and a
-      # shared key would keep only whichever job saved first.
-      - uses: actions/cache@v5.1.0
-        with:
-          path: bin
-          key: tools-test-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.mod', 'mise.toml') }}
       # Race tests with a coverage profile, gated by .testcoverage.yml.
       - run: mise run cover
 
