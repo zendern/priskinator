@@ -9,19 +9,19 @@ Design decisions live in [`docs/adr/`](docs/adr/README.md).
 
 ## Development
 
-Requirements: Go (see `go.mod`), [Task](https://taskfile.dev), and [prek](https://prek.j178.dev). See [CONTRIBUTING](CONTRIBUTING.md) for versions and setup. Linters and other Go tools are installed at pinned versions into `./bin` on first use.
+Requirements: Go (see `go.mod`), [mise](https://mise.jdx.dev), and [prek](https://prek.j178.dev). See [CONTRIBUTING](CONTRIBUTING.md) for versions and setup. Linters and other Go tools are installed by mise at the versions pinned in `mise.toml`.
 
 ```sh
-task test       # go test with the race detector
-task lint       # golangci-lint
-task fmt        # gofumpt
-task check      # fmt-check, lint, test with coverage thresholds
-task cover      # tests with the coverage gate (.testcoverage.yml)
-task imports    # import boundary rules only (also part of lint)
-task mutate     # mutation testing with gremlins (slow; mutate-diff BASE=<ref> for changed packages)
-task vuln       # govulncheck
-task licenses   # dependency license check
-task build      # ./bin/priskinator
+mise run test       # go test with the race detector
+mise run lint       # golangci-lint
+mise run fmt        # gofumpt
+mise run check      # fmt-check, lint, test with coverage thresholds
+mise run cover      # tests with the coverage gate (.testcoverage.yml)
+mise run imports    # import boundary rules only (also part of lint)
+mise run mutate     # mutation testing with gremlins (slow; BASE=<ref> mise run mutate-diff for changed packages)
+mise run vuln       # govulncheck
+mise run licenses   # dependency license check
+mise run build      # ./bin/priskinator
 ```
 
 Layout:

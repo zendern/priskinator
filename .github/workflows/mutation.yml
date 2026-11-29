@@ -58,7 +58,7 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: task mutate-diff BASE="$BASE_SHA"
+        run: BASE="$BASE_SHA" mise run mutate-diff
       - name: Mutate the whole module
         if: github.event_name != 'pull_request'
-        run: task mutate
+        run: mise run mutate
