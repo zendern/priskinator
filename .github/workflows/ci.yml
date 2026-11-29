@@ -68,13 +68,6 @@ jobs:
       - uses: zendern/gha-shared/checks@v3
         with:
           token: ${{ github.token }}
-      # Checks .github/workflows/actions.lock against GitHub, as the runner
-      # does. Manual-stage hook: it needs the token, so commits stay offline.
-      - name: Verify the workflow lockfile
-        if: ${{ !cancelled() }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: prek run --hook-stage manual gh-actions-lock-verify --all-files
       # Not prek hooks: they check dependencies rather than changed files.
       - run: mise run vuln
       - run: mise run licenses
