@@ -7,7 +7,6 @@
 # toolchain, so they can analyze this module.
 go = "1.27.0"
 
-# renovate: datasource=github-releases depName=j178/prek extractVersion=^v(?<version>.+)$
 prek = "0.5.10"
 
 # renovate: datasource=go depName=github.com/golangci/golangci-lint/v2/cmd/golangci-lint
