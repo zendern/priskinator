@@ -17,7 +17,7 @@ on:
   # source; this run saves them where every PR can restore them.
   push:
     branches: [main]
-    paths: [go.mod, Taskfile.yml]
+    paths: [go.mod, mise.toml]
   # Called by merged.yml to test a merge commit that was not already tested.
   workflow_call:
     inputs:
@@ -61,23 +61,21 @@ jobs:
         with:
           go-version-file: go.mod
       - uses: $/.github/actions/setup-task
-      # The tools are built from source into ./bin (see Taskfile.yml). Restoring
-      # ./bin lets Task's status check in go-install see the right module
-      # version and Go toolchain and skip the build. A bumped pin in
-      # Taskfile.yml, go.mod or the Go version changes the key and rebuilds.
+      # The tool pins live in mise.toml and go.mod. A bumped pin in either
+      # changes the key and rebuilds the cache.
       - uses: actions/cache@v5.1.0
         with:
           path: bin
-          key: tools-checks-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.mod', 'Taskfile.yml') }}
-      # PREK_VERSION in Taskfile.yml is the one source for the prek version.
+          key: tools-checks-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.mod', 'mise.toml') }}
+      # The prek pin in mise.toml is the one source for the prek version.
       - name: Read the prek version
         id: prek-version
         run: |
-          version="$(sed -n 's/^  PREK_VERSION: *//p' Taskfile.yml)"
-          [ -n "$version" ] || { echo "PREK_VERSION not found in Taskfile.yml" >&2; exit 1; }
+          version="$(sed -n 's/^prek = "\(.*\)"$/\1/p' mise.toml)"
+          [ -n "$version" ] || { echo "PREK_VERSION not found in mise.toml" >&2; exit 1; }
           echo "version=${version}" >> "$GITHUB_OUTPUT"
       # Every pre-commit hook, exactly as it runs locally: file hygiene,
-      # gofumpt and golangci-lint (via Task), zizmor, the workflow lockfile
+      # gofumpt and golangci-lint (via mise), zizmor, the workflow lockfile
       # coverage check, and the shared no-latest-runners hook. The token turns
       # on zizmor's online audits.
       - name: Run prek hooks
@@ -94,8 +92,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: prek run --hook-stage manual gh-actions-lock-verify --all-files
       # Not prek hooks: they check dependencies rather than changed files.
-      - run: task vuln
-      - run: task licenses
+      - run: mise run vuln
+      - run: mise run licenses
 
   # Stays its own job so it runs in parallel with the checks. Tests run on every
   # PR, stacked ones included.
@@ -122,9 +120,9 @@ jobs:
       - uses: actions/cache@v5.1.0
         with:
           path: bin
-          key: tools-test-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.mod', 'Taskfile.yml') }}
+          key: tools-test-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.mod', 'mise.toml') }}
       # Race tests with a coverage profile, gated by .testcoverage.yml.
-      - run: task cover
+      - run: mise run cover
 
   # The one check to require. A job that needs a failed job is skipped, which
   # reads as neither pass nor fail; always() plus alls-green turns checks and
