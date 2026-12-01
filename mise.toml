@@ -9,7 +9,7 @@ go = "1.27.0"
 
 prek = "0.5.10"
 "aqua:cli/cli" = "2.106.0"
-"aqua:jqlang/jq" = "1.8.1"
+"aqua:jqlang/jq" = "1.8.2"
 
 # renovate: datasource=go depName=github.com/golangci/golangci-lint/v2/cmd/golangci-lint
 "go:github.com/golangci/golangci-lint/v2/cmd/golangci-lint" = "v2.14.0"
