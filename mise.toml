@@ -1,6 +1,5 @@
 [settings]
 locked = true
-lockfile = true
 
 # Tools and tasks for priskinator (https://mise.jdx.dev). `mise install` installs
 # every pinned tool; `mise tasks ls` lists the tasks; `mise run <task>` runs one.
