@@ -1,5 +1,5 @@
-# Mutation testing with gremlins (https://gremlins.dev), run by `task mutate`
-# (whole module) and `task mutate-diff` (packages changed since a base). Both fail
+# Mutation testing with gremlins (https://gremlins.dev), run by `mise run mutate`
+# (whole module) and `mise run mutate-diff` (packages changed since a base). Both fail
 # when a threshold is missed.
 unleash:
   # Efficacy: killed / (killed + lived). Mutant coverage: mutants some test

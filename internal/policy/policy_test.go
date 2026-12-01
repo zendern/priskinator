@@ -54,7 +54,7 @@ func TestDefaultsPathExamples(t *testing.T) {
 		"G3.lint-config":      {"**/.golangci.y*ml", "**/eslint.config.*"},
 		"G4.hook-managers":    {"**/.pre-commit-config.yaml", "**/lefthook.yml", ".husky/**"},
 		"G5.test-harness":     {"**/conftest.py", "**/jest.config.*"},
-		"G6.build-scripts":    {"**/Makefile", "**/Taskfile.y*ml", "**/package.json"},
+		"G6.build-scripts":    {"**/Makefile", "**/Taskfile.y*ml", "**/mise.toml", "**/.mise/tasks/**", "**/package.json"},
 		"G7.security-paths":   {"**/auth/**"},
 		"G8.registry-config":  {"**/.npmrc"},
 		"G10.oversize-file":   nil,

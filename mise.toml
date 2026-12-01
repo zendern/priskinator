@@ -1,0 +1,125 @@
+# Tools and tasks for priskinator (https://mise.jdx.dev). `mise install` installs
+# every pinned tool; `mise tasks ls` lists the tasks; `mise run <task>` runs one.
+# Renovate bumps the pins below through the shared preset (see renovate.json).
+[settings]
+locked = true
+
+[tools]
+# Must match the `go` line in go.mod. The Go tools below are built with this
+# toolchain, so they can analyze this module.
+go = "1.27.0"
+
+prek = "0.5.10"
+"aqua:cli/cli" = "2.106.0"
+"aqua:jqlang/jq" = "1.8.2"
+
+# renovate: datasource=go depName=github.com/golangci/golangci-lint/v2/cmd/golangci-lint
+"go:github.com/golangci/golangci-lint/v2/cmd/golangci-lint" = "v2.14.0"
+# renovate: datasource=go depName=mvdan.cc/gofumpt
+"go:mvdan.cc/gofumpt" = "v0.12.0"
+# renovate: datasource=go depName=golang.org/x/vuln/cmd/govulncheck
+"go:golang.org/x/vuln/cmd/govulncheck" = "v1.9.0"
+# renovate: datasource=go depName=github.com/google/go-licenses/v2
+"go:github.com/google/go-licenses/v2" = "v2.0.1"
+# renovate: datasource=go depName=github.com/vladopajic/go-test-coverage/v2
+"go:github.com/vladopajic/go-test-coverage/v2" = "v2.20.0"
+# renovate: datasource=go depName=github.com/go-gremlins/gremlins/cmd/gremlins
+"go:github.com/go-gremlins/gremlins/cmd/gremlins" = "v0.6.0"
+
+[tasks.default]
+description = "Format check, lint, and test with coverage thresholds"
+depends = ["check"]
+
+[tasks.build]
+description = "Build ./bin/priskinator"
+run = '''
+version="$(git describe --tags --always --dirty 2>/dev/null || echo dev)"
+go build -trimpath -ldflags "-s -w -X main.version=${version}" -o bin/priskinator ./cmd/priskinator
+'''
+
+[tasks.test]
+description = "Run tests with the race detector"
+run = "go test -race -count=1 ./..."
+
+[tasks.cover]
+description = "Run tests with coverage and enforce the thresholds in .testcoverage.yml"
+run = [
+  "go test -race -count=1 -covermode=atomic -coverprofile=coverage.out ./...",
+  "go-test-coverage --config=.testcoverage.yml",
+]
+
+[tasks.mutate]
+description = "Mutation test the module with gremlins (slow, so not part of check)"
+run = 'scripts/gremlins.sh gremlins . "$@"'
+
+[tasks.mutate-diff]
+description = "Mutation test each package with Go changes since BASE (default origin/main), test-only changes included"
+run = '''
+base="${BASE:-origin/main}"
+found=0
+for dir in $(git diff --name-only "${base}...HEAD" -- '*.go' | xargs -r -n1 dirname | sort -u); do
+  # Skip deleted packages, test-only directories, and files excluded
+  # from every build (such as the ruleguard rules in tools/lint).
+  # The template is spelled with printf octal escapes (\173 is "{", \175 is "}")
+  # so mise does not try to render it as a tera template.
+  [ "$(go list -f "$(printf '\173\173len .GoFiles\175\175')" "./$dir" 2>/dev/null || echo 0)" != 0 ] || continue
+  found=1
+  echo "==> mutating ./$dir"
+  scripts/gremlins.sh gremlins "./$dir"
+done
+if [ "$found" = 0 ]; then
+  echo "No Go packages changed since ${base}."
+fi
+'''
+
+[tasks.imports]
+description = "Check import boundaries only (the depguard rules in .golangci.yml; lint runs them too)"
+run = "golangci-lint run --enable-only depguard ./..."
+
+[tasks.lint]
+description = "Run golangci-lint"
+run = "golangci-lint run ./..."
+
+[tasks.fmt]
+description = "Format Go code with gofumpt"
+run = "gofumpt -w ."
+
+[tasks.fmt-check]
+description = "Fail if any Go file needs gofumpt"
+run = '''
+out="$(gofumpt -l .)"
+if [ -n "$out" ]; then echo "gofumpt needed:"; echo "$out"; exit 1; fi
+'''
+
+[tasks.vuln]
+description = "Check dependencies for known vulnerabilities"
+run = "govulncheck ./..."
+
+[tasks.licenses]
+description = "Check dependency licenses against the allow list"
+run = "go-licenses check ./... --allowed_licenses=Apache-2.0,MIT,BSD-2-Clause,BSD-3-Clause,ISC"
+
+[tasks.deps]
+description = "Install the gh-actions-lock extension at the version pinned here."
+run = "gh extension remove actions-lock || true; gh extension install github/gh-actions-lock --pin v0.5.1"
+
+[tasks.lock]
+description = "Regenerate .github/workflows/actions.lock after editing a `uses:` line."
+depends = ["deps"]
+run = "gh actions-lock"
+
+[tasks.check]
+description = "Format check, lint, and test with coverage thresholds"
+run = [{ task = "fmt-check" }, { task = "lint" }, { task = "cover" }]
+
+[tasks.hooks]
+description = "Run every pre-commit hook"
+run = "prek run --all-files"
+
+[tasks.tools]
+description = "Install every pinned tool (mise install)"
+run = "mise install"
+
+[tasks.clean]
+description = "Remove ./bin"
+run = "rm -rf bin"
