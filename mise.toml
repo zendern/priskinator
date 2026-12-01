@@ -1,9 +1,8 @@
-[settings]
-locked = true
-
 # Tools and tasks for priskinator (https://mise.jdx.dev). `mise install` installs
 # every pinned tool; `mise tasks ls` lists the tasks; `mise run <task>` runs one.
 # Renovate bumps the pins below through the shared preset (see renovate.json).
+[settings]
+locked = true
 
 [tools]
 # Must match the `go` line in go.mod. The Go tools below are built with this
