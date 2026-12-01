@@ -58,14 +58,14 @@ jobs:
           ref: ${{ inputs.ref }}
       # Installs the tools pinned in mise.toml (Go from go.mod, prek, and the
       # Go tools) and caches them.
-      - uses: zendern/gha-shared/setup@v3
+      - uses: zendern/gha-shared/setup@v3.0.0
         with:
           go-version-file: go.mod
       # Every pre-commit hook, exactly as it runs locally: file hygiene,
       # gofumpt and golangci-lint (via mise), zizmor, the workflow lockfile
       # coverage check, and the shared no-latest-runners hook. checks runs prek
       # itself; the token turns on zizmor's online audits.
-      - uses: zendern/gha-shared/checks@v3
+      - uses: zendern/gha-shared/checks@v3.0.0
         with:
           token: ${{ github.token }}
       # Not prek hooks: they check dependencies rather than changed files.
@@ -87,7 +87,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ inputs.ref }}
-      - uses: zendern/gha-shared/setup@v3
+      - uses: zendern/gha-shared/setup@v3.0.0
         with:
           go-version-file: go.mod
       # Race tests with a coverage profile, gated by .testcoverage.yml.
