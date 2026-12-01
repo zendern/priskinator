@@ -8,6 +8,8 @@
 go = "1.27.0"
 
 prek = "0.5.10"
+"aqua:cli/cli" = "2.106.0"
+"aqua:jqlang/jq" = "1.8.1"
 
 # renovate: datasource=go depName=github.com/golangci/golangci-lint/v2/cmd/golangci-lint
 "go:github.com/golangci/golangci-lint/v2/cmd/golangci-lint" = "v2.14.0"
@@ -95,8 +97,13 @@ run = "govulncheck ./..."
 description = "Check dependency licenses against the allow list"
 run = "go-licenses check ./... --allowed_licenses=Apache-2.0,MIT,BSD-2-Clause,BSD-3-Clause,ISC"
 
+[tasks.deps]
+description = "Install the gh-actions-lock extension at the version pinned here."
+run = "gh extension install github/gh-actions-lock --pin v0.5.1 --force"
+
 [tasks.lock]
-description = "Regenerate .github/workflows/actions.lock after editing a `uses:` line"
+description = "Regenerate .github/workflows/actions.lock after editing a `uses:` line."
+depends = ["deps"]
 run = "gh actions-lock"
 
 [tasks.check]
