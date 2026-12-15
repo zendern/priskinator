@@ -124,7 +124,7 @@ jobs:
           path: bin
           key: tools-test-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.mod', 'Taskfile.yml') }}
       # Race tests with a coverage profile, gated by .testcoverage.yml.
-      - run: task cover
+      - run: task all-tests
 
   # The one check to require. A job that needs a failed job is skipped, which
   # reads as neither pass nor fail; always() plus alls-green turns checks and
