@@ -62,6 +62,14 @@ tasks:
       - "{{.BIN}}/gotestsum --format testname -- -race -count=1 -covermode=atomic -coverprofile=coverage.out ./..."
       - "{{.BIN}}/go-test-coverage --config=.testcoverage.yml"
 
+  # Every test suite in the repo: the pre-push hook and CI's go-test job both
+  # run this, so a new suite only needs adding here. One suite (cover) today;
+  # list more under cmds.
+  all-tests:
+    desc: Run every test suite (cover)
+    cmds:
+      - task: cover
+
   mutate:
     desc: Mutation test the module with gremlins (slow, so not part of check)
     deps: [tool:gremlins]
@@ -134,11 +142,11 @@ tasks:
       - gh actions-lock
 
   check:
-    desc: Format check, lint, and test with coverage thresholds
+    desc: Format check, lint, and every test suite (all-tests)
     cmds:
       - task: fmt-check
       - task: lint
-      - task: cover
+      - task: all-tests
 
   tools:
     desc: Install the pinned Go tools into ./bin

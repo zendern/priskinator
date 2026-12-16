@@ -15,8 +15,9 @@ Requirements: Go (see `go.mod`), [Task](https://taskfile.dev), and [prek](https:
 task test       # go test with the race detector
 task lint       # golangci-lint
 task fmt        # gofumpt
-task check      # fmt-check, lint, test with coverage thresholds
+task check      # fmt-check, lint, all-tests
 task cover      # tests with the coverage gate (.testcoverage.yml)
+task all-tests  # every test suite (the pre-push hook and CI)
 task imports    # import boundary rules only (also part of lint)
 task mutate     # mutation testing with gremlins (slow; mutate-diff BASE=<ref> for changed packages)
 task vuln       # govulncheck
