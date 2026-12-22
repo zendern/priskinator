@@ -196,6 +196,11 @@ version = "1.9.0"
 backend = "go:golang.org/x/vuln/cmd/govulncheck"
 specifiers = ["v1.9.0"]
 
+[[tools."go:gotest.tools/gotestsum"]]
+version = "1.13.0"
+backend = "go:gotest.tools/gotestsum"
+specifiers = ["v1.13.0"]
+
 [[tools."go:mvdan.cc/gofumpt"]]
 version = "0.12.0"
 backend = "go:mvdan.cc/gofumpt"

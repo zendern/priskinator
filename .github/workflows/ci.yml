@@ -86,8 +86,8 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           go-version-file: go.mod
-      # Race tests with a coverage profile, gated by .testcoverage.yml.
-      - run: mise run cover
+      # Every test suite: today, race tests with the .testcoverage.yml gate.
+      - run: mise run all-tests
 
   # The one check to require. A job that needs a failed job is skipped, which
   # reads as neither pass nor fail; always() plus alls-green turns checks and
