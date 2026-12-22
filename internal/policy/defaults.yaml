@@ -150,6 +150,7 @@ triggers:
       - "**/Taskfile.dist.y*ml"
       - "**/mise.toml"
       - "**/.mise.toml"
+      - "**/.mise/tasks/**"
       - "**/package.json"
       - "scripts/ci/**"
     reviewers: [platform]

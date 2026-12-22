@@ -34,27 +34,27 @@ repos:
       - id: conventional-pre-commit
         stages: [commit-msg]
 
-  # Same commands CI runs, through the Taskfile, so tool versions stay pinned in
+  # Same commands CI runs, through mise, so tool versions stay pinned in
   # one place. Hooks with the same priority run in parallel.
   - repo: local
     hooks:
       - id: gofumpt
         name: gofumpt
-        entry: task fmt-check
+        entry: mise run fmt-check
         language: system
         types: [go]
         pass_filenames: false
         priority: 10
       - id: golangci-lint
         name: golangci-lint
-        entry: task lint
+        entry: mise run lint
         language: system
         types: [go]
         pass_filenames: false
         priority: 10
       - id: go-test
         name: go test with coverage thresholds
-        entry: task cover
+        entry: mise run cover
         language: system
         types: [go]
         pass_filenames: false
