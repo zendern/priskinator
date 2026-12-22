@@ -17,10 +17,12 @@ prek = "0.5.10"
 gh = "2.106.0"
 # jq reads the gremlins report in scripts/gremlins.sh.
 "aqua:jqlang/jq" = "1.8.2"
+# arbitre lints the workflows: actionlint's checks and zizmor's audits in one.
+# The GitHub backend: mise 2026.12.9 has no registry entry for it yet.
+"github:jdx/arbitre" = "3.1.0"
 # The Go tools below are built by `go install` with the go tool above
 # (GOTOOLCHAIN=local, see [env]): tools built with an older Go refuse to
 # analyze this module.
-"go:mvdan.cc/gofumpt" = "v0.12.0"
 "go:golang.org/x/vuln/cmd/govulncheck" = "v1.9.0"
 "go:github.com/google/go-licenses/v2" = "v2.0.1"
 "go:github.com/vladopajic/go-test-coverage/v2" = "v2.20.0"
@@ -93,19 +95,16 @@ description = "Check import boundaries only (the depguard rules in .golangci.yml
 run = "golangci-lint run --enable-only depguard ./..."
 
 [tasks.lint]
-description = "Run golangci-lint"
-run = "golangci-lint run ./..."
+description = "Verify .golangci.yml, then run golangci-lint"
+run = ["golangci-lint config verify", "golangci-lint run ./..."]
 
 [tasks.fmt]
-description = "Format Go code with gofumpt"
-run = "gofumpt -w ."
+description = "Format Go code (gofumpt and goimports, via golangci-lint)"
+run = "golangci-lint fmt"
 
 [tasks.fmt-check]
-description = "Fail if any Go file needs gofumpt"
-run = '''
-out="$(gofumpt -l .)"
-if [ -n "$out" ]; then echo "gofumpt needed:"; echo "$out"; exit 1; fi
-'''
+description = "Fail if any Go file needs mise run fmt"
+run = "golangci-lint fmt --diff"
 
 [tasks.vuln]
 description = "Check dependencies for known vulnerabilities"

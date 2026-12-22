@@ -6,15 +6,15 @@
 - **Tests first.** Write the test or golden fixture (`internal/fixture`) before the implementation.
 - **Signed, conventional commits.** Every commit is signed and follows [Conventional Commits](https://www.conventionalcommits.org/) (`feat(policy): add layering`). The `commit-msg` hook ([conventional-pre-commit](https://github.com/compilerla/conventional-pre-commit)) checks the format.
 - **Small, atomic commits.** One logical change per commit.
-- **Pinned dependencies.** Check for the latest release before adding or bumping a dependency. Workflows reference GitHub Actions by tag, and `.github/workflows/actions.lock` pins each tag to a commit SHA (a workflow lockfile that `gh actions-lock` writes). After editing a `uses:` line, run `mise run actions-lock` and commit the lockfile; the `gh-actions-lock-verify-local` hook fails a commit that leaves it out of date, and CI also checks it against GitHub. Renovate updates tags and regenerates the lockfile. Pin runner images to a specific version (`ubuntu-24.04`), never `ubuntu-latest`. Give every workflow job a `timeout-minutes`, so a hung run is cancelled long before GitHub's 6-hour default. A job that calls a reusable workflow (`uses:`) can't set one; the called workflow's jobs carry the limits instead. The shared `no-latest-runners` and `require-timeouts` hooks check both.
+- **Pinned dependencies.** Check for the latest release before adding or bumping a dependency. Workflows reference GitHub Actions by tag, and `.github/workflows/actions.lock` pins each tag to a commit SHA (a workflow lockfile that `gh actions-lock` writes). After editing a `uses:` line, run `mise run actions-lock` and commit the lockfile; the `gh-actions-lock-verify-local` hook fails a commit that leaves it out of date, and CI also checks it against GitHub. Renovate updates tags and regenerates the lockfile. Pin runner images to a specific version (`ubuntu-26.04-arm`), never `ubuntu-latest`. Give every workflow job a `timeout-minutes`, so a hung run is cancelled long before GitHub's 6-hour default. A job that calls a reusable workflow (`uses:`) can't set one; the called workflow's jobs carry the limits instead. The shared `no-latest-runners` and `require-timeouts` hooks check both.
 
 ## Setup
 
 1. Install [mise](https://mise.jdx.dev). It installs everything else, Go included, at the versions pinned in `mise.toml` and checked against `mise.lock`.
-2. Run `mise run setup` once per clone. It installs the tools, then the hooks in `.pre-commit-config.yaml` (prek installs zizmor itself, at the version the hook pins):
-   - pre-commit: file hygiene checks built into prek, then `gofumpt`, `golangci-lint`, `zizmor` on changed workflows, and the offline workflow lockfile check, in parallel
+2. Run `mise run setup` once per clone. It installs the tools, then the hooks in `.pre-commit-config.yaml`:
+   - pre-commit: file hygiene checks built into prek, then secret scanning, `golangci-lint` (lint and format), `go mod tidy`, `govulncheck`, `go-licenses`, `arbitre` and the shared [pre-commit-hooks](https://github.com/zendern/pre-commit-hooks) on workflows, and shell checks
    - commit-msg: Conventional Commits check
-   - pre-push: `mise run all-tests` (every test suite: today, tests plus the coverage gate)
+   - pre-push: rejects unsigned commits and pushes to `main`, then `mise run all-tests` (every test suite: today, tests plus the coverage gate)
 3. Run `mise run check` while you work. `mise tasks ls` shows every task.
 
 The Go tools are built with the pinned Go, so they can analyze this module. `mise.toml` sets `locked = true`, so a tool missing from `mise.lock` fails instead of installing unchecked: after changing a pin, run `mise lock` and commit `mise.lock` too. Renovate does both. Keep the `go` pin at or above the `go` line in `go.mod`, because Go won't download a newer toolchain on its own here.
