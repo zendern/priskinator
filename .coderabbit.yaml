@@ -10,6 +10,11 @@ reviews:
     # Reviews are limited on the free OSS plan, so don't spend one on every PR and push. When a PR (draft or not) is
     # ready, tick "Trigger review" in CodeRabbit's comment on it, or comment `@coderabbitai review`.
     enabled: false
+    # Nothing below applies while enabled is false. It keeps review use low if automatic reviews are turned back on.
+    drafts: false # wait until the PR is ready
+    auto_incremental_review: false # one review per PR, not one per push
+    base_branches: [".*"] # stacked PRs too, not only PRs into main
+    ignore_usernames: ["renovate[bot]"]
   finishing_touches:
     docstrings:
       enabled: false # if we wanted AI to generate docstrings, it would be via CLI, not in the GitHub interface
