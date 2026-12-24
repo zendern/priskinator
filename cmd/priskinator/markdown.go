@@ -27,11 +27,12 @@ const docsURL = "https://github.com/zendern/priskinator/blob/main/docs/verdict.m
 func markdown(v verdict.Verdict) string {
 	var b strings.Builder
 	// The card shows the risk level, with alt text for when it doesn't load, so
-	// only a failed evaluation, which has no card, gets a heading.
-	if !cardRisks[v.Risk] || v.Evaluation == verdict.EvaluationError {
+	// only a failed evaluation or a score with no thresholds, which have no
+	// card, gets a heading.
+	name, ok := cardName(v.Risk, v.Score, v.HumanReview == verdict.HumanReviewRequired)
+	if !ok || !cardRisks[v.Risk] || v.Evaluation == verdict.EvaluationError {
 		fmt.Fprintf(&b, "### ⚠️ %s risk · human review %s\n\n", v.Risk, v.HumanReview)
 	} else {
-		name := cardName(v.Risk, v.Score, v.HumanReview == verdict.HumanReviewRequired)
 		fmt.Fprintf(&b, "<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"%[1]s%[2]s-dark.svg\"><img src=\"%[1]s%[2]s-light.svg\" alt=\"%[3]s merge risk, human review %[4]s\" height=\"104\"></picture>\n\n", cardsURL, name, v.Risk, v.HumanReview)
 	}
 	if v.Evaluation != verdict.EvaluationOK {
@@ -118,22 +119,22 @@ const cardSteps = 5
 
 // cardName picks the rating card for a verdict, as scripts/verdict-cards.go
 // names them: the risk level, then the tier the score falls in and how far
-// into it, or "none" when there is no score to place, then whether a human
-// must review.
-func cardName(risk policy.Risk, s *scoring.Result, review bool) string {
+// into it, then whether a human must review. Without a score or thresholds
+// there is nothing to place, so there is no card.
+func cardName(risk policy.Risk, s *scoring.Result, review bool) (string, bool) {
 	r := "noreview"
 	if review {
 		r = "review"
 	}
 	if s == nil || s.Thresholds == nil {
-		return fmt.Sprintf("%s-none-%s", risk, r)
+		return "", false
 	}
 	th := *s.Thresholds
 	tier := pointsTier(s.Points, th)
 	// Policy rules only raise the risk, so the score can't sit above it; a
 	// card for that doesn't exist, so show the score at the top of the risk.
 	if rank[tier] > rank[risk] {
-		return fmt.Sprintf("%s-%s-%d-%s", risk, risk, cardSteps-1, r)
+		return fmt.Sprintf("%s-%s-%d-%s", risk, risk, cardSteps-1, r), true
 	}
 	// High has no end, so it is read over the same width as medium.
 	start, span := th.High, th.High-th.Medium
@@ -147,7 +148,7 @@ func cardName(risk policy.Risk, s *scoring.Result, review bool) string {
 	if span > 0 {
 		step = min((s.Points-start)*cardSteps/span, cardSteps-1)
 	}
-	return fmt.Sprintf("%s-%s-%d-%s", risk, tier, step, r)
+	return fmt.Sprintf("%s-%s-%d-%s", risk, tier, step, r), true
 }
 
 // writeBreakdown puts the detail behind the score in a collapsed section: only

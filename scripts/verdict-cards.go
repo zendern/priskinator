@@ -9,9 +9,9 @@
 // The comment links them from this public repo, so repos that use priskinator,
 // private ones and fork PRs included, show them without hosting or uploads.
 //
-// Files are named <risk>-<score tier>-<step>-<review>-<theme>.svg, or
-// <risk>-none-<review>-<theme>.svg for a verdict without a score, where review
-// is "review" or "noreview". Run it with `mise run verdict-cards` after
+// Files are named <risk>-<score tier>-<step>-<review>-<theme>.svg, where review
+// is "review" or "noreview". A verdict with nothing to place on the track gets
+// no card, only a heading. Run it with `mise run verdict-cards` after
 // changing the design, and bump version when an existing card's look changes,
 // so old comments keep the card they were posted with.
 package main
@@ -50,7 +50,7 @@ const (
 
 func segX(i int) int { return trackX + i*(segW+segGap) }
 
-// card draws one image. tier is -1 for a verdict without a score.
+// card draws one image.
 func card(risk string, tier, step int, review bool, t theme) string {
 	ri := index(risk)
 	var b strings.Builder
@@ -76,10 +76,6 @@ func card(risk string, tier, step int, review bool, t theme) string {
 		}
 		fmt.Fprintf(&b, `<rect x="%d" y="58" width="%d" height="8" rx="4" fill="%s"/>`, segX(i), segW, fill)
 		fmt.Fprintf(&b, `<text x="%d" y="84" fill="%s" %s font-size="10" text-anchor="middle">%s</text>`, segX(i)+segW/2, t.muted, font, name)
-	}
-	if tier < 0 {
-		fmt.Fprintf(&b, `<text x="%d" y="98" fill="%s" %s font-size="10">no score</text></svg>`+"\n", trackX, t.muted, font)
-		return b.String()
 	}
 	dot := segX(tier) + 6 + step*(segW-12)/(steps-1)
 	fmt.Fprintf(&b, `<circle cx="%d" cy="62" r="7" fill="%s" stroke="%s" stroke-width="2"/>`, dot, t.fg, t.panel)
@@ -120,7 +116,6 @@ func main() {
 				r = "review"
 			}
 			for _, t := range themes {
-				write(fmt.Sprintf("%s-none-%s-%s.svg", risk, r, t.name), card(risk, -1, 0, review, t))
 				// The score alone can't be above the final risk.
 				for tier := 0; tier <= ri; tier++ {
 					for step := range steps {

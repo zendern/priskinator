@@ -44,7 +44,7 @@ func TestMarkdownEvaluationError(t *testing.T) {
 }
 
 func TestMarkdownHeading(t *testing.T) {
-	ok := markdown(verdict.Verdict{Risk: policy.RiskLow, HumanReview: "not required", Evaluation: verdict.EvaluationOK})
+	ok := markdown(verdict.Verdict{Risk: policy.RiskLow, HumanReview: "not required", Evaluation: verdict.EvaluationOK, Score: &scoring.Result{Points: 1, Thresholds: &policy.Thresholds{Medium: 20, High: 50}}})
 	if !strings.HasPrefix(ok, "<picture>") || !strings.Contains(ok, "| Human review | not required |\n") {
 		t.Errorf("ok verdict = %q", ok)
 	}
@@ -121,17 +121,17 @@ func TestCardName(t *testing.T) {
 		{policy.RiskHigh, 500, "high-high-4-review"},
 		{policy.RiskHigh, 5, "high-low-1-review"},
 	} {
-		if got := cardName(c.risk, &scoring.Result{Points: c.points, Thresholds: th}, true); got != c.want {
+		if got, _ := cardName(c.risk, &scoring.Result{Points: c.points, Thresholds: th}, true); got != c.want {
 			t.Errorf("cardName(%s, %d) = %s, want %s", c.risk, c.points, got, c.want)
 		}
 	}
-	if got := cardName(policy.RiskHigh, nil, false); got != "high-none-noreview" {
-		t.Errorf("no score: %s", got)
+	if _, ok := cardName(policy.RiskHigh, nil, false); ok {
+		t.Error("no score: got a card")
 	}
-	if got := cardName(policy.RiskLow, &scoring.Result{Points: 3}, true); got != "low-none-review" {
-		t.Errorf("no thresholds: %s", got)
+	if _, ok := cardName(policy.RiskLow, &scoring.Result{Points: 3}, true); ok {
+		t.Error("no thresholds: got a card")
 	}
-	if got := cardName(policy.RiskLow, &scoring.Result{Points: 3, Thresholds: &policy.Thresholds{}}, true); got != "low-low-4-review" {
+	if got, _ := cardName(policy.RiskLow, &scoring.Result{Points: 3, Thresholds: &policy.Thresholds{}}, true); got != "low-low-4-review" {
 		t.Errorf("zero thresholds: %s", got)
 	}
 }
@@ -143,9 +143,9 @@ func TestCardFilesExist(t *testing.T) {
 	for _, risk := range []policy.Risk{policy.RiskLow, policy.RiskMedium, policy.RiskHigh} {
 		var names []string
 		for _, review := range []bool{true, false} {
-			names = append(names, cardName(risk, nil, review))
 			for points := 0; points <= 100; points++ {
-				names = append(names, cardName(risk, &scoring.Result{Points: points, Thresholds: th}, review))
+				name, _ := cardName(risk, &scoring.Result{Points: points, Thresholds: th}, review)
+				names = append(names, name)
 			}
 		}
 		for _, name := range names {
@@ -159,15 +159,17 @@ func TestCardFilesExist(t *testing.T) {
 }
 
 func TestMarkdownCard(t *testing.T) {
+	sc := &scoring.Result{Points: 60, Thresholds: &policy.Thresholds{Medium: 20, High: 50}}
 	for _, c := range []struct {
 		v    verdict.Verdict
 		want bool
 	}{
-		{verdict.Verdict{Risk: policy.RiskHigh, HumanReview: verdict.HumanReviewRequired, Evaluation: verdict.EvaluationOK}, true},
-		{verdict.Verdict{Risk: policy.RiskHigh, Evaluation: verdict.EvaluationError}, false},
-		{verdict.Verdict{Risk: "unknown", Evaluation: verdict.EvaluationOK}, false},
+		{verdict.Verdict{Risk: policy.RiskHigh, HumanReview: verdict.HumanReviewRequired, Evaluation: verdict.EvaluationOK, Score: sc}, true},
+		{verdict.Verdict{Risk: policy.RiskHigh, Evaluation: verdict.EvaluationOK}, false},
+		{verdict.Verdict{Risk: policy.RiskHigh, Evaluation: verdict.EvaluationError, Score: sc}, false},
+		{verdict.Verdict{Risk: "unknown", Evaluation: verdict.EvaluationOK, Score: sc}, false},
 	} {
-		got := strings.Contains(markdown(c.v), cardsURL+string(c.v.Risk)+"-none-review-light.svg")
+		got := strings.Contains(markdown(c.v), "<picture>")
 		if got != c.want {
 			t.Errorf("risk %q evaluation %q: card shown = %v, want %v", c.v.Risk, c.v.Evaluation, got, c.want)
 		}
