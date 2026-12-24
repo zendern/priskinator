@@ -13,4 +13,4 @@ score: 0 points, low tier, low risk after floors
 
 reasons:
   G2.gate-governance: .priskinator/policy.yaml: matches ".priskinator/**"
-  policy-loosening: /limits/max_changed_lines: cannot raise 5000 to 9000
+  policy-loosening: /limits/max_changed_lines: raises 5000 to 9000
