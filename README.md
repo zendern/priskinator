@@ -26,7 +26,7 @@ mise run setup      # install the pinned tools and the git hooks (once per clone
 mise run test       # go test with the race detector
 mise run lint       # golangci-lint
 mise run fmt        # gofumpt and goimports
-mise run check      # fmt-check, lint, all-tests
+mise run check      # every pre-commit hook on every file (CI runs the same; tests are all-tests)
 mise run cover      # tests with the coverage gate (.testcoverage.yml)
 mise run all-tests  # every test suite (the pre-push hook and CI)
 mise run imports    # import boundary rules only (also part of lint)

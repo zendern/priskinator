@@ -13,13 +13,13 @@ The project is early. `changeset`, `policy`, and `fixture` are implemented. `tri
 Everything runs through [mise](https://mise.jdx.dev). `mise run setup` installs the tools at the versions pinned in `mise.toml` and checked against `mise.lock`, Go included, then the git hooks. Run it once per clone.
 
 ```sh
-mise run check                                      # what to run before calling work done: format check, lint, tests with the coverage gate
+mise run check                                      # every pre-commit hook on every file: run this and all-tests before calling work done
 mise run test                                       # tests with the race detector, listing each one
 mise x -- go test -race -count=1 -run TestMergeMixed ./internal/policy/   # a single test
 mise run lint                                       # golangci-lint, including the import boundaries and the ruleguard rule
 mise run fmt                                        # gofumpt and goimports
 mise run cover                                      # tests with the 95% coverage gate
-mise run all-tests                                  # every test suite (today, cover)
+mise run all-tests                                  # every test suite (today, tests with the coverage gate)
 BASE=origin/main mise run mutate-diff               # mutation-test the packages changed since BASE (slow)
 mise run vuln                                       # govulncheck
 mise run licenses                                   # go-licenses against the allow list
