@@ -2,7 +2,8 @@
 #
 # This repo hosts the gate, so engine code decides every future verdict. The
 # defaults only see a change's size, and rated policy-layer changes low in the
-# first dogfooding run. These rules only tighten the defaults.
+# first dogfooding run. These rules tighten the defaults, except that scoring
+# also leaves out the generated verdict card images.
 version: 1
 
 triggers:
@@ -12,6 +13,39 @@ triggers:
       - "internal/policy/*.schema.json"
 
 scoring:
+  # A repo's exclude_paths replaces the default list, so it repeats the
+  # defaults and adds the generated verdict card images (assets/verdict),
+  # which scripts/verdict-cards.go writes.
+  exclude_paths:
+    - "assets/verdict/**"
+    - "**/vendor/**"
+    - "**/node_modules/**"
+    - "**/go.sum"
+    - "**/package-lock.json"
+    - "**/pnpm-lock.yaml"
+    - "**/yarn.lock"
+    - "**/poetry.lock"
+    - "**/uv.lock"
+    - "**/Cargo.lock"
+    - "**/go.work.sum"
+    - "**/Gemfile.lock"
+    - "**/composer.lock"
+    - "**/Pipfile.lock"
+    - "**/Podfile.lock"
+    - "**/bun.lockb"
+    # Generated code and build output. Only names tools generate, never ones
+    # people also use for hand-written files.
+    - "**/*.pb.go"
+    - "**/*_pb2.py"
+    - "**/*_pb2.pyi"
+    - "**/*_pb2_grpc.py"
+    - "**/zz_generated*.go"
+    - "**/*.min.js"
+    - "**/*.min.css"
+    - "**/*.js.map"
+    - "**/*.css.map"
+    - "**/__snapshots__/**"
+    - "**/*.snap"
   floors:
     - description: the policy layer decides what the gate enforces
       paths:
