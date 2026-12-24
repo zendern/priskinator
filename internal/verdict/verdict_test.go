@@ -555,3 +555,20 @@ func TestCommentOnlyNeverRaisesRisk(t *testing.T) {
 		}
 	}
 }
+
+func TestFloorSkipTestsKeepsNonTestFiles(t *testing.T) {
+	res := resolved(t, "version: 1\nscoring:\n  floors:\n    - {description: core, paths: [\"internal/**\"], risk: high, skip_tests: true}\n")
+	test := file("internal/engine/engine_test.go", 10)
+	test.Test = true
+	v := Evaluate(Input{Policy: res, ChangeSet: changeset.ChangeSet{Files: []changeset.File{test, file("internal/testgit/testgit.go", 10)}}})
+	if v.Risk != policy.RiskHigh || !hasReason(v, Reason{Rule: "floor", File: "internal/testgit/testgit.go", Detail: "high floor: core"}) {
+		t.Fatalf("risk %s, reasons %+v; want the helper still floored", v.Risk, v.Reasons)
+	}
+	if hasReason(v, Reason{Rule: "floor", File: "internal/engine/engine_test.go", Detail: "high floor: core"}) {
+		t.Fatal("the test file still reached a floor that skips tests")
+	}
+	only := Evaluate(Input{Policy: res, ChangeSet: changeset.ChangeSet{Files: []changeset.File{test}}})
+	if only.Risk != policy.RiskLow {
+		t.Fatalf("a test-only change = %s, want low", only.Risk)
+	}
+}

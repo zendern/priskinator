@@ -130,6 +130,9 @@ type Scoring struct {
 	Factors      Factors     `yaml:"factors"`
 	Floors       []Floor     `yaml:"floors"`
 	ExcludePaths []string    `yaml:"exclude_paths"`
+	// RepoSkipTests, when false, stops a repo policy from setting skip_tests
+	// on any floor (ADR 0028). Unset means repos may.
+	RepoSkipTests *bool `yaml:"repo_skip_tests"`
 }
 
 // Thresholds are the total points at which the score tier becomes medium and high.
@@ -170,6 +173,11 @@ type Floor struct {
 	Description string   `yaml:"description"`
 	Paths       []string `yaml:"paths"`
 	Risk        Risk     `yaml:"risk"`
+	// SkipTests leaves out the files the engine identifies as tests by its
+	// own fixed conventions, never paths a policy supplies (ADR 0028).
+	SkipTests bool `yaml:"skip_tests"`
+	// org marks a floor the org baseline set, which a repo can't loosen.
+	org bool
 }
 
 // AI configures the optional AI assessment (ADR 0008). Only the org

@@ -93,6 +93,10 @@
           "type": "array",
           "items": { "$ref": "#/$defs/floor" }
         },
+        "repo_skip_tests": {
+          "description": "Set false in the org baseline to stop repo policies from setting skip_tests on any floor (ADR 0028).",
+          "type": "boolean"
+        },
         "exclude_paths": {
           "description": "Paths left out of size and diffusion, in addition to linguist-generated and linguist-vendored files. A repo policy adds to the baseline list; the org baseline replaces the defaults.",
           "type": "array",
@@ -180,7 +184,11 @@
       "properties": {
         "description": { "type": "string", "maxLength": 500 },
         "paths": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/glob" } },
-        "risk": { "$ref": "#/$defs/risk" }
+        "risk": { "$ref": "#/$defs/risk" },
+        "skip_tests": {
+          "description": "Leave out the files priskinator identifies as tests by its own conventions, such as *_test.go (ADR 0028). There is no path list: a floor can skip tests and nothing else.",
+          "type": "boolean"
+        }
       }
     },
     "bands": {

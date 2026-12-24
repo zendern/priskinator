@@ -148,6 +148,7 @@ func evaluate(ctx context.Context, req Request, in *verdict.Inputs) (verdict.Ver
 	}
 	hp, proposed := headChanges(org, res.Policy, basePF, headPF)
 	markCommentOnly(ctx, req, cs, gopts)
+	markTests(ctx, req, cs, gopts)
 	return verdict.Evaluate(verdict.Input{
 		Policy:    res,
 		ChangeSet: *cs,
@@ -187,6 +188,27 @@ func markCommentOnly(ctx context.Context, req Request, cs *changeset.ChangeSet, 
 	only, _ := content.CommentOnly(ctx, changes, content.Options{Binary: req.AstGrep})
 	for i := range cs.Files {
 		cs.Files[i].CommentOnly = only[cs.Files[i].Path]
+	}
+}
+
+// markTests sets Test on each file that is a test by scoring.TestFile's
+// fixed conventions, reading the head's copy to check for a build
+// constraint (ADR 0028). A file it can't read stays a non-test, so a floor
+// still covers it.
+func markTests(ctx context.Context, req Request, cs *changeset.ChangeSet, gopts changeset.Options) {
+	for i, f := range cs.Files {
+		if !scoring.TestFile(f, nil) {
+			continue
+		}
+		var head []byte
+		if f.Status != changeset.StatusDeleted {
+			data, _, err := changeset.ReadFile(ctx, req.Repo, cs.Head, f.Path, content.MaxFileBytes, gopts)
+			if err != nil {
+				continue
+			}
+			head = data
+		}
+		cs.Files[i].Test = scoring.TestFile(f, head)
 	}
 }
 

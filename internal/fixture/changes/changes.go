@@ -38,7 +38,9 @@ func Build(c fixture.Change) changeset.ChangeSet {
 			LFS:     f.LFS,
 			// CommentOnly is the engine's finding (ADR 0027), given as data.
 			CommentOnly: f.CommentOnly,
-			Hunks:       hunks,
+			// Test is the engine's finding (ADR 0028), given as data.
+			Test:  f.Test,
+			Hunks: hunks,
 		})
 	}
 	return changeset.ChangeSet{Files: files}

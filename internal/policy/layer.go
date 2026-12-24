@@ -163,7 +163,16 @@ func Overlay(base, org *Policy) *Policy {
 			*f.dst = cloneBands(f.over)
 		}
 	}
-	out.Scoring.Floors = appendFloors(out.Scoring.Floors, org.Scoring.Floors)
+	for _, of := range org.Scoring.Floors {
+		i := floorIndex(out.Scoring.Floors, of)
+		if i < 0 {
+			out.Scoring.Floors = appendFloors(out.Scoring.Floors, []Floor{of})
+			i = len(out.Scoring.Floors) - 1
+		}
+		out.Scoring.Floors[i].org = true
+		out.Scoring.Floors[i].SkipTests = of.SkipTests
+	}
+	setPtr(&out.Scoring.RepoSkipTests, org.Scoring.RepoSkipTests)
 	if org.Scoring.ExcludePaths != nil {
 		out.Scoring.ExcludePaths = slices.Clone(org.Scoring.ExcludePaths)
 	}
@@ -193,7 +202,9 @@ func Overlay(base, org *Policy) *Policy {
 //   - rule paths and reviewers: a superset. Paths are compared as written, so
 //     a narrower glob is a removal even when it would match the same files.
 //   - scoring bands: at least the baseline's points for every value.
-//   - scoring floors: any floor can be added; none can be removed.
+//   - scoring floors: any floor can be added; none can be removed. skip_tests
+//     on a floor is reported, and refused on an org floor or when
+//     scoring.repo_skip_tests is false (ADR 0028).
 //   - scoring.exclude_paths: added to the baseline's, never replacing it; each
 //     path the baseline scores is a loosening, since excluding hides it.
 //   - rules: enabled, never disabled; new rules can be added.
@@ -280,7 +291,13 @@ func merge(base, repo *Policy, locked func(path string) bool) (*Policy, []Weaken
 		}
 		*f.dst = cloneBands(f.over)
 	}
-	out.Scoring.Floors = appendFloors(out.Scoring.Floors, repo.Scoring.Floors)
+	if r := repo.Scoring.RepoSkipTests; r != nil {
+		if !*r || out.Scoring.RepoSkipTests == nil || *out.Scoring.RepoSkipTests ||
+			weaken("", "/scoring/repo_skip_tests", "lets repos skip tests in floors the baseline forbids it for") {
+			out.Scoring.RepoSkipTests = ptr(*r)
+		}
+	}
+	mergeFloors(&out.Scoring, repo.Scoring.Floors, func(w Weakening) { ws = append(ws, w) }, refuse)
 	// A repo's exclude_paths adds to the baseline's, so it lists only its own
 	// paths and keeps every baseline exclusion.
 	if extra := difference(repo.Scoring.ExcludePaths, out.Scoring.ExcludePaths); len(extra) > 0 &&
@@ -430,13 +447,49 @@ func factorsOf(dst, over *Factors) []factorPair {
 
 func appendFloors(dst, add []Floor) []Floor {
 	for _, f := range add {
-		if !slices.ContainsFunc(dst, func(e Floor) bool {
-			return e.Risk == f.Risk && slices.Equal(e.Paths, f.Paths)
-		}) {
-			dst = append(dst, Floor{Description: f.Description, Paths: slices.Clone(f.Paths), Risk: f.Risk})
+		if floorIndex(dst, f) < 0 {
+			dst = append(dst, Floor{Description: f.Description, Paths: slices.Clone(f.Paths), Risk: f.Risk, SkipTests: f.SkipTests, org: f.org})
 		}
 	}
 	return dst
+}
+
+// floorIndex returns the index of the floor in floors with f's paths and
+// risk, the identity a floor has across layers, or -1.
+func floorIndex(floors []Floor, f Floor) int {
+	return slices.IndexFunc(floors, func(e Floor) bool { return e.Risk == f.Risk && slices.Equal(e.Paths, f.Paths) })
+}
+
+// mergeFloors adds the repo's floors to out, which a repo may always do,
+// and applies their skip_tests switches (ADR 0028). Skipping tests loosens
+// a floor, so each switch turned on is reported as an applied weakening,
+// which makes the change that adds it fire policy-loosening. It is refused,
+// whichever layer set what, on a floor the org baseline set and whenever
+// the org sets repo_skip_tests: false. A repo names an existing floor by
+// repeating its paths and risk.
+func mergeFloors(out *Scoring, repo []Floor, report func(Weakening), refuse refuseFn) {
+	forbidden := out.RepoSkipTests != nil && !*out.RepoSkipTests
+	for _, rf := range repo {
+		i := floorIndex(out.Floors, rf)
+		if i < 0 {
+			out.Floors = append(out.Floors, Floor{Description: rf.Description, Paths: slices.Clone(rf.Paths), Risk: rf.Risk})
+			i = len(out.Floors) - 1
+		}
+		fl := &out.Floors[i]
+		if !rf.SkipTests || fl.SkipTests {
+			continue
+		}
+		if forbidden {
+			refuse("/scoring/floors", "floor %q can't skip tests: the org baseline forbids repos to", fl.Description)
+			continue
+		}
+		if fl.org {
+			refuse("/scoring/floors", "floor %q is the org baseline's, so a repo can't make it skip tests", fl.Description)
+			continue
+		}
+		fl.SkipTests = true
+		report(Weakening{Path: "/scoring/floors", Message: fmt.Sprintf("floor %q skips test files", fl.Description), Applied: true})
+	}
 }
 
 // union appends each list's new items to a copy of base, keeping order.
@@ -536,6 +589,7 @@ func clone(p *Policy) *Policy {
 		}
 	}
 	out.Scoring.Floors = appendFloors([]Floor{}, p.Scoring.Floors)
+	out.Scoring.RepoSkipTests = cloneBoolPtr(p.Scoring.RepoSkipTests)
 	out.Scoring.ExcludePaths = slices.Clone(p.Scoring.ExcludePaths)
 	out.AI.Enabled = cloneBoolPtr(p.AI.Enabled)
 	out.AI.Required = cloneBoolPtr(p.AI.Required)

@@ -75,6 +75,9 @@ The total sets the score's risk: under 20 points is low, 20 to 49 is medium,
 and 50 or more is high. Lockfiles, vendored code and files marked
 `linguist-generated` are left out of every factor. A floor in the policy can
 raise the risk for particular paths, and the comment names any that applied.
+A floor with `skip_tests: true` leaves out test files, which priskinator
+identifies itself (`*_test.go`, `test_*.py`, `*.test.ts` and the like) and a
+policy can't widen; shared helpers and testdata stay covered (ADR 0028).
 
 ## Your repository's numbers
 

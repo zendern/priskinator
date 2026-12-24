@@ -128,3 +128,38 @@ func TestEditedInPlace(t *testing.T) {
 		}
 	}
 }
+
+func TestMarkTests(t *testing.T) {
+	r := testgit.New(t)
+	r.Write("a/a_test.go", "package a\n")
+	r.Write("a/gone_test.go", "package a\n")
+	r.Write("a/x.go", "package a\n")
+	base := r.Commit("base")
+	r.Write("0_big_test.go", "package a\n\n// "+strings.Repeat("x", content.MaxFileBytes)+"\n")
+	r.Write("a/a_test.go", "package a\n\nfunc TestA(t *testing.T) {}\n")
+	r.Write("a/tagged_test.go", "//go:build integration\n\npackage a\n")
+	r.Write("a/x.go", "package a\n\nvar X = 1\n")
+	r.Write("web/a.test.ts", "test('a', () => {})\n")
+	r.Git("rm", "-q", "a/gone_test.go")
+	head := r.Commit("head")
+
+	gopts := changeset.Options{}
+	set, err := changeset.FromGit(context.Background(), r.Dir, base, head, gopts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	markTests(context.Background(), Request{Repo: r.Dir}, set, gopts)
+	got := map[string]bool{}
+	for _, f := range set.Files {
+		got[f.Path] = f.Test
+	}
+	want := map[string]bool{
+		"0_big_test.go": false, "a/a_test.go": true, "a/gone_test.go": true,
+		"a/tagged_test.go": false, "a/x.go": false, "web/a.test.ts": true,
+	}
+	for p, w := range want {
+		if got[p] != w {
+			t.Errorf("%s: Test = %v, want %v", p, got[p], w)
+		}
+	}
+}

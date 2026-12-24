@@ -67,6 +67,8 @@ type File struct {
 	// CommentOnly marks a file whose change only edits inert comments, as the
 	// engine would find it (ADR 0027).
 	CommentOnly bool `yaml:"comment_only"`
+	// Test marks a file the engine identifies as a test (ADR 0028).
+	Test bool `yaml:"test"`
 	// Added and Removed are counts of placeholder lines on top of Hunks, for
 	// fixtures that only care how big a change is.
 	Added   int `yaml:"added"`
