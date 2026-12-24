@@ -9,8 +9,7 @@ import (
 
 // The repository's own policy must stay valid, or dogfooding evaluates every
 // PR against config-invalid. Its one loosening leaves the generated verdict
-// cards out of scoring, and because a repo's exclude_paths replaces the
-// default list, it must keep every default exclusion too.
+// cards out of scoring, on top of every default exclusion.
 func TestRepoPolicy(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "..", ".priskinator", "policy.yaml"))
 	if err != nil {
