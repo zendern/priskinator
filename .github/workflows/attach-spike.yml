@@ -1,0 +1,43 @@
+# Throwaway spike: can the Actions token attach an image to a PR comment? Not for merge.
+name: attach-spike
+on:
+  pull_request:
+permissions: {}
+jobs:
+  spike:
+    runs-on: ubuntu-26.04-arm
+    permissions:
+      pull-requests: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Install latest gh
+        run: |
+          set -x
+          tag=$(curl -fsSL https://api.github.com/repos/cli/cli/releases/latest | jq -r .tag_name)
+          curl -fsSL "https://github.com/cli/cli/releases/download/${tag}/gh_${tag#v}_linux_arm64.tar.gz" | tar xz
+          echo "$PWD/gh_${tag#v}_linux_arm64/bin" >> "$GITHUB_PATH"
+      - name: Make two PNGs
+        run: |
+          python3 - <<'PY'
+          import zlib, struct
+          def png(name, rgb):
+              w=h=40
+              raw=b''.join(b'\x00'+bytes(rgb)*w for _ in range(h))
+              c=lambda t,d: struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d))
+              open(name,'wb').write(b'\x89PNG\r\n\x1a\n'+c(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+c(b'IDAT',zlib.compress(raw))+c(b'IEND',b''))
+          png('green.png',(45,164,78)); png('red.png',(207,34,46))
+          PY
+      - name: Show help
+        run: gh --version; gh pr comment --help
+      - name: Post with attachment
+        run: gh pr comment "$PR" --body "spike: green ${{ github.sha }}" --attach green.png
+      - name: Edit and swap image
+        if: always()
+        run: gh pr comment "$PR" --edit-last --body "spike: red after edit ${{ github.sha }}" --attach red.png
+      - name: Dump comment bodies
+        if: always()
+        run: gh api "repos/$GH_REPO/issues/$PR/comments" --jq '.[] | {user: .user.login, body}'
