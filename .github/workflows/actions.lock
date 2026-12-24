@@ -6,7 +6,6 @@ workflows:
     '.github/workflows/ci.yml':
         - 're-actors/alls-green@v1.3.0'
         - 'zendern/gha-shared@v4.0.0'
-    '.github/workflows/merged.yml': []
     '.github/workflows/mutation.yml':
         - 'zendern/gha-shared@v4.0.0'
 dependencies:
