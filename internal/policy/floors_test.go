@@ -106,3 +106,54 @@ func TestDeletingAPolicyThatSkipsTestsIsNoLoosening(t *testing.T) {
 		}
 	}
 }
+
+func TestOrgFloorMatchingTheFirstFloorMarksIt(t *testing.T) {
+	base := Defaults()
+	base.Scoring.Floors = []Floor{
+		{Description: "first", Paths: []string{"a/**"}, Risk: RiskLow},
+		{Description: "second", Paths: []string{"b/**"}, Risk: RiskLow},
+	}
+	over := Overlay(base, mustParse(t, "version: 1\nscoring:\n  floors:\n    - {description: first, paths: [\"a/**\"], risk: low, skip_tests: true}\n"))
+	f := over.Scoring.Floors
+	if len(f) != 2 || !f[0].org || !f[0].SkipTests || f[1].org || f[1].SkipTests {
+		t.Fatalf("floors = %+v, want only the first marked the org's and skipping tests", f)
+	}
+}
+
+func TestAppendFloorsSkipsAFloorAlreadyFirst(t *testing.T) {
+	dst := []Floor{{Description: "a", Paths: []string{"a/**"}, Risk: RiskLow}, {Description: "b", Paths: []string{"b/**"}, Risk: RiskLow}}
+	if got := appendFloors(dst, []Floor{{Description: "again", Paths: []string{"a/**"}, Risk: RiskLow}}); len(got) != 2 {
+		t.Fatalf("appendFloors = %+v, want the repeat of the first floor left out", got)
+	}
+}
+
+func TestRepoKeepingSkipTestsForbiddenIsNoWeakening(t *testing.T) {
+	res, err := Resolve([]byte("version: 1\nscoring: {repo_skip_tests: false}\n"), []byte("version: 1\nscoring: {repo_skip_tests: false}\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Weakenings) != 0 || res.Policy.Scoring.RepoSkipTests == nil || *res.Policy.Scoring.RepoSkipTests {
+		t.Fatalf("weakenings = %+v, repo_skip_tests = %v; want it kept false with nothing reported", res.Weakenings, res.Policy.Scoring.RepoSkipTests)
+	}
+}
+
+func TestEachRefusedFloorIsReported(t *testing.T) {
+	two := "version: 1\nscoring:\n  floors:\n    - " + coreFloor + "\n    - {description: cli, paths: [\"cmd/**\"], risk: medium, skip_tests: true}\n"
+	res, err := Resolve([]byte("version: 1\nscoring: {repo_skip_tests: false}\n"), []byte(two))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Weakenings) != 2 || floorNamed(t, res.Policy, "cli").SkipTests {
+		t.Fatalf("weakenings = %+v, want both floors refused", res.Weakenings)
+	}
+
+	// A refused org floor doesn't stop the repo's own floor after it.
+	org := "version: 1\nscoring:\n  floors:\n    - {description: org core, paths: [\"internal/**\"], risk: medium}\n"
+	res, err = Resolve([]byte(org), []byte(two))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if floorNamed(t, res.Policy, "org core").SkipTests || !floorNamed(t, res.Policy, "cli").SkipTests || len(res.Weakenings) != 2 {
+		t.Fatalf("floors = %+v, weakenings = %+v; want the org floor refused and the repo floor applied", res.Policy.Scoring.Floors, res.Weakenings)
+	}
+}
