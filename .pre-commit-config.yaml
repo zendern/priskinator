@@ -180,7 +180,7 @@ repos:
 
   # Shared hooks, same block in every repo (https://github.com/zendern/pre-commit-hooks).
   - repo: https://github.com/zendern/pre-commit-hooks
-    rev: e836f78545794e539d311efb615669bee623751b # frozen: v1.11.0
+    rev: ce8c8c40497c6cd14575dac3038c867cb91fbf19 # frozen: v1.12.0
     hooks:
       - id: no-latest-runners
         priority: checks
@@ -213,6 +213,9 @@ repos:
       - id: mise-settings
         priority: checks
         args: [--locked, "--tasks=setup,check,all-tests,lint,actions-lock", "--forbid=Taskfile.yml,Makefile"]
+      # Fails on a remote hook whose rev isn't a commit SHA with its tag beside it.
+      - id: require-frozen-hooks
+        priority: checks
       - id: require-hooks
         priority: checks
         args: ["--preset=base,github-actions,go,conventional-commits,signed-commits,shell"]
