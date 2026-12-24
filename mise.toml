@@ -11,7 +11,7 @@ locked = true
 # The Go toolchain go.mod targets. It must be at least the `go` directive there.
 go = "1.27.5"
 # prek runs the git hooks. CI's checks action reads this pin too.
-prek = "0.5.10"
+prek = "0.6.0"
 "aqua:golangci/golangci-lint" = "2.14.0"
 # gh runs `mise run actions-lock` (gh actions-lock).
 gh = "2.106.0"
@@ -20,6 +20,9 @@ gh = "2.106.0"
 # arbitre lints the workflows: actionlint's checks and zizmor's audits in one.
 # The GitHub backend: mise 2026.12.9 has no registry entry for it yet.
 "github:jdx/arbitre" = "3.1.0"
+# The shellcheck hook runs this on the shell scripts, and arbitre on the
+# workflows' run: blocks.
+"aqua:koalaman/shellcheck" = "0.11.0"
 # The Go tools below are built by `go install` with the go tool above
 # (GOTOOLCHAIN=local, see [env]): tools built with an older Go refuse to
 # analyze this module.
@@ -36,7 +39,7 @@ gh = "2.106.0"
 GOTOOLCHAIN = "local"
 
 [tasks.default]
-description = "Format check, lint, and every test suite (all-tests)"
+description = "Run every check (the default task)"
 depends = ["check"]
 
 [tasks.build]
@@ -129,8 +132,8 @@ description = "Report priskinator's own verdict on HEAD against BASE (default or
 run = 'scripts/priskinator-verdict.sh "${BASE:-origin/main}" "${OUT:-bin/verdict}"'
 
 [tasks.check]
-description = "Format check, lint, and every test suite (all-tests)"
-run = [{ task = "fmt-check" }, { task = "lint" }, { task = "all-tests" }]
+description = "Every pre-commit-stage hook in .pre-commit-config.yaml on every file (CI's checks job)"
+run = "prek run --all-files"
 
 [tasks.setup]
 description = "Install the pinned tools, then the git hooks (run once per clone, after installing mise)"
