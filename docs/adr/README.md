@@ -27,7 +27,7 @@ Decisions for priskinator, recorded per [ADR 0001](0001-record-architecture-deci
 | [0019](0019-reject-policy-weakenings-per-field.md) | Reject policy weakenings per field, not per rule | accepted |
 | [0020](0020-repos-may-loosen-the-defaults.md) | Repos may loosen the built-in defaults; the org baseline stays a floor | accepted; amended by 0025 |
 | [0021](0021-first-standard-change-classes.md) | First standard-change classes (docs-only, dependency-patch, tests-only), and policy-owner sign-off on shadow data to enable them | proposed |
-| [0022](0022-package-layers.md) | Package layers: a thin CLI over a shared engine and report | accepted; amended by 0033 |
+| [0022](0022-package-layers.md) | Package layers: a thin CLI over a shared engine and report | accepted; amended by 0030, 0033 |
 | [0023](0023-name-calibration-on-past-prs.md) | Call rollout phase 0 "calibration on past PRs", not "backtest" | accepted |
 | [0024](0024-version-the-verdict-json.md) | Version the verdict JSON and tie it to its inputs | accepted |
 | [0025](0025-org-allowlist-for-ai-providers.md) | Only the org baseline approves where AI assessment sends source code and which models run | accepted |
