@@ -29,11 +29,11 @@ func TestPostCheck(t *testing.T) {
 				if err := json.Unmarshal(data, &got); err != nil {
 					t.Error(err)
 				}
-				return response(http.StatusCreated, `{"id":1}`)
+				return response(http.StatusCreated, `{"id":1,"app":{"slug":"gate"}}`)
 			})
-			err := c.PostCheck(t.Context(), repo, Check{Name: "gate", HeadSHA: "abc", Conclusion: conclusion, Title: "low risk", Summary: "why"})
-			if err != nil {
-				t.Fatal(err)
+			app, err := c.PostCheck(t.Context(), repo, Check{Name: "gate", HeadSHA: "abc", Conclusion: conclusion, Title: "low risk", Summary: "why"})
+			if err != nil || app != "gate" {
+				t.Fatalf("PostCheck = %q, %v, want the App's slug", app, err)
 			}
 			want["name"], want["head_sha"] = "gate", "abc"
 			want["output"] = map[string]any{"title": "low risk", "summary": "why"}
@@ -48,7 +48,7 @@ func TestPostCheckError(t *testing.T) {
 	c := newClient(t, Options{}, func(*http.Request) *http.Response {
 		return response(http.StatusForbidden, `{"message":"Resource not accessible by integration"}`)
 	})
-	err := c.PostCheck(t.Context(), repo, Check{Name: "gate", HeadSHA: "abc", Conclusion: Success})
+	_, err := c.PostCheck(t.Context(), repo, Check{Name: "gate", HeadSHA: "abc", Conclusion: Success})
 	if err == nil || !strings.Contains(err.Error(), `post check "gate" on zendern/priskinator@abc`) || !strings.Contains(err.Error(), "403") {
 		t.Errorf("error = %v, want the check and the 403", err)
 	}

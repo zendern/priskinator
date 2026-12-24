@@ -13,7 +13,7 @@ import (
 // Counting bytes instead only cuts sooner.
 const maxSummary = 65535
 
-const summaryCut = "\n\n_Cut short: the full verdict is too long for a check run._\n"
+const summaryCut = "\n\n_Cut short: the full verdict is too long to post here._\n"
 
 // Conclusion is the result a check run shows.
 type Conclusion string
@@ -39,8 +39,9 @@ type Check struct {
 }
 
 // PostCheck adds a check run to a commit. It replaces an earlier one of the
-// same name from the same App: GitHub shows and requires the latest.
-func (c *Client) PostCheck(ctx context.Context, repo Repo, check Check) error {
+// same name from the same App: GitHub shows and requires the latest. It returns
+// the slug of the App it was posted as, for PutComment.
+func (c *Client) PostCheck(ctx context.Context, repo Repo, check Check) (app string, err error) {
 	summary := shorten(check.Summary, maxSummary)
 	body := github.CreateCheckRunRequest{
 		Name: check.Name, HeadSHA: check.HeadSHA,
@@ -51,14 +52,15 @@ func (c *Client) PostCheck(ctx context.Context, repo Repo, check Check) error {
 	} else {
 		body.Status, body.Conclusion = new("completed"), new(string(check.Conclusion))
 	}
-	err := c.retry(ctx, func() error {
-		_, _, err := c.api.Checks.CreateCheckRun(ctx, repo.Owner, repo.Name, body)
+	err = c.retry(ctx, func() error {
+		run, _, err := c.api.Checks.CreateCheckRun(ctx, repo.Owner, repo.Name, body)
+		app = run.GetApp().GetSlug()
 		return err
 	})
 	if err != nil {
-		return fmt.Errorf("post check %q on %s@%s: %w", check.Name, repo, check.HeadSHA, err)
+		return "", fmt.Errorf("post check %q on %s@%s: %w", check.Name, repo, check.HeadSHA, err)
 	}
-	return nil
+	return app, nil
 }
 
 // shorten cuts s to at most limit bytes, notice included, at the end of a line

@@ -14,9 +14,9 @@ import (
 type Mode string
 
 const (
-	// Shadow always posts neutral, so nobody has to act on it.
+	// Shadow always posts neutral and nothing else, so nobody has to act on it.
 	Shadow Mode = "shadow"
-	// Advisory shows the result but never blocks a review that is still due.
+	// Advisory shows the result, on the pull request too, but never blocks a review that is still due.
 	Advisory Mode = "advisory"
 	// Enforcing keeps the check pending until the review the verdict asks for
 	// is done, for a repository that requires the check.
