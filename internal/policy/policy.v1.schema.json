@@ -86,7 +86,7 @@
           "items": { "$ref": "#/$defs/floor" }
         },
         "exclude_paths": {
-          "description": "Paths left out of size and diffusion, in addition to linguist-generated and linguist-vendored files.",
+          "description": "Paths left out of size and diffusion, in addition to linguist-generated and linguist-vendored files. A repo policy adds to the baseline list; the org baseline replaces the defaults.",
           "type": "array",
           "items": { "$ref": "#/$defs/glob" }
         }
