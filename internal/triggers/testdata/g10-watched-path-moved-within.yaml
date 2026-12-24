@@ -1,0 +1,11 @@
+name: G10.watched-path-moved fires on a rename inside the watched path
+description: ADR 0006 fires G10 on any rename whose old path a rule watches, even when the new path is still watched.
+change:
+  files:
+  - path: .github/workflows/b.yml
+    old_path: .github/workflows/a.yml
+    status: renamed
+expect:
+  triggers:
+  - G1.ci-workflows
+  - G10.watched-path-moved
