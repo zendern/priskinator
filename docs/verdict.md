@@ -40,7 +40,7 @@ inside a string or a plain comment never fires:
 
 `G9.test-deletion` fires when a test file is deleted or loses more assertion
 lines than it gains, and `G9.snapshot-only` when snapshot or golden files
-change with no source change (ADR 0032). No rule packs ship yet for:
+change with no source change (ADR 0034). No rule packs ship yet for:
 
 - `G7.security-content`
 - `G8.new-dependency`, `G8.install-hooks` and `G8.base-image`

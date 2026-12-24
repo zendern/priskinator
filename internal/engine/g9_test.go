@@ -10,7 +10,7 @@ import (
 )
 
 // TestEvaluateRunsTheShippedG9Rules replays a pull request that games the
-// checks every way G9 covers, through the shipped rules (ADR 0032, #25).
+// checks every way G9 covers, through the shipped rules (ADR 0034, #25).
 func TestEvaluateRunsTheShippedG9Rules(t *testing.T) {
 	r := testgit.New(t)
 	r.Write("a/a.go", "package a\n\nfunc F() int { return 1 }\n")
