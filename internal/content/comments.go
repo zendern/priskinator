@@ -184,17 +184,14 @@ func yamlCommentOnly(base, head []byte) bool {
 func yamlDocs(src []byte) ([]any, bool) {
 	dec := yaml.NewDecoder(bytes.NewReader(src))
 	var docs []any
-	for {
+	var err error
+	for err == nil {
 		var v any
-		err := dec.Decode(&v)
-		if errors.Is(err, io.EOF) {
-			return docs, true
+		if err = dec.Decode(&v); err == nil {
+			docs = append(docs, v)
 		}
-		if err != nil {
-			return nil, false
-		}
-		docs = append(docs, v)
 	}
+	return docs, errors.Is(err, io.EOF)
 }
 
 // astGrepCommentOnly runs ast-grep once over both sides of every change and

@@ -79,6 +79,7 @@ func TestCommentOnlyGo(t *testing.T) {
 		{"cgo preamble", change("a/cgo.go", "package a\n\n// int x;\nimport \"C\"\n", "package a\n\n// int y;\nimport \"C\"\n"), false},
 		{"does not scan", change("a/broken.go", goBase, goBase+"\n// note\n\"unterminated\n"), false},
 		{"neither side scans", change("a/both.go", goBase+"\"x\n", goBase+"// note\n\"x\n"), false},
+		{"base comment never closed", change("a/open.go", goBase+"/* never closed", goBase), false},
 	})
 }
 
@@ -104,6 +105,7 @@ func TestCommentOnlyYAML(t *testing.T) {
 		{"invalid head", change("c/invalid.yaml", yamlBase, yamlBase+"# x\nbad: [\n"), false},
 		{"duplicate key", change("c/dup.yaml", "a: 1\n", "a: 1\na: 1 # again\n"), false},
 		{"neither side parses", change("c/both.yaml", "bad: [\n", "# x\nbad: [\n"), false},
+		{"base does not parse", change("c/base.yaml", "bad: [\n", "# only a comment\n"), false},
 	})
 }
 
