@@ -1,0 +1,18 @@
+{
+  "schema": "priskinator.evidence.merge/v1",
+  "host": "github.com",
+  "repo": "acme/app",
+  "change_id": "7",
+  "merged_at": "2026-12-25T01:30:05Z",
+  "merged_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "merge_method": "squash",
+  "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author": {
+    "id": "105",
+    "name": "renovate[bot]",
+    "type": "bot"
+  },
+  "responsible_user": "unverified",
+  "commit_authors": [],
+  "approvals": []
+}

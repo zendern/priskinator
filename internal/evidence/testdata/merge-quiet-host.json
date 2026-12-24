@@ -1,0 +1,54 @@
+{
+  "schema": "priskinator.evidence.merge/v1",
+  "host": "git.example.com",
+  "repo": "group/subgroup/app",
+  "change_id": "I8473b95934b5",
+  "merged_at": "2026-12-25T01:30:05Z",
+  "merged_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "evaluation_id": "20261224T010203Z-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "author": {
+    "id": "101",
+    "name": "ana",
+    "type": "unknown"
+  },
+  "responsible_user": "unverified",
+  "commit_authors": [
+    {
+      "id": "101",
+      "name": "ana",
+      "type": "user"
+    },
+    {
+      "id": "102",
+      "name": "helper[bot]",
+      "type": "bot"
+    },
+    {
+      "type": "unknown"
+    }
+  ],
+  "approvals": [
+    {
+      "approver": {
+        "id": "103",
+        "name": "bo",
+        "type": "user"
+      },
+      "approved_at": "2026-12-25T00:30:05Z",
+      "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "teams": [
+        "security"
+      ]
+    },
+    {
+      "approver": {
+        "id": "104",
+        "type": "user"
+      },
+      "approved_at": "2026-12-25T01:29:05Z",
+      "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "teams": []
+    }
+  ]
+}
