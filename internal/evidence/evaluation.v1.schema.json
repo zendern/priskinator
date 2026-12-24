@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zendern/priskinator/schemas/evidence/evaluation/v1.json",
+  "title": "priskinator evaluation record, version 1",
+  "description": "Evidence of one evaluation (ADR 0009, ADR 0030). Unknown keys are errors, so a new field must be added here first.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "host", "repo", "evaluated_at", "verdict"],
+  "properties": {
+    "schema": {
+      "description": "This format's name and version.",
+      "const": "priskinator.evidence.evaluation/v1"
+    },
+    "host": {
+      "description": "The git host's name in lower case, without a port: github.com, gitlab.com or a self-hosted name.",
+      "type": "string",
+      "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$"
+    },
+    "repo": {
+      "description": "The repository's path on the host, such as owner/name or group/subgroup/name. Any other character, such as a space, is percent-encoded. No segment is made of dots alone, so the path is safe in a storage key.",
+      "type": "string",
+      "pattern": "^\\.{0,2}[A-Za-z0-9_~%-][A-Za-z0-9._~%-]*(/\\.{0,2}[A-Za-z0-9_~%-][A-Za-z0-9._~%-]*)+$"
+    },
+    "change_id": {
+      "description": "The host's own ID for the pull request, merge request or change, such as 123. A string, because not every host uses numbers. Missing when the evaluation was not for one.",
+      "type": "string",
+      "pattern": "^[!-~]+$"
+    },
+    "evaluated_at": {
+      "description": "When the evaluation ran, in UTC to the second.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "image_digest": {
+      "description": "Digest of the container image that ran the evaluation. Missing when it did not run in one.",
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "policy_source": {
+      "description": "Where the org baseline came from, for example org/priskinator-policy@<commit>. Its hash is in the verdict.",
+      "type": "string",
+      "minLength": 1
+    },
+    "diff_sha256": {
+      "description": "Hex SHA-256 of the diff that was evaluated: git's raw listing followed by its patch. Missing when evaluation failed before the diff was read.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "verdict": {
+      "description": "The verdict JSON, unchanged. Its own schema field names the JSON Schema it follows.",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {
+        "schema": {"type": "string", "pattern": "^priskinator\\.verdict/v[1-9][0-9]*$"}
+      }
+    }
+  }
+}

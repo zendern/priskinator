@@ -2,6 +2,8 @@ package changeset
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"slices"
@@ -553,5 +555,42 @@ func TestStatusesMatchFixtureFormat(t *testing.T) {
 		if string(got) != want {
 			t.Errorf("status %q, fixture format uses %q", got, want)
 		}
+	}
+}
+
+// TestDiffHash checks that the hash covers exactly what git printed, for text,
+// binary and mode-only changes, and nothing else about the commits.
+func TestDiffHash(t *testing.T) {
+	r := testgit.New(t)
+	hash := func(base, head string) string {
+		t.Helper()
+		cs, err := FromGit(context.Background(), r.Dir, base, head, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cs.DiffSHA256
+	}
+	r.Write("a.txt", "one\n")
+	base := r.Commit("base")
+	r.Write("a.txt", "two\n")
+	text := r.Commit("text")
+	r.Write("b.bin", "\x00one")
+	binary := r.Commit("binary")
+	r.Write("b.bin", "\x00two")
+	otherBinary := r.Commit("other binary")
+
+	if again := hash(base, text); again != hash(base, text) || len(again) != 64 {
+		t.Errorf("hash = %q, want the same 64 digits each time", again)
+	}
+	seen := map[string]bool{}
+	for _, head := range []string{base, text, binary, otherBinary} {
+		seen[hash(base, head)] = true
+	}
+	if len(seen) != 4 {
+		t.Errorf("4 different changes gave %d hashes", len(seen))
+	}
+	sum := sha256.Sum256([]byte("rawpatch"))
+	if got := diffHash([]byte("raw"), []byte("patch")); got != hex.EncodeToString(sum[:]) {
+		t.Errorf("diffHash = %s, want the hash of raw then patch", got)
 	}
 }

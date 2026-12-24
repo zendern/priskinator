@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -68,7 +70,16 @@ func FromGit(ctx context.Context, dir, base, head string, opts Options) (*Change
 	for i := range files {
 		dropNonContentHunks(&files[i])
 	}
-	return &ChangeSet{Base: base, Head: head, Files: files}, nil
+	return &ChangeSet{Base: base, Head: head, Files: files, DiffSHA256: diffHash(raw, patch)}, nil
+}
+
+// diffHash returns the hex SHA-256 of raw followed by patch. The boundary is
+// unambiguous: raw entries start with ":" and the patch with "diff ".
+func diffHash(raw, patch []byte) string {
+	h := sha256.New()
+	h.Write(raw)
+	h.Write(patch)
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 // dropNonContentHunks removes lines that are not file content: everything for
