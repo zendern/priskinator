@@ -1,5 +1,6 @@
 // Package fixture loads golden fixtures and compares evaluation results against them.
-// Unit tests and `priskinator test` share this harness (ADR 0010).
+// Unit tests and `priskinator test` share it (ADR 0010), so it must not import
+// the testing package; tests run fixtures through internal/fixture/fixturetest.
 package fixture
 
 import (
@@ -12,7 +13,6 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"testing"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -247,33 +247,4 @@ func Compare(exp Expect, got Result) []string {
 		}
 	}
 	return diffs
-}
-
-// Run loads the fixtures in dir and checks eval against each one as a subtest.
-func Run(t *testing.T, dir string, eval func(Fixture) (Result, error)) {
-	t.Helper()
-	for _, f := range mustLoad(t, dir) {
-		t.Run(f.Name, func(t *testing.T) { check(t, f, eval) })
-	}
-}
-
-func mustLoad(t testing.TB, dir string) []Fixture {
-	t.Helper()
-	fixtures, err := Load(dir)
-	if err != nil {
-		t.Fatalf("load fixtures: %v", err)
-	}
-	return fixtures
-}
-
-// check evaluates one fixture and reports every unmet expectation.
-func check(t testing.TB, f Fixture, eval func(Fixture) (Result, error)) {
-	t.Helper()
-	got, err := eval(f)
-	if err != nil {
-		t.Fatalf("%s: evaluate: %v", f.Path, err)
-	}
-	for _, d := range Compare(f.Expect, got) {
-		t.Errorf("%s: %s", f.Path, d)
-	}
 }
