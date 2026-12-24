@@ -9,7 +9,7 @@
 
 **Yes.** Every attack from a pull request or a pushed branch was refused, and fork PRs and reviews on them get their check posted as the `octo-sts` App. All seven steps in ADR 0017 pass.
 
-Two parts of ADR 0017 no longer match GitHub's behavior and are amended by ADR 0029: public repositories need an Actions policy that allows `pull_request_target`, and the trust policy's subject pattern does not match new repositories.
+Two parts of ADR 0017 no longer match GitHub's behavior and are amended by ADR 0029: the gate no longer starts from `pull_request_target`, which public repositories now block by default, and the trust policy's subject pattern does not match new repositories.
 
 ## Setup
 
