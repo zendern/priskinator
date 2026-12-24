@@ -302,6 +302,25 @@ scoring:
     - "**/poetry.lock"
     - "**/uv.lock"
     - "**/Cargo.lock"
+    - "**/go.work.sum"
+    - "**/Gemfile.lock"
+    - "**/composer.lock"
+    - "**/Pipfile.lock"
+    - "**/Podfile.lock"
+    - "**/bun.lockb"
+    # Generated code and build output. Only names tools generate, never ones
+    # people also use for hand-written files.
+    - "**/*.pb.go"
+    - "**/*_pb2.py"
+    - "**/*_pb2.pyi"
+    - "**/*_pb2_grpc.py"
+    - "**/zz_generated*.go"
+    - "**/*.min.js"
+    - "**/*.min.css"
+    - "**/*.js.map"
+    - "**/*.css.map"
+    - "**/__snapshots__/**"
+    - "**/*.snap"
 
 ai:
   enabled: false
