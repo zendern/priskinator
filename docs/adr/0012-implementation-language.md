@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted; amended by 0026
 date: 2026-10-13
 decision-makers: Nathan Zender
 ---
@@ -45,6 +45,8 @@ This ADR compares the candidates and records the choice.
 | Iteration speed | High | Lower | Highest | High |
 
 ## Decision Outcome
+
+Amended by ADR 0026: the pinned ast-grep is found on `PATH` or given with `evaluate --ast-grep`, must report exactly the version the rule packs are written for, and runs over copies of the changed files in a temporary directory with an empty environment, never in the repository.
 
 Chosen option: "Go". Content rules run through a pinned ast-grep binary (a single MIT-licensed binary built on tree-sitter), shipped with the tool in the container image and the CLI release bundles. The core therefore needs no in-process tree-sitter and no cgo. If a future rule needs syntax trees in-process, the official Go tree-sitter bindings (cgo) are the fallback, decided in a new ADR. The token broker, octo-sts, is also written in Go (ADR 0017). palantir/go-githubapp remains the framework for the App-server fallback.
 

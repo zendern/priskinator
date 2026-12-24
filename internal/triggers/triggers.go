@@ -28,10 +28,11 @@ var shapeRules = []string{
 	RuleSubmodule, RuleSymlink, RuleExecutableMode, RuleBinary, RuleLFS, RuleOversizeFile, RuleWatchedPathMove,
 }
 
-// Unevaluated returns, sorted, every enabled rule in p that no engine
-// evaluates: a rule with no paths that is not a G10 shape rule. Until the
-// content rules land (G7.security-content, most of G8, every G9 rule), the
-// verdict lists these so nobody reads them as covered (ADR 0003, ADR 0006).
+// Unevaluated returns, sorted, every enabled rule in p that no engine here
+// evaluates: a rule with no paths that is not a G10 shape rule. Content rules
+// (G7.security-content, most of G8, the G9 rules) run outside this package;
+// the verdict drops the ones the content engine covered and lists the rest, so
+// nobody reads them as covered (ADR 0003, ADR 0006, ADR 0026).
 func Unevaluated(p *policy.Policy) []string {
 	var out []string
 	for id, t := range p.Triggers {
@@ -57,6 +58,48 @@ type Evidence struct {
 	Path    string
 	OldPath string
 	Reason  string
+}
+
+// Finding is one content-rule match on an added line, found outside this
+// package (internal/content) and passed in as data (ADR 0026).
+type Finding struct {
+	// Rule is the policy rule the match fires, such as G9.suppressions.
+	Rule string
+	Path string
+	// Line is the head-side line number of the added line that matched.
+	Line int
+	// Detail says what matched, such as the content rule's message and ID.
+	Detail string
+}
+
+// ContentHits groups findings into one Hit per rule, routed by p like the path
+// rules, so path and content rules share one hit type. A finding for a
+// disabled rule is dropped. A finding for a rule p doesn't define still fires,
+// at high risk with no reviewers, because a match nobody can route must not
+// pass unseen (ADR 0003). Hits are sorted by rule ID, and each lists its
+// evidence in the order the findings came.
+func ContentHits(p *policy.Policy, findings []Finding) []Hit {
+	files := map[string][]Evidence{}
+	for _, f := range findings {
+		if t := p.Triggers[f.Rule]; t != nil && !t.IsEnabled() {
+			continue
+		}
+		files[f.Rule] = append(files[f.Rule], Evidence{Path: f.Path, Reason: fmt.Sprintf("line %d: %s", f.Line, f.Detail)})
+	}
+	ids := make([]string, 0, len(files))
+	for id := range files {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	hits := make([]Hit, 0, len(ids))
+	for _, id := range ids {
+		h := Hit{Rule: id, Risk: policy.RiskHigh, Files: files[id]}
+		if t := p.Triggers[id]; t != nil {
+			h.Risk, h.Reviewers = t.Risk, slices.Clone(t.Reviewers)
+		}
+		hits = append(hits, h)
+	}
+	return hits
 }
 
 // Evaluate runs every enabled path rule and G10 rule in p over cs. Path rules

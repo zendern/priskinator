@@ -14,8 +14,10 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/zendern/priskinator/internal/changeset"
+	"github.com/zendern/priskinator/internal/content"
 	"github.com/zendern/priskinator/internal/policy"
 	"github.com/zendern/priskinator/internal/scoring"
+	"github.com/zendern/priskinator/internal/triggers"
 	"github.com/zendern/priskinator/internal/verdict"
 )
 
@@ -40,6 +42,12 @@ type Request struct {
 	// ToolVersion is the priskinator version, recorded in the verdict's
 	// inputs.
 	ToolVersion string
+	// AstGrep is the ast-grep binary the content rules run with; empty means
+	// ast-grep on PATH.
+	AstGrep string
+	// Rules are the content rules to run; nil means the shipped packs
+	// (content.Default).
+	Rules *content.Pack
 }
 
 // Evaluate evaluates the change in req and returns its verdict. It always
@@ -110,7 +118,83 @@ func evaluate(ctx context.Context, req Request, in *verdict.Inputs) (verdict.Ver
 		Generated: scoring.ParseAttributes(attrs),
 		Proposed:  proposed,
 		Head:      hp,
+		Content:   scanContent(ctx, req, res.Policy, cs, gopts),
 	}), nil
+}
+
+// defaultRules loads the shipped content rules. Tests replace it to reach
+// the error path.
+var defaultRules = content.Default
+
+// scanContent runs the content rules whose policy rule is enabled over the
+// change's added lines and returns the result as data for the verdict (ADR
+// 0026). Only text files in a language some rule reads are read, from the
+// head commit's objects; with no such rule or file, ast-grep never runs. Any
+// failure comes back as the result's Err, which the verdict fails closed on,
+// so the rest of the verdict is still computed.
+func scanContent(ctx context.Context, req Request, p *policy.Policy, cs *changeset.ChangeSet, gopts changeset.Options) verdict.Content {
+	pack, err := rules(req)
+	if err != nil {
+		return verdict.Content{Err: err}
+	}
+	pack = pack.Select(func(id string) bool {
+		t := p.Triggers[id]
+		return t != nil && t.IsEnabled()
+	})
+	if len(pack.Rules) == 0 {
+		return verdict.Content{}
+	}
+	var files []content.File
+	for _, f := range cs.Files {
+		if !scannable(f) || !pack.Wants(f.Path) {
+			continue
+		}
+		data, ok, err := changeset.ReadFile(ctx, req.Repo, cs.Head, f.Path, content.MaxFileBytes, gopts)
+		if err == nil && !ok {
+			err = fmt.Errorf("%s is missing at %s", f.Path, cs.Head)
+		}
+		if err != nil {
+			return verdict.Content{Err: err}
+		}
+		files = append(files, content.File{Path: f.Path, Content: data, Added: addedLines(f)})
+	}
+	found, err := content.Scan(ctx, pack, files, content.Options{Binary: req.AstGrep})
+	if err != nil {
+		return verdict.Content{Err: err}
+	}
+	out := verdict.Content{Covered: pack.Triggers()}
+	for _, fd := range found {
+		detail := fd.Rule
+		if fd.Message != "" {
+			detail = fd.Message + " (" + fd.Rule + ")"
+		}
+		out.Findings = append(out.Findings, triggers.Finding{Rule: fd.Trigger, Path: fd.Path, Line: fd.Line, Detail: detail})
+	}
+	return out
+}
+
+func rules(req Request) (content.Pack, error) {
+	if req.Rules != nil {
+		return *req.Rules, nil
+	}
+	return defaultRules()
+}
+
+// scannable reports whether f has added text lines the content rules can
+// read: not binary, not an LFS pointer, and a regular or executable file.
+func scannable(f changeset.File) bool {
+	kind := f.Kind()
+	return f.AddedLines() > 0 && !f.Binary && !f.LFS && (kind == changeset.KindRegular || kind == changeset.KindExecutable)
+}
+
+func addedLines(f changeset.File) []int {
+	var out []int
+	for _, h := range f.Hunks {
+		for _, l := range h.Added {
+			out = append(out, l.Line)
+		}
+	}
+	return out
 }
 
 // policyFile is the repo policy file at one commit.

@@ -40,7 +40,11 @@ type Fixture struct {
 	Change      Change         `yaml:"change"`
 	PR          PR             `yaml:"pr"`
 	Policy      map[string]any `yaml:"policy"`
-	Expect      Expect         `yaml:"expect"`
+	// Content is what the content rules found, given as data the way the
+	// engine passes it to the verdict (ADR 0026), so verdict fixtures need no
+	// ast-grep.
+	Content Content `yaml:"content"`
+	Expect  Expect  `yaml:"expect"`
 
 	// Path is the file the fixture was loaded from.
 	Path string `yaml:"-"`
@@ -69,6 +73,20 @@ type File struct {
 type Hunk struct {
 	Added   []string `yaml:"added"`
 	Removed []string `yaml:"removed"`
+}
+
+// Content is a content-rule result: the rules checked and what they found.
+type Content struct {
+	Covered  []string  `yaml:"covered"`
+	Findings []Finding `yaml:"findings"`
+}
+
+// Finding is one content-rule match on an added line.
+type Finding struct {
+	Rule   string `yaml:"rule"`
+	Path   string `yaml:"path"`
+	Line   int    `yaml:"line"`
+	Detail string `yaml:"detail"`
 }
 
 type PR struct {
@@ -164,6 +182,11 @@ func validate(f Fixture) error {
 		}
 		if file.Added < 0 || file.Removed < 0 {
 			return fmt.Errorf("change.files[%d]: added and removed must not be negative", i)
+		}
+	}
+	for i, fd := range f.Content.Findings {
+		if fd.Rule == "" || fd.Path == "" || fd.Line < 1 {
+			return fmt.Errorf("content.findings[%d]: rule, path and a line of at least 1 are required", i)
 		}
 	}
 	e := f.Expect
