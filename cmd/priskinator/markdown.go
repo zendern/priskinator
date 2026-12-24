@@ -9,12 +9,8 @@ import (
 	"github.com/zendern/priskinator/internal/verdict"
 )
 
-// riskMarks give each risk level a colour that reads at a glance.
-var riskMarks = map[policy.Risk]string{
-	policy.RiskLow:    "🟢",
-	policy.RiskMedium: "🟡",
-	policy.RiskHigh:   "🔴",
-}
+// cardRisks are the risk levels that have a rating card.
+var cardRisks = map[policy.Risk]bool{policy.RiskLow: true, policy.RiskMedium: true, policy.RiskHigh: true}
 
 // cardsURL is where the rating images live: priskinator's own public repo, so
 // every repo's comment can show them without hosting or uploading anything.
@@ -30,12 +26,13 @@ const docsURL = "https://github.com/zendern/priskinator/blob/main/docs/verdict.m
 // escaped: a crafted file name can't add formatting, links or @mentions.
 func markdown(v verdict.Verdict) string {
 	var b strings.Builder
-	mark := riskMarks[v.Risk]
+	// The card carries the colour, so the heading only marks a failed evaluation.
+	mark := ""
 	if v.Evaluation == verdict.EvaluationError {
-		mark = "⚠️"
+		mark = "⚠️ "
 	}
-	fmt.Fprintf(&b, "### %s %s risk · human review %s\n\n", mark, v.Risk, v.HumanReview)
-	if _, ok := riskMarks[v.Risk]; ok && v.Evaluation != verdict.EvaluationError {
+	fmt.Fprintf(&b, "### %s%s risk · human review %s\n\n", mark, v.Risk, v.HumanReview)
+	if cardRisks[v.Risk] && v.Evaluation != verdict.EvaluationError {
 		name := cardName(v.Risk, v.Score)
 		fmt.Fprintf(&b, "<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"%[1]s%[2]s-dark.svg\"><img src=\"%[1]s%[2]s-light.svg\" alt=\"%[3]s risk\" height=\"72\"></picture>\n\n", cardsURL, name, v.Risk)
 	}

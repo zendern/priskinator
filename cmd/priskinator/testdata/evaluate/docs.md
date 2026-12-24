@@ -1,4 +1,4 @@
-### 🟢 low risk · human review required
+### low risk · human review required
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/low-low-0-dark.svg"><img src="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/low-low-0-light.svg" alt="low risk" height="72"></picture>
 

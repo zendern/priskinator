@@ -1,4 +1,4 @@
-### 🟡 medium risk · human review required
+### medium risk · human review required
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/medium-low-1-dark.svg"><img src="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/medium-low-1-light.svg" alt="medium risk" height="72"></picture>
 

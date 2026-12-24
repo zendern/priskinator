@@ -43,11 +43,11 @@ func TestMarkdownEvaluationError(t *testing.T) {
 	golden(t, "markdown-error.md", markdown(withEmptyLists(verdict.Failed(errors.New("git failed")))))
 }
 
-func TestMarkdownRiskMarks(t *testing.T) {
+func TestMarkdownHeading(t *testing.T) {
 	for risk, want := range map[policy.Risk]string{
-		policy.RiskLow:    "### 🟢 low risk · human review not required\n",
-		policy.RiskMedium: "### 🟡 medium risk · human review not required\n",
-		policy.RiskHigh:   "### 🔴 high risk · human review not required\n",
+		policy.RiskLow:    "### low risk · human review not required\n",
+		policy.RiskMedium: "### medium risk · human review not required\n",
+		policy.RiskHigh:   "### high risk · human review not required\n",
 	} {
 		got := markdown(verdict.Verdict{Risk: risk, HumanReview: "not required", Evaluation: verdict.EvaluationOK})
 		if first := got[:len(want)]; first != want {

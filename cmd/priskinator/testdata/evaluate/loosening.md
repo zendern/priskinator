@@ -1,4 +1,4 @@
-### 🔴 high risk · human review required
+### high risk · human review required
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/high-low-0-dark.svg"><img src="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/high-low-0-light.svg" alt="high risk" height="72"></picture>
 
