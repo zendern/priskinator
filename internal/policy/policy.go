@@ -142,7 +142,10 @@ type Floor struct {
 	Risk        Risk     `yaml:"risk"`
 }
 
-// AI configures the optional AI assessment (ADR 0008).
+// AI configures the optional AI assessment (ADR 0008). Only the org
+// baseline can approve where source code is sent: a repo can enable the AI,
+// or choose a provider, model or endpoint, only where the org allows it
+// (ADR 0025).
 type AI struct {
 	Enabled        *bool  `yaml:"enabled"`
 	Required       *bool  `yaml:"required"`
@@ -151,7 +154,24 @@ type AI struct {
 	Endpoint       string `yaml:"endpoint"`
 	MaxInputTokens int    `yaml:"max_input_tokens"`
 	TimeoutSeconds int    `yaml:"timeout_seconds"`
+	// Allowed lists, per provider, the models and endpoints a repo may choose
+	// instead of the defaults above. Set it in the org baseline; a repo can
+	// only narrow it.
+	Allowed []Supplier `yaml:"allowed"`
 }
+
+// Supplier is one provider an org approves, with the models a repo may run
+// there and the endpoints it may send code to. Endpoints match exactly.
+type Supplier struct {
+	Provider  string   `yaml:"provider"`
+	Models    []string `yaml:"models"`
+	Endpoints []string `yaml:"endpoints"`
+}
+
+// HasSupplier reports whether the policy approves somewhere to send source
+// code: a default provider, or providers a repo may pick from. Without one, a
+// repo cannot turn the AI on (ADR 0025).
+func (a AI) HasSupplier() bool { return a.Provider != "" || len(a.Allowed) > 0 }
 
 // IsEnabled reports whether the AI assessment is on. It is off unless enabled.
 func (a AI) IsEnabled() bool { return a.Enabled != nil && *a.Enabled }

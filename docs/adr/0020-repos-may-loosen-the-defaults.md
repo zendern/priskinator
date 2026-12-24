@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted; amended by 0025
 date: 2026-10-15
 decision-makers: Nathan Zender
 ---
@@ -28,6 +28,8 @@ ADR 0010 makes every layer tighten-only: a repo can never weaken anything above 
 ## Decision Outcome
 
 Chosen option: "Let a repo loosen fields only the defaults set", because it lets a repo correct defaults that don't fit it while keeping the organization's baseline as a hard floor, and the loosening still goes through human review.
+
+Amended by ADR 0025: the AI supplier fields (`ai.enabled` turning the AI on, provider, model, endpoint and `ai.allowed`) are the exception; only the org baseline can open them. The original text is kept below for history.
 
 Replacement for ADR 0010, Merge semantics, second and third bullets:
 

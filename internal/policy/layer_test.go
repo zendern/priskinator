@@ -45,6 +45,9 @@ type fieldCase struct {
 	repo  string
 	paths []string
 	check func(t *testing.T, got *Policy)
+	// held marks a weakening that is refused even with no org baseline:
+	// only the org can approve where source code goes (ADR 0025).
+	held bool
 }
 
 func trigger(t *testing.T, p *Policy, id string) *Trigger {
@@ -380,11 +383,21 @@ func fieldCases() []fieldCase {
 			},
 		},
 		{
-			field: "ai.enabled", dir: tighten, name: "enable the AI",
-			repo: "version: 1\nai: {enabled: true, provider: anthropic}\n",
+			field: "ai.enabled", dir: tighten, name: "enable the AI the org configured",
+			org:  "version: 1\nai: {provider: anthropic, model: m}\n",
+			repo: "version: 1\nai: {enabled: true}\n",
 			check: func(t *testing.T, got *Policy) {
 				if !got.AI.IsEnabled() {
 					t.Error("AI was not enabled")
+				}
+			},
+		},
+		{
+			field: "ai.enabled", dir: weaken, name: "enable the AI with no provider approved", held: true,
+			repo: "version: 1\nai: {enabled: true}\n", paths: []string{"/ai/enabled"},
+			check: func(t *testing.T, got *Policy) {
+				if got.AI.IsEnabled() {
+					t.Error("AI was enabled with no org provider")
 				}
 			},
 		},
@@ -400,68 +413,128 @@ func fieldCases() []fieldCase {
 		},
 		{
 			field: "ai.required", dir: tighten, name: "require the AI",
+			org:  "version: 1\nai: {provider: bedrock, model: m}\n",
 			repo: "version: 1\nai: {enabled: true, required: true}\n",
 			check: func(t *testing.T, got *Policy) {
-				if !got.AI.IsRequired() {
-					t.Error("AI is not required")
+				if !got.AI.IsRequired() || !got.AI.IsEnabled() {
+					t.Error("AI is not required and on")
 				}
 			},
 		},
 		{
-			field: "ai.provider", dir: weaken, name: "switch the org's provider",
-			org:  "version: 1\nai: {enabled: true, provider: bedrock}\n",
-			repo: "version: 1\nai: {provider: openai-compatible}\n", paths: []string{"/ai/provider"},
+			field: "ai.provider", dir: weaken, name: "switch to a provider the org does not allow",
+			org:  "version: 1\nai: {provider: bedrock, model: cheap, allowed: [{provider: bedrock, models: [cheap, mid]}, {provider: anthropic, models: [cheap, big]}, {provider: openai-compatible, models: [local], endpoints: [\"https://llm.corp.example\"]}]}\n",
+			repo: "version: 1\nai: {provider: vertex, model: big}\n", paths: []string{"/ai/model", "/ai/provider"},
+			check: func(t *testing.T, got *Policy) { wantChoice(t, got, "bedrock", "cheap", "") },
+		},
+		{
+			field: "ai.provider", dir: weaken, name: "switch provider without a model it allows",
+			org:  "version: 1\nai: {provider: bedrock, model: cheap, allowed: [{provider: bedrock, models: [cheap, mid]}, {provider: anthropic, models: [cheap, big]}, {provider: openai-compatible, models: [local], endpoints: [\"https://llm.corp.example\"]}]}\n",
+			repo: "version: 1\nai: {provider: anthropic}\n", paths: []string{"/ai/provider"},
+			check: func(t *testing.T, got *Policy) { wantChoice(t, got, "bedrock", "cheap", "") },
+		},
+		{
+			field: "ai.provider", dir: weaken, name: "choose a provider with no org approval", held: true,
+			repo: "version: 1\nai: {provider: anthropic, model: m}\n", paths: []string{"/ai/model", "/ai/provider"},
+			check: func(t *testing.T, got *Policy) { wantChoice(t, got, "", "", "") },
+		},
+		{
+			field: "ai.provider", dir: tighten, name: "switch to an allowed provider and model",
+			org:   "version: 1\nai: {provider: bedrock, model: cheap, allowed: [{provider: bedrock, models: [cheap, mid]}, {provider: anthropic, models: [cheap, big]}, {provider: openai-compatible, models: [local], endpoints: [\"https://llm.corp.example\"]}]}\n",
+			repo:  "version: 1\nai: {provider: anthropic, model: big}\n",
+			check: func(t *testing.T, got *Policy) { wantChoice(t, got, "anthropic", "big", "") },
+		},
+		{
+			field: "ai.provider", dir: tighten, name: "pick from the allow list when the org sets no default",
+			org:  "version: 1\nai: {allowed: [{provider: vertex, models: [m]}]}\n",
+			repo: "version: 1\nai: {enabled: true, provider: vertex, model: m}\n",
 			check: func(t *testing.T, got *Policy) {
-				if got.AI.Provider != "bedrock" {
-					t.Errorf("provider = %q", got.AI.Provider)
+				wantChoice(t, got, "vertex", "m", "")
+				if !got.AI.IsEnabled() {
+					t.Error("AI is off")
 				}
 			},
 		},
 		{
-			field: "ai.provider", dir: tighten, name: "choose a provider the org left open",
-			repo: "version: 1\nai: {enabled: true, provider: anthropic}\n",
-			check: func(t *testing.T, got *Policy) {
-				if got.AI.Provider != "anthropic" {
-					t.Errorf("provider = %q", got.AI.Provider)
-				}
-			},
+			field: "ai.model", dir: weaken, name: "a model the org does not allow",
+			org:  "version: 1\nai: {provider: bedrock, model: cheap, allowed: [{provider: bedrock, models: [cheap, mid]}, {provider: anthropic, models: [cheap, big]}, {provider: openai-compatible, models: [local], endpoints: [\"https://llm.corp.example\"]}]}\n",
+			repo: "version: 1\nai: {model: big}\n", paths: []string{"/ai/model"},
+			check: func(t *testing.T, got *Policy) { wantChoice(t, got, "bedrock", "cheap", "") },
 		},
 		{
-			field: "ai.model", dir: weaken, name: "switch the org's model",
-			org:  "version: 1\nai: {enabled: true, model: big-model}\n",
-			repo: "version: 1\nai: {model: small-model}\n", paths: []string{"/ai/model"},
-			check: func(t *testing.T, got *Policy) {
-				if got.AI.Model != "big-model" {
-					t.Errorf("model = %q", got.AI.Model)
-				}
-			},
+			field: "ai.model", dir: weaken, name: "choose a model with no org approval", held: true,
+			repo: "version: 1\nai: {model: some-model}\n", paths: []string{"/ai/model"},
+			check: func(t *testing.T, got *Policy) { wantChoice(t, got, "", "", "") },
 		},
 		{
-			field: "ai.model", dir: tighten, name: "choose a model the org left open",
-			repo: "version: 1\nai: {enabled: true, model: some-model}\n",
-			check: func(t *testing.T, got *Policy) {
-				if got.AI.Model != "some-model" {
-					t.Errorf("model = %q", got.AI.Model)
-				}
-			},
+			field: "ai.model", dir: tighten, name: "another model the org allows",
+			org:   "version: 1\nai: {provider: bedrock, model: cheap, allowed: [{provider: bedrock, models: [cheap, mid]}, {provider: anthropic, models: [cheap, big]}, {provider: openai-compatible, models: [local], endpoints: [\"https://llm.corp.example\"]}]}\n",
+			repo:  "version: 1\nai: {model: mid}\n",
+			check: func(t *testing.T, got *Policy) { wantChoice(t, got, "bedrock", "mid", "") },
 		},
 		{
 			field: "ai.endpoint", dir: weaken, name: "send code to another endpoint",
-			org:  "version: 1\nai: {enabled: true, endpoint: \"https://llm.corp.example\"}\n",
+			org:  "version: 1\nai: {provider: openai-compatible, model: local, endpoint: \"https://llm.corp.example\"}\n",
 			repo: "version: 1\nai: {endpoint: \"https://elsewhere.example\"}\n", paths: []string{"/ai/endpoint"},
 			check: func(t *testing.T, got *Policy) {
-				if got.AI.Endpoint != "https://llm.corp.example" {
-					t.Errorf("endpoint = %q", got.AI.Endpoint)
+				wantChoice(t, got, "openai-compatible", "local", "https://llm.corp.example")
+			},
+		},
+		{
+			field: "ai.endpoint", dir: weaken, name: "an endpoint that only starts like an allowed one",
+			org:   "version: 1\nai: {provider: bedrock, model: cheap, allowed: [{provider: bedrock, models: [cheap, mid]}, {provider: anthropic, models: [cheap, big]}, {provider: openai-compatible, models: [local], endpoints: [\"https://llm.corp.example\"]}]}\n",
+			repo:  "version: 1\nai: {provider: openai-compatible, model: local, endpoint: \"https://llm.corp.example.attacker.com\"}\n",
+			paths: []string{"/ai/endpoint", "/ai/model", "/ai/provider"},
+			check: func(t *testing.T, got *Policy) { wantChoice(t, got, "bedrock", "cheap", "") },
+		},
+		{
+			field: "ai.endpoint", dir: weaken, name: "choose an endpoint with no org approval", held: true,
+			repo: "version: 1\nai: {endpoint: \"https://llm.example\"}\n", paths: []string{"/ai/endpoint"},
+			check: func(t *testing.T, got *Policy) { wantChoice(t, got, "", "", "") },
+		},
+		{
+			field: "ai.endpoint", dir: tighten, name: "same endpoint as the org",
+			org:  "version: 1\nai: {provider: openai-compatible, model: local, endpoint: \"https://llm.corp.example\"}\n",
+			repo: "version: 1\nai: {endpoint: \"https://llm.corp.example\"}\n",
+			check: func(t *testing.T, got *Policy) {
+				wantChoice(t, got, "openai-compatible", "local", "https://llm.corp.example")
+			},
+		},
+		{
+			field: "ai.endpoint", dir: tighten, name: "switch to an allowed endpoint",
+			org:  "version: 1\nai: {provider: bedrock, model: cheap, allowed: [{provider: bedrock, models: [cheap, mid]}, {provider: anthropic, models: [cheap, big]}, {provider: openai-compatible, models: [local], endpoints: [\"https://llm.corp.example\"]}]}\n",
+			repo: "version: 1\nai: {provider: openai-compatible, model: local, endpoint: \"https://llm.corp.example\"}\n",
+			check: func(t *testing.T, got *Policy) {
+				wantChoice(t, got, "openai-compatible", "local", "https://llm.corp.example")
+			},
+		},
+		{
+			field: "ai.allowed", dir: weaken, name: "widen the org's allow list",
+			org:  "version: 1\nai: {provider: bedrock, model: cheap, allowed: [{provider: bedrock, models: [cheap]}]}\n",
+			repo: "version: 1\nai: {allowed: [{provider: bedrock, models: [cheap, big]}, {provider: vertex, models: [m]}]}\n", paths: []string{"/ai/allowed"},
+			check: func(t *testing.T, got *Policy) {
+				if len(got.AI.Allowed) != 1 || !slices.Equal(got.AI.Allowed[0].Models, []string{"cheap"}) {
+					t.Errorf("allowed = %+v", got.AI.Allowed)
 				}
 			},
 		},
 		{
-			field: "ai.endpoint", dir: tighten, name: "same endpoint as the org",
-			org:  "version: 1\nai: {enabled: true, endpoint: \"https://llm.corp.example\"}\n",
-			repo: "version: 1\nai: {endpoint: \"https://llm.corp.example\"}\n",
+			field: "ai.allowed", dir: weaken, name: "approve suppliers with no org baseline", held: true,
+			repo: "version: 1\nai: {allowed: [{provider: anthropic, models: [m]}]}\n", paths: []string{"/ai/allowed"},
 			check: func(t *testing.T, got *Policy) {
-				if got.AI.Endpoint != "https://llm.corp.example" {
-					t.Errorf("endpoint = %q", got.AI.Endpoint)
+				if got.AI.Allowed != nil {
+					t.Errorf("allowed = %+v, want none", got.AI.Allowed)
+				}
+			},
+		},
+		{
+			field: "ai.allowed", dir: tighten, name: "narrow the org's allow list",
+			org:  "version: 1\nai: {provider: bedrock, model: cheap, allowed: [{provider: bedrock, models: [cheap, mid]}, {provider: anthropic, models: [cheap, big]}, {provider: openai-compatible, models: [local], endpoints: [\"https://llm.corp.example\"]}]}\n",
+			repo: "version: 1\nai: {allowed: [{provider: anthropic, models: [cheap]}]}\n",
+			check: func(t *testing.T, got *Policy) {
+				want := []Supplier{{Provider: "anthropic", Models: []string{"cheap"}}}
+				if !reflect.DeepEqual(got.AI.Allowed, want) {
+					t.Errorf("allowed = %+v, want %+v", got.AI.Allowed, want)
 				}
 			},
 		},
@@ -831,9 +904,10 @@ func TestResolveEveryWeakening(t *testing.T) {
 				t.Fatal(err)
 			}
 			var paths []string
+			applied := tc.org == "" && !tc.held
 			for _, w := range res.Weakenings {
 				paths = append(paths, w.Path)
-				if w.Applied != (tc.org == "") {
+				if w.Applied != applied {
 					t.Errorf("%s: Applied = %v with org %q", w.Path, w.Applied, tc.org)
 				}
 			}
@@ -843,7 +917,7 @@ func TestResolveEveryWeakening(t *testing.T) {
 			if !slices.Equal(paths, want) {
 				t.Errorf("weakenings at %v, want %v", paths, want)
 			}
-			if tc.org != "" {
+			if !applied {
 				if !slices.Equal(res.Triggers, []string{TriggerPolicyWeakeningAttempt}) {
 					t.Errorf("triggers = %v", res.Triggers)
 				}
@@ -877,7 +951,7 @@ scoring:
     complexity_delta: [{points: 1}]
     test_signal: [{points: 1}]
   exclude_paths: []
-ai: {enabled: true, required: true, provider: bedrock, model: m, endpoint: "https://e.example", max_input_tokens: 1, timeout_seconds: 1}
+ai: {enabled: true, required: true, provider: bedrock, model: m, endpoint: "https://e.example", max_input_tokens: 1, timeout_seconds: 1, allowed: [{provider: vertex, models: [m]}]}
 `)
 	locked := setBy(org)
 	// TestEveryFieldHasBothCases gives every setting a weakening case, so
@@ -919,4 +993,12 @@ func mustDecode(t *testing.T, s string) map[string]any {
 		t.Fatal(err)
 	}
 	return doc.(map[string]any)
+}
+
+// wantChoice fails unless got's provider, model and endpoint are as given.
+func wantChoice(t *testing.T, got *Policy, provider, model, endpoint string) {
+	t.Helper()
+	if got.AI.Provider != provider || got.AI.Model != model || got.AI.Endpoint != endpoint {
+		t.Errorf("ai = %q, %q, %q; want %q, %q, %q", got.AI.Provider, got.AI.Model, got.AI.Endpoint, provider, model, endpoint)
+	}
 }

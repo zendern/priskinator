@@ -171,6 +171,9 @@ func Overlay(base, org *Policy) *Policy {
 	setStr(&out.AI.Endpoint, org.AI.Endpoint)
 	setInt(&out.AI.MaxInputTokens, org.AI.MaxInputTokens)
 	setInt(&out.AI.TimeoutSeconds, org.AI.TimeoutSeconds)
+	if org.AI.Allowed != nil {
+		out.AI.Allowed = cloneSuppliers(org.AI.Allowed)
+	}
 	return out
 }
 
@@ -189,9 +192,12 @@ func Overlay(base, org *Policy) *Policy {
 //   - scoring floors: any floor can be added; none can be removed.
 //   - scoring.exclude_paths: a subset, since excluding a path hides it from scoring.
 //   - rules: enabled, never disabled; new rules can be added.
-//   - ai: on can be turned on, and off is refused only when the baseline
-//     requires it. Provider, model, and endpoint are fixed once the baseline
-//     sets them, because they decide where source code is sent.
+//   - ai: off is refused only when the baseline requires it. Where source
+//     code is sent and which model runs are the org's decision (ADR 0025):
+//     turning the AI on needs a provider the baseline approves; the provider,
+//     model and endpoint must be the baseline's or allowed together by its
+//     ai.allowed list; that list can only shrink. These refusals are never
+//     applied, even over the defaults (see mergeSupplier).
 func Merge(base, repo *Policy) (*Policy, []Weakening) {
 	return merge(base, repo, func(string) bool { return true })
 }
@@ -205,6 +211,11 @@ func merge(base, repo *Policy, locked func(path string) bool) (*Policy, []Weaken
 		applied := !locked(path)
 		ws = append(ws, Weakening{Rule: rule, Path: path, Message: fmt.Sprintf(format, args...), Applied: applied})
 		return applied
+	}
+	// refuse reports a weakening that is never applied, whichever layer set
+	// the field: where source code goes is the org's decision (ADR 0025).
+	refuse := func(path, format string, args ...any) {
+		ws = append(ws, Weakening{Path: path, Message: fmt.Sprintf(format, args...)})
 	}
 
 	// Case-insensitive matching is the stricter mode.
@@ -278,7 +289,7 @@ func merge(base, repo *Policy, locked func(path string) bool) (*Policy, []Weaken
 		out.Scoring.ExcludePaths = kept
 	}
 
-	mergeAI(&out.AI, base.AI, repo.AI, weaken)
+	mergeAI(&out.AI, base.AI, repo.AI, weaken, refuse)
 	return out, ws
 }
 
@@ -316,30 +327,24 @@ func mergeTrigger(id string, out, repo *Trigger, weaken weakenFn) {
 	}
 }
 
-func mergeAI(out *AI, base, repo AI, weaken weakenFn) {
+// refuseFn reports a weakening that is never applied.
+type refuseFn func(path, format string, args ...any)
+
+func mergeAI(out *AI, base, repo AI, weaken weakenFn, refuse refuseFn) {
 	if repo.Required != nil {
 		if *repo.Required || !base.IsRequired() || weaken("", "/ai/required", "stops requiring the AI assessment") {
 			out.Required = ptr(*repo.Required)
 		}
 	}
 	if repo.Enabled != nil {
-		if *repo.Enabled || !out.IsRequired() || !out.IsEnabled() ||
+		if *repo.Enabled && !base.IsEnabled() && !base.HasSupplier() {
+			refuse("/ai/enabled", "turns the AI on, but %s", noSupplier)
+		} else if *repo.Enabled || !out.IsRequired() || !out.IsEnabled() ||
 			weaken("", "/ai/enabled", "disables a required AI assessment") {
 			out.Enabled = ptr(*repo.Enabled)
 		}
 	}
-	fixed := func(dst *string, base, repo, path string) {
-		if repo == "" || repo == base {
-			return
-		}
-		if base != "" && !weaken("", path, "changes %q set by the baseline", base) {
-			return
-		}
-		*dst = repo
-	}
-	fixed(&out.Provider, base.Provider, repo.Provider, "/ai/provider")
-	fixed(&out.Model, base.Model, repo.Model, "/ai/model")
-	fixed(&out.Endpoint, base.Endpoint, repo.Endpoint, "/ai/endpoint")
+	mergeSupplier(out, base, repo, refuse)
 
 	for _, f := range []struct {
 		dst        *int
@@ -522,5 +527,6 @@ func clone(p *Policy) *Policy {
 	out.Scoring.ExcludePaths = slices.Clone(p.Scoring.ExcludePaths)
 	out.AI.Enabled = cloneBoolPtr(p.AI.Enabled)
 	out.AI.Required = cloneBoolPtr(p.AI.Required)
+	out.AI.Allowed = cloneSuppliers(p.AI.Allowed)
 	return &out
 }

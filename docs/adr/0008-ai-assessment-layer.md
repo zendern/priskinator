@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted; amended by 0025
 date: 2026-10-13
 decision-makers: Nathan Zender
 ---
@@ -28,6 +28,8 @@ Deterministic rules miss semantic risk: auth logic moved into an unwatched file,
 ## Decision Outcome
 
 Chosen option: "Single-pass structured assessment through a provider-agnostic adapter", because it is the smallest design that meets the escalate-only contract and is fully recordable. Specialist passes (option 3) can be added later behind the same interface.
+
+Amended by ADR 0025: only the org baseline approves providers, models and endpoints, as defaults plus an `ai.allowed` list per provider; with no org baseline a repo cannot turn the AI on. The original text is kept below for history.
 
 Provider, model, endpoint, and data-handling mode are configuration only. The project ships no default provider or model. The AI is disabled until an organization configures a provider in its policy, so no source code leaves the organization's boundary without an explicit opt-in.
 
