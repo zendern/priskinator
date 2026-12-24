@@ -1,35 +1,16 @@
 name: ci
 
-# GitHub Free bills every job rounded up to a whole minute, and this repo is
-# developed as stacked PRs, so one rebase re-runs CI on the whole stack. To keep
-# that cheap: few jobs (each repeats checkout and setup), no runs
-# for drafts, and push-to-main runs only to warm the tool cache (merged.yml
-# re-tests a merge only when its content differs from what the PR already
-# tested).
+# This repo is developed as stacked PRs, so one rebase re-runs CI on the whole
+# stack. To keep that cheap: few jobs (each repeats setup), no runs for drafts,
+# and a push to main re-runs the checks only when tree-check asks for it.
 on:
   pull_request:
     # `edited` is here for one case: GitHub retargets a stacked PR to main when
     # the PR below it merges, and that does not fire `synchronize`. It also
     # fires for title and body edits, which every job skips (see `if` below).
     types: [opened, synchronize, reopened, ready_for_review, edited]
-  # Only when a file the shared caches are keyed on changes. Only a run on main
-  # saves those caches; pull requests restore them.
   push:
     branches: [main]
-    paths:
-      - go.mod
-      - go.sum
-      - mise.toml
-      - mise.lock
-      - .pre-commit-config.yaml
-      - .github/workflows/actions.lock
-  # Called by merged.yml to test a merge commit that was not already tested.
-  workflow_call:
-    inputs:
-      ref:
-        description: Commit to check out; empty tests the pull request ref
-        required: true
-        type: string
 
 permissions: {}
 
@@ -37,18 +18,45 @@ concurrency:
   # A new push cancels the run in flight for the same PR. A title or body edit
   # (an `edited` event that did not change the base) skips every job anyway, so
   # it gets a unique group via run_id: sharing the PR's group would let it
-  # cancel a real run in progress. The merged suffix keeps merged.yml's call of
-  # this workflow apart from PR runs.
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}-${{ github.event.action == 'closed' && 'merged' || 'pr' }}${{ github.event.action == 'edited' && !github.event.changes.base && format('-edit-{0}', github.run_id) || '' }}
+  # cancel a real run in progress. Each push to main has its own group.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}${{ github.event.action == 'edited' && !github.event.changes.base && format('-edit-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
+  # Push to main only. A PR already ran every check on its head; when main now
+  # holds exactly that tree and the shared caches are current, there is nothing
+  # left to run. run-checks is true for a direct push, a merge onto a main that
+  # had moved, a change to a file the caches are keyed on, or when main has no
+  # caches left: only runs on main save them. `tested` counts only a green
+  # workflow-summary on the PR head, so the gate below keeps that name.
+  tree-check:
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read # the PR head's workflow-summary check run
+      actions: read # lists main's caches
+      pull-requests: read # finds the PR whose merge commit this is
+    outputs:
+      run-checks: ${{ steps.tree.outputs.run-checks }}
+    steps:
+      - id: tree
+        uses: zendern/gha-shared/tree-check@v4.0.0
+        with:
+          merge-sha: ${{ github.sha }}
+          before-sha: ${{ github.event.before }}
+
   # One job for every static check: each extra job would repeat checkout, setup
   # and the prek run, and bill another rounded-up minute.
   checks:
     name: checks
-    # Skip drafts, and `edited` events that did not retarget the PR.
-    if: ${{ !github.event.pull_request.draft && (github.event.action != 'edited' || github.event.changes.base) }}
+    needs: tree-check
+    # On a PR: skip drafts, and `edited` events that did not retarget it. On main:
+    # only when tree-check asks. !cancelled() is load-bearing: tree-check is
+    # skipped on PRs, which would otherwise skip this job too. If tree-check
+    # fails, this skips and workflow-summary fails on tree-check's result.
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' && !github.event.pull_request.draft && (github.event.action != 'edited' || github.event.changes.base) || needs.tree-check.outputs.run-checks == 'true') }}
     runs-on: ubuntu-26.04-arm
     # Under a minute with warm tool caches; a cold one installs every pinned
     # tool. Well past either means the run hung.
@@ -62,8 +70,6 @@ jobs:
       # included) with the shared caches.
       - uses: zendern/gha-shared/setup@v4.0.0
         with:
-          # Empty on pull_request, which checks out the default ref.
-          ref: ${{ inputs.ref }}
           go-version-file: go.mod
       # Every pre-commit hook, exactly as it runs locally, then the workflow
       # lockfile against GitHub (gh-actions-lock-verify). GH_TOKEN, set by the
@@ -74,7 +80,9 @@ jobs:
   # PR, stacked ones included.
   test:
     name: test
-    if: ${{ !github.event.pull_request.draft && (github.event.action != 'edited' || github.event.changes.base) }}
+    needs: tree-check
+    # Same condition as checks.
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' && !github.event.pull_request.draft && (github.event.action != 'edited' || github.event.changes.base) || needs.tree-check.outputs.run-checks == 'true') }}
     runs-on: ubuntu-26.04-arm
     # Under a minute today (race tests plus the coverage gate).
     timeout-minutes: 10
@@ -83,25 +91,23 @@ jobs:
     steps:
       - uses: zendern/gha-shared/setup@v4.0.0
         with:
-          ref: ${{ inputs.ref }}
           go-version-file: go.mod
       # Every test suite: today, race tests with the .testcoverage.yml gate.
       - run: mise run all-tests
 
   # The one check to require. A job that needs a failed job is skipped, which
-  # reads as neither pass nor fail; always() plus alls-green turns checks and
-  # test into a single explicit result (failure if either failed or was
-  # cancelled). merged.yml
-  # looks for a successful check run with this exact name on the PR head to
-  # decide whether the merged content was already tested; renaming it there and
-  # here must happen together.
+  # reads as neither pass nor fail; always() plus alls-green turns the others
+  # into a single explicit result. tree-check may skip on a PR, and checks and
+  # test only when tree-check said the merge was already tested. tree-check looks
+  # for this job's name on the PR head, so don't rename it.
   workflow-summary:
     if: ${{ always() && !github.event.pull_request.draft && (github.event.action != 'edited' || github.event.changes.base) }}
-    needs: [checks, test]
+    needs: [tree-check, checks, test]
     runs-on: ubuntu-slim # require-runner-arch: allow
     timeout-minutes: 5
     permissions: {}
     steps:
       - uses: re-actors/alls-green@v1.3.0
         with:
+          allowed-skips: ${{ needs.tree-check.outputs.run-checks == 'false' && 'checks,test' || 'tree-check' }}
           jobs: ${{ toJSON(needs) }}
