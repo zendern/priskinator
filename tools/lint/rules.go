@@ -16,3 +16,15 @@ func taglessSwitch(m dsl.Matcher) {
 		Where(!m.File().Name.Matches(`_test\.go$`)).
 		Report(`use if statements instead of a tagless switch: gremlins cannot mutate case conditions`)
 }
+
+// gitReadsOutsideEngine keeps the calls that read the repository under review
+// in internal/engine (ADR 0022). The head is untrusted (ADR 0005), and one
+// caller means one place that decides which commits and files are read and
+// with which limits. Other packages take the change set as data. Tests may
+// call these functions to build inputs.
+func gitReadsOutsideEngine(m dsl.Matcher) {
+	m.Import("github.com/zendern/priskinator/internal/changeset")
+	m.Match(`changeset.FromGit`, `changeset.ResolveCommit`, `changeset.ReadFile`).
+		Where(!m.File().PkgPath.Matches(`/internal/engine$`) && !m.File().Name.Matches(`_test\.go$`)).
+		Report(`only internal/engine reads git through internal/changeset (ADR 0022); pass the change set in as data`)
+}
