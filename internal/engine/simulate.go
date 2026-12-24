@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"runtime"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -75,7 +76,8 @@ func Simulate(ctx context.Context, req SimulateRequest) (calibration.Simulation,
 		requests[i].ToolVersion = req.ToolVersion
 		requests[i].AstGrep = req.AstGrep
 	}
-	evaluateAll(ctx, sim.PRs, requests)
+	parallel(len(requests), func(i int) { sim.PRs[i].Verdict = Evaluate(ctx, requests[i]) })
+	markFixed(ctx, req.Repo, &sim, history, gopts)
 	if err := ctx.Err(); err != nil {
 		return sim, err
 	}
@@ -121,7 +123,7 @@ func selectPRs(sim *calibration.Simulation, history []changeset.MainlineCommit) 
 			sim.Skipped++
 			continue
 		}
-		sim.PRs = append(sim.PRs, calibration.PR{Number: number, Title: c.Subject, Commit: c.SHA, MergedAt: c.Committed})
+		sim.PRs = append(sim.PRs, calibration.PR{Number: number, Title: title(c), Commit: c.SHA, MergedAt: c.Committed})
 		requests = append(requests, Request{Base: c.Parent, Head: c.SHA})
 	}
 	return requests
@@ -148,18 +150,28 @@ func pullNumber(c changeset.MainlineCommit) (int, bool) {
 	return n, true
 }
 
-// evaluateAll fills in the verdict of prs[i] from requests[i], several at once.
-func evaluateAll(ctx context.Context, prs []calibration.PR, requests []Request) {
+// title returns the pull request's title. A merge commit's subject holds only
+// the branch name, and its title comes next.
+func title(c changeset.MainlineCommit) string {
+	first, _, _ := strings.Cut(strings.TrimSpace(c.Body), "\n")
+	if c.Merge && first != "" && mergeSubject.MatchString(c.Subject) {
+		return first
+	}
+	return c.Subject
+}
+
+// parallel calls work(0) to work(n-1), several at once, and waits for them.
+func parallel(n int, work func(i int)) {
 	next := make(chan int)
 	var workers sync.WaitGroup
 	for range runtime.GOMAXPROCS(0) {
 		workers.Go(func() {
 			for i := range next {
-				prs[i].Verdict = Evaluate(ctx, requests[i])
+				work(i)
 			}
 		})
 	}
-	for i := range requests {
+	for i := range n {
 		next <- i
 	}
 	close(next)

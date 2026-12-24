@@ -55,9 +55,12 @@ func simulationText(s calibration.Simulation) string {
 		return b.String()
 	}
 
-	b.WriteString("\nrisk               PRs        later reverted\n")
+	b.WriteString("\nrisk               PRs        later reverted  fixed in 30 days\n")
 	for _, r := range sum.Risks {
-		fmt.Fprintf(&b, "  %-14s %5d  %3.0f%%  %14d\n", r.Name, r.PRs, percent(r.PRs, sum.PRs), r.Reverted)
+		fmt.Fprintf(&b, "  %-14s %5d  %3.0f%%  %14d  %16d\n", r.Name, r.PRs, percent(r.PRs, sum.PRs), r.Reverted, r.Fixed)
+	}
+	if s.UntracedFixes > 0 {
+		fmt.Fprintf(&b, "  Git could not trace %d fixes, so some may be missing from the last column.\n", s.UntracedFixes)
 	}
 	b.WriteString("\noutcome\n")
 	share(&b, "human review", sum.Review, sum.PRs)
@@ -93,18 +96,20 @@ func percent(n, of int) float64 { return 100 * float64(n) / float64(of) }
 const SimulationSchema = "priskinator.simulation/v0"
 
 type jsonSimulation struct {
-	Schema       string      `json:"schema"`
-	Since        time.Time   `json:"since"`
-	Until        time.Time   `json:"until"`
-	Skipped      int         `json:"skipped_commits"`
-	Summary      jsonSummary `json:"summary"`
-	PullRequests []jsonPR    `json:"pull_requests"`
+	Schema        string      `json:"schema"`
+	Since         time.Time   `json:"since"`
+	Until         time.Time   `json:"until"`
+	Skipped       int         `json:"skipped_commits"`
+	UntracedFixes int         `json:"untraced_fixes"`
+	Summary       jsonSummary `json:"summary"`
+	PullRequests  []jsonPR    `json:"pull_requests"`
 }
 
 type jsonSummary struct {
 	PullRequests int            `json:"pull_requests"`
 	Risks        map[string]int `json:"risks"`
 	Reverted     map[string]int `json:"reverted"`
+	Fixed        map[string]int `json:"fixed"`
 	HumanReview  int            `json:"human_review"`
 	Triggered    int            `json:"triggered"`
 	Incomplete   int            `json:"incomplete"`
@@ -124,6 +129,7 @@ type jsonPR struct {
 	Title      string        `json:"title"`
 	MergedAt   time.Time     `json:"merged_at"`
 	RevertedBy *jsonFollowup `json:"reverted_by,omitempty"`
+	FixedBy    *jsonFollowup `json:"fixed_by,omitempty"`
 	Verdict    jsonVerdict   `json:"verdict"`
 }
 
@@ -143,9 +149,9 @@ func toFollowup(f *calibration.Followup) *jsonFollowup {
 func writeSimulationJSON(w io.Writer, s calibration.Simulation) error {
 	sum := calibration.Summarize(s)
 	out := jsonSimulation{
-		Schema: SimulationSchema, Since: s.Since.UTC(), Until: s.Until.UTC(), Skipped: s.Skipped,
+		Schema: SimulationSchema, Since: s.Since.UTC(), Until: s.Until.UTC(), Skipped: s.Skipped, UntracedFixes: s.UntracedFixes,
 		Summary: jsonSummary{
-			PullRequests: sum.PRs, Risks: map[string]int{}, Reverted: map[string]int{}, HumanReview: sum.Review,
+			PullRequests: sum.PRs, Risks: map[string]int{}, Reverted: map[string]int{}, Fixed: map[string]int{}, HumanReview: sum.Review,
 			Triggered: sum.Triggered, Incomplete: sum.Incomplete, Triggers: counts(sum.Rules),
 		},
 		PullRequests: []jsonPR{},
@@ -153,6 +159,7 @@ func writeSimulationJSON(w io.Writer, s calibration.Simulation) error {
 	for _, r := range sum.Risks {
 		out.Summary.Risks[r.Name] = r.PRs
 		out.Summary.Reverted[r.Name] = r.Reverted
+		out.Summary.Fixed[r.Name] = r.Fixed
 	}
 	for _, week := range sum.Weeks {
 		out.Summary.Weeks = append(out.Summary.Weeks, jsonWeek{
@@ -161,7 +168,7 @@ func writeSimulationJSON(w io.Writer, s calibration.Simulation) error {
 	}
 	for _, pr := range s.PRs {
 		out.PullRequests = append(out.PullRequests, jsonPR{
-			Number: pr.Number, Title: pr.Title, MergedAt: pr.MergedAt.UTC(), RevertedBy: toFollowup(pr.RevertedBy), Verdict: toJSON(withEmptyLists(pr.Verdict)),
+			Number: pr.Number, Title: pr.Title, MergedAt: pr.MergedAt.UTC(), RevertedBy: toFollowup(pr.RevertedBy), FixedBy: toFollowup(pr.FixedBy), Verdict: toJSON(withEmptyLists(pr.Verdict)),
 		})
 	}
 	enc := json.NewEncoder(w)
@@ -186,7 +193,7 @@ func writeSimulationCSV(w io.Writer, s calibration.Simulation) error {
 	header := []string{"number", "merged_at", "commit", "risk", "human_review", "evaluation", "points", "tier"}
 	header = append(header, factors...)
 	// Write's errors are kept and returned by Error below.
-	_ = out.Write(append(header, "triggers", "reverted_by", "title"))
+	_ = out.Write(append(header, "triggers", "reverted_by", "fixed_by", "title"))
 	for _, pr := range s.PRs {
 		v := pr.Verdict
 		row := []string{
@@ -207,7 +214,7 @@ func writeSimulationCSV(w io.Writer, s calibration.Simulation) error {
 		for _, name := range factors {
 			row = append(row, points[name])
 		}
-		_ = out.Write(append(row, strings.Join(v.Triggers, " "), followupCell(pr.RevertedBy), plainCell(pr.Title)))
+		_ = out.Write(append(row, strings.Join(v.Triggers, " "), followupCell(pr.RevertedBy), followupCell(pr.FixedBy), plainCell(pr.Title)))
 	}
 	out.Flush()
 	return out.Error()

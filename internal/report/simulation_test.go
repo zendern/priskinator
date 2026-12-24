@@ -38,12 +38,12 @@ func simulation() calibration.Simulation {
 		// Two weeks and a half, from a Monday.
 		Since:   time.Date(2026, time.March, 2, 0, 0, 0, 0, time.UTC),
 		Until:   time.Date(2026, time.March, 19, 12, 0, 0, 0, time.UTC),
-		Skipped: 3,
+		Skipped: 3, UntracedFixes: 4,
 		PRs: []calibration.PR{
 			{Number: 1, Title: "=HYPERLINK(\"x\") (#1)", Commit: "aaa", MergedAt: at(2, 1), RevertedBy: &calibration.Followup{Commit: "ddd", Number: 9, At: at(12, 12)}, Verdict: verdict.Verdict{
 				Risk: "low", HumanReview: "optional", Evaluation: "ok", Score: scored(5, 0, "low", false),
 			}},
-			{Number: 2, Title: "feat: a <b>, \"c\" (#2)", Commit: "bbb", MergedAt: at(9, 12), Verdict: verdict.Verdict{
+			{Number: 2, Title: "feat: a <b>, \"c\" (#2)", Commit: "bbb", MergedAt: at(9, 12), FixedBy: &calibration.Followup{Commit: "fff", Number: 8, At: at(12, 14)}, Verdict: verdict.Verdict{
 				Risk: "high", HumanReview: "required", Evaluation: "ok", Triggers: []string{"G1.ci", "G2.gate"}, Score: scored(40, 15, "high", true),
 			}},
 			{Number: 3, Title: "fix: b (#3)", Commit: "ccc", MergedAt: at(10, 12), RevertedBy: &calibration.Followup{Commit: "eee", At: at(12, 13)}, Verdict: verdict.Verdict{
@@ -67,10 +67,11 @@ func TestSimulationText(t *testing.T) {
 merged pull requests: 3
 commits skipped: 3 (they name no pull request)
 
-risk               PRs        later reverted
-  low                1   33%               1
-  medium             0    0%               0
-  high               2   67%               1
+risk               PRs        later reverted  fixed in 30 days
+  low                1   33%               1                 0
+  medium             0    0%               0                 0
+  high               2   67%               1                 1
+  Git could not trace 4 fixes, so some may be missing from the last column.
 
 outcome
   human review       2   67%
@@ -96,8 +97,9 @@ week of       PRs  triggered  high risk
 func TestSimulationTextLeavesOutEmptySections(t *testing.T) {
 	s := simulation()
 	s.PRs = s.PRs[:1]
+	s.UntracedFixes = 0
 	got := render(t, Human, s)
-	if strings.Contains(got, "\ntriggers ") || strings.Contains(got, "fail closed") {
+	if strings.Contains(got, "\ntriggers ") || strings.Contains(got, "fail closed") || strings.Contains(got, "could not trace") {
 		t.Errorf("no trigger fired and every verdict is complete, but got\n%s", got)
 	}
 	s.PRs = nil
@@ -133,7 +135,7 @@ func TestSimulationJSON(t *testing.T) {
 	if err := json.Compact(&summary, got.Summary); err != nil {
 		t.Fatal(err)
 	}
-	const want = `{"pull_requests":3,"risks":{"high":2,"low":1,"medium":0},"reverted":{"high":1,"low":1,"medium":0},"human_review":2,"triggered":2,"incomplete":1,` +
+	const want = `{"pull_requests":3,"risks":{"high":2,"low":1,"medium":0},"reverted":{"high":1,"low":1,"medium":0},"fixed":{"high":1,"low":0,"medium":0},"human_review":2,"triggered":2,"incomplete":1,` +
 		`"triggers":{"G1.ci":2,"G2.gate":1,"evaluation-error":1},"weeks":[` +
 		`{"start":"2026-03-02","pull_requests":1,"triggered":0,"high":0},` +
 		`{"start":"2026-03-09","pull_requests":2,"triggered":2,"high":2},` +
@@ -155,6 +157,9 @@ func TestSimulationJSON(t *testing.T) {
 			t.Errorf("pull request %d reverted_by = %s, want %s", i, by.String(), want)
 		}
 	}
+	if !strings.Contains(raw, `"untraced_fixes": 4`) || strings.Count(raw, `"fixed_by": {`) != 1 {
+		t.Errorf("want the fix and the untraced count in\n%s", raw)
+	}
 	// The same verdict format evaluate prints, with [] rather than null.
 	if v := string(got.PullRequests[0].Verdict); !strings.Contains(v, Schema) || !strings.Contains(v, `"triggers": []`) {
 		t.Errorf("verdict = %s", v)
@@ -175,11 +180,11 @@ func TestSimulationCSV(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := [][]string{
-		{"number", "merged_at", "commit", "risk", "human_review", "evaluation", "points", "tier", "size", "diffusion", "complexity", "triggers", "reverted_by", "title"},
+		{"number", "merged_at", "commit", "risk", "human_review", "evaluation", "points", "tier", "size", "diffusion", "complexity", "triggers", "reverted_by", "fixed_by", "title"},
 		// The title can't run as a formula, and an unmeasured factor is blank.
-		{"1", "2026-03-02T00:00:00Z", "aaa", "low", "optional", "ok", "5", "low", "5", "0", "", "", "#9", `'=HYPERLINK("x") (#1)`},
-		{"2", "2026-03-09T11:00:00Z", "bbb", "high", "required", "ok", "55", "high", "40", "15", "7", "G1.ci G2.gate", "", `feat: a <b>, "c" (#2)`},
-		{"3", "2026-03-10T11:00:00Z", "ccc", "high", "required", "error", "", "", "", "", "", "evaluation-error G1.ci", "eee", "fix: b (#3)"},
+		{"1", "2026-03-02T00:00:00Z", "aaa", "low", "optional", "ok", "5", "low", "5", "0", "", "", "#9", "", `'=HYPERLINK("x") (#1)`},
+		{"2", "2026-03-09T11:00:00Z", "bbb", "high", "required", "ok", "55", "high", "40", "15", "7", "G1.ci G2.gate", "", "#8", `feat: a <b>, "c" (#2)`},
+		{"3", "2026-03-10T11:00:00Z", "ccc", "high", "required", "error", "", "", "", "", "", "evaluation-error G1.ci", "eee", "", "fix: b (#3)"},
 	}
 	if !slices.EqualFunc(got, want, slices.Equal[[]string]) {
 		t.Errorf("got\n%q\nwant\n%q", got, want)
@@ -189,7 +194,7 @@ func TestSimulationCSV(t *testing.T) {
 func TestSimulationCSVFindsFactorsPastAFailedVerdict(t *testing.T) {
 	s := simulation()
 	slices.Reverse(s.PRs)
-	if got := render(t, CSV, s); !strings.HasPrefix(got, "number,merged_at,commit,risk,human_review,evaluation,points,tier,size,diffusion,complexity,triggers,reverted_by,title\n") {
+	if got := render(t, CSV, s); !strings.HasPrefix(got, "number,merged_at,commit,risk,human_review,evaluation,points,tier,size,diffusion,complexity,triggers,reverted_by,fixed_by,title\n") {
 		t.Errorf("header is missing the factors:\n%s", got)
 	}
 }

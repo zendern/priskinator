@@ -11,6 +11,9 @@ import (
 	"github.com/zendern/priskinator/internal/changeset"
 )
 
+// IsCode reports whether f is source code other than a test.
+func IsCode(f changeset.File) bool { return isSource(f) && !isTest(f.Path) }
+
 // isSource reports whether f is code, using GitHub linguist's language data
 // (go-enry). Its added lines are a content sample, so an ambiguous extension
 // such as .rs is told apart from XML. A file of unknown type counts as source,
