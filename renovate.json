@@ -1,5 +1,30 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", "schedule:weekly"],
-  "updateNotScheduled": false
+  "extends": ["github>zendern/gha-shared"],
+  "postUpdateOptions": ["gomodTidy", "gomodUpdateImportPaths"],
+  "packageRules": [
+    {
+      "description": "One PR for the dev tools: the tool versions pinned in mise.toml (prek, the Go tools) and the prek hook revs, whose hooks install their own tools.",
+      "matchFileNames": ["mise.toml", ".pre-commit-config.yaml"],
+      "groupName": "dev tools"
+    },
+    {
+      "description": "One PR for the application's dependencies: the modules and go directive in go.mod.",
+      "matchManagers": ["gomod"],
+      "groupName": "app dependencies"
+    },
+    {
+      "description": "Bump the go directive in go.mod, which Renovate leaves alone by default.",
+      "matchManagers": ["gomod"],
+      "matchDepNames": ["go"],
+      "matchDepTypes": ["golang"],
+      "rangeStrategy": "bump"
+    },
+    {
+      "description": "One PR for the Go toolchain: the go directive in go.mod and the go pin in mise.toml. Go won't download a newer toolchain here, so a go.mod bump on its own fails CI. After the groups above, so it wins.",
+      "matchManagers": ["gomod", "mise"],
+      "matchDepNames": ["go"],
+      "groupName": "go toolchain"
+    }
+  ]
 }

@@ -113,6 +113,14 @@ repos:
         stages: [pre-commit]
         priority: fix-shell
 
+  # Renovate ignores an invalid config without failing, so validate it here.
+  - repo: https://github.com/renovatebot/pre-commit-hooks
+    rev: 4bdb85d0f7d3d544eb70e5b178f6a2db53e92fc0 # frozen: 44.171.5
+    hooks:
+      - id: renovate-config-validator
+        args: [--strict]
+        priority: checks
+
   # Through mise, so tool versions stay pinned in one place (mise.toml).
   - repo: local
     hooks:
