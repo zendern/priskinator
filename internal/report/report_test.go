@@ -151,6 +151,9 @@ func TestHumanOrderAndEmptySections(t *testing.T) {
 	if strings.Contains(got, "excluded:") {
 		t.Errorf("HumanText() = %q, want no excluded line without exclusions", got)
 	}
+	if bare := HumanText(verdict.Verdict{}); strings.Contains(bare, "not checked yet") {
+		t.Errorf("HumanText() = %q, want no not-checked line when every rule ran", bare)
+	}
 	if bare := HumanText(verdict.Verdict{}); strings.Contains(bare, "reasons:") {
 		t.Errorf("HumanText() = %q, want no reasons header without reasons", bare)
 	}

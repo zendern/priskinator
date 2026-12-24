@@ -69,6 +69,15 @@ func MarkdownText(v verdict.Verdict) string {
 			fmt.Fprintf(&b, "| %s | %s | %s |\n", rule, file, text(detail))
 		}
 	}
+	// Rules with no engine yet are listed so nobody takes them as checked.
+	if len(v.NotEvaluated) > 0 {
+		fmt.Fprintf(&b, "\n<details>\n<summary>Not checked yet (%d)</summary>\n\n", len(v.NotEvaluated))
+		b.WriteString("These rules are on, but priskinator can't check them yet, so a human reviewer should:\n\n")
+		for _, id := range v.NotEvaluated {
+			fmt.Fprintf(&b, "- %s\n", rule(v, id))
+		}
+		b.WriteString("\n</details>\n")
+	}
 	// Exclusions come last: they are the files that didn't count.
 	if v.Score != nil && len(v.Score.Excluded) > 0 {
 		fmt.Fprintf(&b, "\n<details>\n<summary>Excluded from scoring (%d)</summary>\n\n", len(v.Score.Excluded))

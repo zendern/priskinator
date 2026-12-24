@@ -34,6 +34,10 @@
       "detail": "60 added and 0 removed lines in 1 file"
     }
   ],
+  "not_evaluated": [
+    "G7.security-content",
+    "G9.test-skips"
+  ],
   "evaluation": "degraded",
   "score": {
     "points": 5,

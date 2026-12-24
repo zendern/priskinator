@@ -75,20 +75,19 @@ func evaluate(ctx context.Context, req Request, in *verdict.Inputs) (verdict.Ver
 	if err != nil {
 		return verdict.Verdict{}, err
 	}
-	in.OrgPolicySHA256 = fileHash(org)
+	in.OrgPolicySHA256 = fileHash(org, org != nil)
 	cs, err := changeset.FromGit(ctx, req.Repo, base, head, gopts)
 	if err != nil {
 		return verdict.Verdict{}, err
 	}
-	read := func(commit, path string) ([]byte, error) {
-		data, _, err := changeset.ReadFile(ctx, req.Repo, commit, path, policy.MaxPolicyBytes, gopts)
-		return data, err
+	read := func(commit, path string) ([]byte, bool, error) {
+		return changeset.ReadFile(ctx, req.Repo, commit, path, policy.MaxPolicyBytes, gopts)
 	}
-	basePolicy, err := read(base, PolicyPath)
+	basePolicy, baseHas, err := read(base, PolicyPath)
 	if err != nil {
 		return verdict.Verdict{}, err
 	}
-	in.RepoPolicySHA256 = fileHash(basePolicy)
+	in.RepoPolicySHA256 = fileHash(basePolicy, baseHas)
 	res, err := policy.Resolve(org, basePolicy)
 	if err != nil {
 		return verdict.Verdict{}, err
@@ -96,38 +95,54 @@ func evaluate(ctx context.Context, req Request, in *verdict.Inputs) (verdict.Ver
 	if in.PolicySHA256, err = policyHash(res.Policy); err != nil {
 		return verdict.Verdict{}, err
 	}
-	attrs, err := read(base, AttributesPath)
+	attrs, _, err := read(base, AttributesPath)
 	if err != nil {
 		return verdict.Verdict{}, err
 	}
-	proposed, err := proposedWeakenings(org, basePolicy, func() ([]byte, error) { return read(head, PolicyPath) })
+	headPolicy, headHas, err := read(head, PolicyPath)
 	if err != nil {
 		return verdict.Verdict{}, err
 	}
+	hp, proposed := headChanges(org, res.Policy, policyFile{basePolicy, baseHas}, policyFile{headPolicy, headHas})
 	return verdict.Evaluate(verdict.Input{
 		Policy:    res,
 		ChangeSet: *cs,
 		Generated: scoring.ParseAttributes(attrs),
 		Proposed:  proposed,
+		Head:      hp,
 	}), nil
 }
 
-// proposedWeakenings returns the weakenings in the head's repo policy when the
-// change edits it, so the verdict can call out each loosening before it takes
-// effect (ADR 0010).
-func proposedWeakenings(org, basePolicy []byte, readHead func() ([]byte, error)) ([]policy.Weakening, error) {
-	headPolicy, err := readHead()
+// policyFile is the repo policy file at one commit.
+type policyFile struct {
+	data   []byte
+	exists bool
+}
+
+// headChanges compares the head's repo policy with the base's, so the verdict
+// can call out each loosening before it takes effect (ADR 0010). When the
+// change edits the policy, it returns the head's own weakenings. When the
+// change deletes the policy or makes it invalid, every later change would get
+// the org baseline and defaults alone, so it returns each base rule that
+// would stop applying (policy.Loosenings), and says which happened. The org
+// baseline has already been resolved once, so it cannot fail here; if it
+// did, the head policy is reported as invalid, which fails closed.
+func headChanges(org []byte, baseEffective *policy.Policy, base, head policyFile) (verdict.HeadPolicy, []policy.Weakening) {
+	hp := verdict.HeadPolicy{Path: PolicyPath}
+	if head.exists == base.exists && bytes.Equal(head.data, base.data) {
+		return hp, nil
+	}
+	hp.Deleted = !head.exists
+	res, err := policy.Resolve(org, head.data)
 	if err != nil {
-		return nil, err
+		hp.Err = err
+		return hp, nil
 	}
-	if headPolicy == nil || bytes.Equal(headPolicy, basePolicy) {
-		return nil, nil
+	hp.Err = res.ConfigErr
+	if hp.Deleted || hp.Err != nil {
+		return hp, policy.Loosenings(baseEffective, res.Policy)
 	}
-	res, err := policy.Resolve(org, headPolicy)
-	if err != nil {
-		return nil, err
-	}
-	return res.Weakenings, nil
+	return hp, res.Weakenings
 }
 
 // marshalPolicy encodes the effective policy for hashing. Tests replace it to
@@ -149,9 +164,9 @@ func policyHash(p *policy.Policy) (string, error) {
 }
 
 // fileHash returns the hex SHA-256 of a policy file as read, or "" when there
-// is no file.
-func fileHash(data []byte) string {
-	if data == nil {
+// is no file. An empty file still has a hash.
+func fileHash(data []byte, exists bool) string {
+	if !exists {
 		return ""
 	}
 	sum := sha256.Sum256(data)

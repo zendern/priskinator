@@ -57,11 +57,15 @@ type Verdict struct {
 	ChangeClass       string
 	Triggers          []string
 	RequiredReviewers []string
-	// Descriptions give the policy's description of each fired rule that
-	// has one, so a report can say what the rule is for.
+	// Descriptions give the policy's description of each fired or
+	// unevaluated rule that has one, so a report can say what the rule is for.
 	Descriptions map[string]string
 	Reasons      []Reason
 	Evaluation   Evaluation
+	// NotEvaluated lists, sorted, the enabled rules no engine evaluated yet
+	// (triggers.Unevaluated), so a reader does not take them as covered. Nil
+	// when evaluation failed.
+	NotEvaluated []string
 	// Score is the scoring breakdown, nil when evaluation failed.
 	Score *scoring.Result
 	// Error says why evaluation failed or was degraded.
@@ -126,8 +130,25 @@ type Input struct {
 	Generated scoring.Generated
 	// Proposed holds the weakenings in the head's repo policy, when the change
 	// edits it. Any not already in Policy.Weakenings fire policy-loosening.
+	// When the change deletes the repo policy or makes it invalid, it holds
+	// the repo rules that stop applying (policy.Loosenings).
 	Proposed []policy.Weakening
-	AI       AI
+	// Head says whether the change deletes the repo policy or makes it
+	// invalid.
+	Head HeadPolicy
+	AI   AI
+}
+
+// HeadPolicy is what the change does to the repo policy file, beyond editing
+// it.
+type HeadPolicy struct {
+	// Path is the repo policy file, named in the verdict's reasons.
+	Path string
+	// Deleted is true when the change deletes the repo policy.
+	Deleted bool
+	// Err is why the head's repo policy is invalid, when it is. Every later
+	// change would ignore it and fire config-invalid.
+	Err error
 }
 
 // EvaluationFailed reports whether the verdict is an evaluation error rather
@@ -181,6 +202,14 @@ func Evaluate(in Input) Verdict {
 	for _, w := range in.Policy.Weakenings {
 		b.reason(policy.TriggerPolicyWeakeningAttempt, w.Path, w.Message)
 	}
+	if in.Head.Err != nil {
+		// An invalid policy is ignored by every later change, so the repo's
+		// own rules stop applying whether or not any is tighter: fail closed.
+		b.fire(TriggerPolicyLoosening, policy.RiskHigh, nil)
+		b.reason(TriggerPolicyLoosening, in.Head.Path, "makes the repo policy invalid, so later changes ignore it: "+in.Head.Err.Error())
+	} else if in.Head.Deleted && len(in.Proposed) > 0 {
+		b.reason(TriggerPolicyLoosening, in.Head.Path, "deletes the repo policy; the repo rules below stop applying")
+	}
 	for _, w := range in.Proposed {
 		if !slices.ContainsFunc(in.Policy.Weakenings, func(have policy.Weakening) bool {
 			return have.Path == w.Path && have.Message == w.Message
@@ -189,6 +218,8 @@ func Evaluate(in Input) Verdict {
 			b.reason(TriggerPolicyLoosening, w.Path, w.Message)
 		}
 	}
+
+	v.NotEvaluated = triggers.Unevaluated(p)
 
 	score := scoring.Score(p, in.ChangeSet, in.Generated)
 	v.Score = &score
@@ -219,7 +250,7 @@ func Evaluate(in Input) Verdict {
 	}
 
 	slices.Sort(v.Triggers)
-	for _, id := range v.Triggers {
+	for _, id := range slices.Concat(v.Triggers, v.NotEvaluated) {
 		if t := p.Triggers[id]; t != nil && t.Description != "" {
 			if v.Descriptions == nil {
 				v.Descriptions = map[string]string{}

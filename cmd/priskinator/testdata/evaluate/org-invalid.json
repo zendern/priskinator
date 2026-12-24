@@ -22,6 +22,7 @@
       "detail": "org baseline: unsupported policy version 99 (this build reads version 1)"
     }
   ],
+  "not_evaluated": [],
   "evaluation": "error",
   "error": "org baseline: unsupported policy version 99 (this build reads version 1)"
 }

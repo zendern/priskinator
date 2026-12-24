@@ -125,8 +125,12 @@ func TestEvaluateCollectsTriggerReasonsAndReviewers(t *testing.T) {
 	if !slices.Equal(v.RequiredReviewers, []string{"platform", "security"}) {
 		t.Errorf("reviewers = %v", v.RequiredReviewers)
 	}
-	if want := map[string]string{"G1.ci-workflows": "CI/CD pipeline definitions", "G7.security-paths": "Security-sensitive paths"}; !maps.Equal(v.Descriptions, want) {
-		t.Errorf("descriptions = %v, want %v", v.Descriptions, want)
+	want := map[string]string{"G1.ci-workflows": "CI/CD pipeline definitions", "G7.security-paths": "Security-sensitive paths"}
+	for _, id := range v.NotEvaluated {
+		want[id] = resolved(t, "").Policy.Triggers[id].Description
+	}
+	if !maps.Equal(v.Descriptions, want) {
+		t.Errorf("descriptions = %v, want the fired and unevaluated rules' %v", v.Descriptions, want)
 	}
 	for _, want := range []Reason{
 		{Rule: "G1.ci-workflows", File: ".github/workflows/ci.yml", Detail: `matches ".github/workflows/**"`},
@@ -216,6 +220,79 @@ func TestEvaluateProposedLoosening(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("reasons = %+v, want %+v", got, want)
+	}
+}
+
+func loosenings(v Verdict) []Reason {
+	var got []Reason
+	for _, r := range v.Reasons {
+		if r.Rule == TriggerPolicyLoosening {
+			got = append(got, r)
+		}
+	}
+	return got
+}
+
+func TestEvaluateDeletedRepoPolicy(t *testing.T) {
+	res := &policy.Result{Policy: policy.Defaults()}
+	removed := []policy.Weakening{
+		{Path: "/limits/max_changed_lines", Message: "raises 4000 to 5000"},
+		{Rule: "repo.payments", Path: "/triggers/repo.payments", Message: "removes the rule"},
+	}
+	head := HeadPolicy{Path: ".priskinator/policy.yaml", Deleted: true}
+	v := Evaluate(Input{Policy: res, ChangeSet: docs(), Proposed: removed, Head: head})
+	want := []Reason{
+		{Rule: TriggerPolicyLoosening, File: ".priskinator/policy.yaml", Detail: "deletes the repo policy; the repo rules below stop applying"},
+		{Rule: TriggerPolicyLoosening, File: "/limits/max_changed_lines", Detail: "raises 4000 to 5000"},
+		{Rule: TriggerPolicyLoosening, File: "/triggers/repo.payments", Detail: "removes the rule"},
+	}
+	if got := loosenings(v); !reflect.DeepEqual(got, want) || !slices.Contains(v.Triggers, TriggerPolicyLoosening) || v.Risk != policy.RiskHigh {
+		t.Errorf("verdict = %+v\nreasons %+v, want %+v", v, got, want)
+	}
+
+	// Deleting a policy that only loosened the defaults removes nothing.
+	v = Evaluate(Input{Policy: res, ChangeSet: docs(), Head: head})
+	if got := loosenings(v); got != nil || slices.Contains(v.Triggers, TriggerPolicyLoosening) {
+		t.Errorf("deleting a loosening-only policy = %+v, want no policy-loosening", v)
+	}
+}
+
+func TestEvaluateInvalidHeadPolicy(t *testing.T) {
+	res := &policy.Result{Policy: policy.Defaults()}
+	head := HeadPolicy{Path: ".priskinator/policy.yaml", Err: errors.New("invalid policy: version 99")}
+	for name, proposed := range map[string][]policy.Weakening{
+		"nothing tighter": nil,
+		"repo rules lost": {{Rule: "repo.payments", Path: "/triggers/repo.payments", Message: "removes the rule"}},
+	} {
+		v := Evaluate(Input{Policy: res, ChangeSet: docs(), Proposed: proposed, Head: head})
+		got := loosenings(v)
+		first := Reason{Rule: TriggerPolicyLoosening, File: ".priskinator/policy.yaml", Detail: "makes the repo policy invalid, so later changes ignore it: invalid policy: version 99"}
+		if len(got) != 1+len(proposed) || got[0] != first || !slices.Contains(v.Triggers, TriggerPolicyLoosening) || v.Risk != policy.RiskHigh {
+			t.Errorf("%s: verdict = %+v, reasons %+v", name, v, got)
+		}
+		// Deleted is ignored when the policy is invalid: one leading reason.
+		head.Deleted = true
+	}
+}
+
+func TestEvaluateListsUnevaluatedRules(t *testing.T) {
+	v := Evaluate(Input{Policy: resolved(t, ""), ChangeSet: docs()})
+	want := []string{
+		"G7.security-content",
+		"G8.base-image", "G8.install-hooks", "G8.new-dependency",
+		"G9.ci-escape-hatches", "G9.snapshot-only", "G9.suppressions", "G9.test-deletion", "G9.test-skips",
+	}
+	if !slices.Equal(v.NotEvaluated, want) {
+		t.Errorf("NotEvaluated = %v, want %v", v.NotEvaluated, want)
+	}
+	if d := v.Descriptions["G9.test-skips"]; d != "Test skipped or marked expected to fail" {
+		t.Errorf("description of an unevaluated rule = %q", d)
+	}
+	if slices.ContainsFunc(want, func(id string) bool { return slices.Contains(v.Triggers, id) }) || v.Risk != policy.RiskLow {
+		t.Errorf("an unevaluated rule changed the verdict: %+v", v)
+	}
+	if f := Failed(errors.New("x")); f.NotEvaluated != nil {
+		t.Errorf("Failed lists %v as not evaluated, want nil", f.NotEvaluated)
 	}
 }
 

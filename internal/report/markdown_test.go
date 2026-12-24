@@ -32,8 +32,9 @@ func fullVerdict() verdict.Verdict {
 			{Rule: "G7.security-paths", File: "auth/login.go", Detail: `matches "auth/**"`},
 			{Rule: "score.size", Detail: "60 added and 0 removed lines in 1 file"},
 		},
-		Evaluation: verdict.EvaluationDegraded,
-		Error:      "AI assessment unavailable",
+		NotEvaluated: []string{"G7.security-content", "G9.test-skips"},
+		Evaluation:   verdict.EvaluationDegraded,
+		Error:        "AI assessment unavailable",
 		Score: &scoring.Result{
 			Points: 5, Tier: policy.RiskLow, Risk: policy.RiskMedium,
 			Thresholds: &policy.Thresholds{Medium: 20, High: 50},
@@ -215,5 +216,15 @@ func TestMarkdownNoExclusionsSection(t *testing.T) {
 	got := MarkdownText(verdict.Verdict{Risk: policy.RiskLow, Evaluation: verdict.EvaluationOK, Score: &scoring.Result{Points: 1}})
 	if strings.Contains(got, "Excluded from scoring") {
 		t.Errorf("markdown = %q, want no exclusions section", got)
+	}
+}
+
+func TestMarkdownNotCheckedSection(t *testing.T) {
+	if got := MarkdownText(verdict.Verdict{}); strings.Contains(got, "Not checked yet") {
+		t.Errorf("MarkdownText() = %q, want no not-checked section when every rule ran", got)
+	}
+	v := verdict.Verdict{NotEvaluated: []string{"G8.new-dependency"}, Descriptions: map[string]string{"G8.new-dependency": "New *direct* dependency"}}
+	if got := MarkdownText(v); !strings.Contains(got, "<summary>Not checked yet (1)</summary>") || !strings.Contains(got, "- ` G8.new-dependency ` New \\*direct\\* dependency\n") {
+		t.Errorf("MarkdownText() = %q, want the rule listed with its escaped description", got)
 	}
 }

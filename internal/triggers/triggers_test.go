@@ -253,3 +253,33 @@ func TestMoveNamesEveryRuleThatWatchedTheOldPath(t *testing.T) {
 		t.Errorf("Evaluate = %+v, want a move from a.everything and b.old", hits)
 	}
 }
+
+func TestUnevaluated(t *testing.T) {
+	got := Unevaluated(policy.Defaults())
+	want := []string{
+		"G7.security-content",
+		"G8.base-image", "G8.install-hooks", "G8.new-dependency",
+		"G9.ci-escape-hatches", "G9.snapshot-only", "G9.suppressions", "G9.test-deletion", "G9.test-skips",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("Unevaluated(defaults) = %v, want %v", got, want)
+	}
+
+	p := policy.Defaults()
+	off := false
+	p.Triggers["G9.suppressions"].Enabled = &off
+	p.Triggers["G8.new-dependency"].Paths = []string{"go.mod"}
+	p.Triggers["repo.content-only"] = &policy.Trigger{Risk: policy.RiskHigh}
+	got = Unevaluated(p)
+	if slices.Contains(got, "G9.suppressions") || slices.Contains(got, "G8.new-dependency") || !slices.Contains(got, "repo.content-only") {
+		t.Errorf("Unevaluated = %v, want disabled and path rules left out and a custom rule without paths listed", got)
+	}
+	for _, id := range shapeRules {
+		if p.Triggers[id] == nil {
+			t.Errorf("shape rule %s is not in the defaults", id)
+		}
+		if slices.Contains(got, id) {
+			t.Errorf("Unevaluated lists shape rule %s", id)
+		}
+	}
+}
