@@ -140,15 +140,28 @@ linters:
               desc: cmd gets the verdict from internal/engine and renders it with internal/report (ADR 0022)
         # ADR 0005: only changeset (git) and content (ast-grep) run other
         # programs, each with a scrubbed environment and fixed arguments.
+        # internal/testgit runs git too, but only for tests: it builds scratch
+        # repositories and the testgit rule below keeps it out of production.
         subprocess:
           files:
             - $all
             - "!$test"
             - "!**/internal/changeset/**"
             - "!**/internal/content/**"
+            - "!**/internal/testgit/**"
           deny:
             - pkg: os/exec
-              desc: only internal/changeset and internal/content run subprocesses, with hardened settings (ADR 0005)
+              desc: only internal/changeset and internal/content run subprocesses, with hardened settings; internal/testgit runs git for tests only (ADR 0005)
+        # internal/testgit builds scratch git repositories for tests. It runs
+        # git with the test's settings, not the hardened ones in changeset, so
+        # production code may not import it.
+        testgit:
+          files:
+            - $all
+            - "!$test"
+          deny:
+            - pkg: github.com/zendern/priskinator/internal/testgit
+              desc: internal/testgit is a test helper; import it only from _test.go files (ADR 0005)
         # One package per job across the module.
         consistency:
           files:
