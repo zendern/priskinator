@@ -1,6 +1,6 @@
 ### 🟡 medium risk · human review required
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/medium-dark.svg"><img src="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/medium-light.svg" alt="medium risk" height="64"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/medium-low-1-dark.svg"><img src="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/medium-low-1-light.svg" alt="medium risk" height="72"></picture>
 
 > [!WARNING]
 > Evaluation degraded: AI assessment unavailable
@@ -8,14 +8,13 @@
 | | |
 |---|---|
 | **Set by** | the score |
-| **Score** | 🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 5 |
+| **Score** | 5 (medium from 20, high from 50) |
 | **Triggers** | ` G7.security-paths ` (Security \*paths\*) |
 | **Reviewers** | ` security ` |
 
 <details>
 <summary>Score breakdown</summary>
 
-Each square is 5 points. Medium starts at 20 and high at 50.
 
 | Factor | Points | Detail |
 |---|--:|---|

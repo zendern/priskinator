@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"os"
 	"strings"
 	"testing"
 
@@ -100,23 +101,58 @@ func TestCodesNone(t *testing.T) {
 
 func TestMarkdownScoreWithoutThresholds(t *testing.T) {
 	got := markdown(verdict.Verdict{Risk: policy.RiskHigh, Evaluation: verdict.EvaluationOK, Score: &scoring.Result{Points: 7, Risk: policy.RiskHigh}})
-	if !strings.Contains(got, "| **Score** | 7 |\n") || !strings.Contains(got, "| **Set by** | the score |\n") || strings.Contains(got, "Each square") {
+	if !strings.Contains(got, "| **Score** | 7 |\n") || !strings.Contains(got, "| **Set by** | the score |\n") {
 		t.Errorf("markdown = %q", got)
 	}
 }
 
-func TestMeter(t *testing.T) {
-	th := policy.Thresholds{Medium: 20, High: 50}
-	for points, want := range map[int]string{
-		0:  "⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜",
-		1:  "🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜",
-		20: "🟩🟩🟩🟩⬜⬜⬜⬜⬜⬜⬜⬜",
-		21: "🟩🟩🟩🟩🟨⬜⬜⬜⬜⬜⬜⬜",
-		51: "🟩🟩🟩🟩🟨🟨🟨🟨🟨🟨🟥⬜",
-		99: "🟩🟩🟩🟩🟨🟨🟨🟨🟨🟨🟥🟥",
+func TestCardName(t *testing.T) {
+	th := &policy.Thresholds{Medium: 20, High: 50}
+	for _, c := range []struct {
+		risk   policy.Risk
+		points int
+		want   string
+	}{
+		{policy.RiskLow, 0, "low-low-0"},
+		{policy.RiskLow, 4, "low-low-1"},
+		{policy.RiskLow, 19, "low-low-4"},
+		{policy.RiskMedium, 20, "medium-medium-0"},
+		{policy.RiskMedium, 26, "medium-medium-1"},
+		{policy.RiskMedium, 49, "medium-medium-4"},
+		{policy.RiskHigh, 50, "high-high-0"},
+		{policy.RiskHigh, 500, "high-high-4"},
+		{policy.RiskHigh, 5, "high-low-1"},
 	} {
-		if got := meter(points, th); got != want {
-			t.Errorf("meter(%d) = %s, want %s", points, got, want)
+		if got := cardName(c.risk, &scoring.Result{Points: c.points, Thresholds: th}); got != c.want {
+			t.Errorf("cardName(%s, %d) = %s, want %s", c.risk, c.points, got, c.want)
+		}
+	}
+	if got := cardName(policy.RiskHigh, nil); got != "high-none" {
+		t.Errorf("no score: %s", got)
+	}
+	if got := cardName(policy.RiskLow, &scoring.Result{Points: 3}); got != "low-none" {
+		t.Errorf("no thresholds: %s", got)
+	}
+	if got := cardName(policy.RiskLow, &scoring.Result{Points: 3, Thresholds: &policy.Thresholds{}}); got != "low-high-0" {
+		t.Errorf("zero thresholds: %s", got)
+	}
+}
+
+// Every card the renderer can name must exist, or the comment shows a broken
+// image: scripts/verdict-cards.go and cardName have to agree.
+func TestCardFilesExist(t *testing.T) {
+	th := &policy.Thresholds{Medium: 20, High: 50}
+	for _, risk := range []policy.Risk{policy.RiskLow, policy.RiskMedium, policy.RiskHigh} {
+		names := []string{cardName(risk, nil)}
+		for points := 0; points <= 100; points++ {
+			names = append(names, cardName(risk, &scoring.Result{Points: points, Thresholds: th}))
+		}
+		for _, name := range names {
+			for _, theme := range []string{"light", "dark"} {
+				if _, err := os.Stat("../../assets/verdict/v1/" + name + "-" + theme + ".svg"); err != nil {
+					t.Error(err)
+				}
+			}
 		}
 	}
 }
@@ -130,7 +166,7 @@ func TestMarkdownCard(t *testing.T) {
 		{verdict.Verdict{Risk: policy.RiskHigh, Evaluation: verdict.EvaluationError}, false},
 		{verdict.Verdict{Risk: "unknown", Evaluation: verdict.EvaluationOK}, false},
 	} {
-		got := strings.Contains(markdown(c.v), cardsURL+string(c.v.Risk)+"-light.svg")
+		got := strings.Contains(markdown(c.v), cardsURL+string(c.v.Risk)+"-none-light.svg")
 		if got != c.want {
 			t.Errorf("risk %q evaluation %q: card shown = %v, want %v", c.v.Risk, c.v.Evaluation, got, c.want)
 		}

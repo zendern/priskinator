@@ -36,7 +36,8 @@ func markdown(v verdict.Verdict) string {
 	}
 	fmt.Fprintf(&b, "### %s %s risk · human review %s\n\n", mark, v.Risk, v.HumanReview)
 	if _, ok := riskMarks[v.Risk]; ok && v.Evaluation != verdict.EvaluationError {
-		fmt.Fprintf(&b, "<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"%[1]s%[2]s-dark.svg\"><img src=\"%[1]s%[2]s-light.svg\" alt=\"%[2]s risk\" height=\"64\"></picture>\n\n", cardsURL, v.Risk)
+		name := cardName(v.Risk, v.Score)
+		fmt.Fprintf(&b, "<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"%[1]s%[2]s-dark.svg\"><img src=\"%[1]s%[2]s-light.svg\" alt=\"%[3]s risk\" height=\"72\"></picture>\n\n", cardsURL, name, v.Risk)
 	}
 	if v.Evaluation != verdict.EvaluationOK {
 		fmt.Fprintf(&b, "> [!WARNING]\n> Evaluation %s: %s\n\n", v.Evaluation, text(v.Error))
@@ -89,36 +90,39 @@ func rules(v verdict.Verdict) string {
 	return strings.Join(out, ", ")
 }
 
-// scoreCell shows the points, with a meter when the thresholds are known.
+// scoreCell shows the points and, when known, the thresholds they are read
+// against.
 func scoreCell(s *scoring.Result) string {
-	if s.Thresholds == nil {
-		return fmt.Sprintf("%d", s.Points)
+	if th := s.Thresholds; th != nil {
+		return fmt.Sprintf("%d (medium from %d, high from %d)", s.Points, th.Medium, th.High)
 	}
-	return fmt.Sprintf("%s %d", meter(s.Points, *s.Thresholds), s.Points)
+	return fmt.Sprintf("%d", s.Points)
 }
 
-// meterStep is how many points each square of the meter stands for.
-const meterStep = 5
+// cardSteps is how many dot positions each tier of a rating card has.
+const cardSteps = 5
 
-// meter draws the score as a row of squares, filled up to the score and
-// coloured by the tier each square falls in. It runs two squares past the high
-// threshold so a high score still shows room above it; a larger score fills it.
-func meter(points int, th policy.Thresholds) string {
-	var b strings.Builder
-	for lo := 0; lo < th.High+2*meterStep; lo += meterStep {
-		square := "⬜"
-		if lo < points {
-			square = "🟩"
-			if lo >= th.Medium {
-				square = "🟨"
-			}
-			if lo >= th.High {
-				square = "🟥"
-			}
-		}
-		b.WriteString(square)
+// cardName picks the rating card for a verdict, as scripts/verdict-cards.go
+// names them: the risk level, then the tier the score falls in and how far
+// into it, or "none" when there is no score to place.
+func cardName(risk policy.Risk, s *scoring.Result) string {
+	if s == nil || s.Thresholds == nil {
+		return string(risk) + "-none"
 	}
-	return b.String()
+	th := *s.Thresholds
+	tier, start, span := policy.RiskLow, 0, th.Medium
+	if s.Points >= th.Medium {
+		tier, start, span = policy.RiskMedium, th.Medium, th.High-th.Medium
+	}
+	if s.Points >= th.High {
+		// High has no end, so it is read over the same width as medium.
+		tier, start = policy.RiskHigh, th.High
+	}
+	step := 0
+	if span > 0 {
+		step = min((s.Points-start)*cardSteps/span, cardSteps-1)
+	}
+	return fmt.Sprintf("%s-%s-%d", risk, tier, step)
 }
 
 // writeBreakdown puts the detail behind the score in a collapsed section: only
@@ -126,9 +130,6 @@ func meter(points int, th policy.Thresholds) string {
 // behind each factor are policy detail that the JSON keeps.
 func writeBreakdown(b *strings.Builder, s *scoring.Result) {
 	b.WriteString("\n<details>\n<summary>Score breakdown</summary>\n\n")
-	if th := s.Thresholds; th != nil {
-		fmt.Fprintf(b, "Each square is %d points. Medium starts at %d and high at %d.\n", meterStep, th.Medium, th.High)
-	}
 	table := "\n| Factor | Points | Detail |\n|---|--:|---|\n"
 	for _, f := range s.Factors {
 		if f.Points > 0 {
