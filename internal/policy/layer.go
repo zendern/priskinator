@@ -190,7 +190,8 @@ func Overlay(base, org *Policy) *Policy {
 //     a narrower glob is a removal even when it would match the same files.
 //   - scoring bands: at least the baseline's points for every value.
 //   - scoring floors: any floor can be added; none can be removed.
-//   - scoring.exclude_paths: a subset, since excluding a path hides it from scoring.
+//   - scoring.exclude_paths: added to the baseline's, never replacing it; each
+//     path the baseline scores is a loosening, since excluding hides it.
 //   - rules: enabled, never disabled; new rules can be added.
 //   - ai: off is refused only when the baseline requires it. Where source
 //     code is sent and which model runs are the org's decision (ADR 0025):
@@ -273,20 +274,11 @@ func merge(base, repo *Policy, locked func(path string) bool) (*Policy, []Weaken
 		*f.dst = cloneBands(f.over)
 	}
 	out.Scoring.Floors = appendFloors(out.Scoring.Floors, repo.Scoring.Floors)
-	if repo.Scoring.ExcludePaths != nil {
-		var extra []string
-		kept := []string{}
-		for _, g := range repo.Scoring.ExcludePaths {
-			if slices.Contains(base.Scoring.ExcludePaths, g) {
-				kept = append(kept, g)
-			} else {
-				extra = append(extra, g)
-			}
-		}
-		if len(extra) > 0 && weaken("", "/scoring/exclude_paths", "excludes paths the baseline scores: %v", extra) {
-			kept = slices.Clone(repo.Scoring.ExcludePaths)
-		}
-		out.Scoring.ExcludePaths = kept
+	// A repo's exclude_paths adds to the baseline's, so it lists only its own
+	// paths and keeps every baseline exclusion.
+	if extra := difference(repo.Scoring.ExcludePaths, out.Scoring.ExcludePaths); len(extra) > 0 &&
+		weaken("", "/scoring/exclude_paths", "excludes paths the baseline scores: %v", extra) {
+		out.Scoring.ExcludePaths = union(out.Scoring.ExcludePaths, extra)
 	}
 
 	mergeAI(&out.AI, base.AI, repo.AI, weaken, refuse)
