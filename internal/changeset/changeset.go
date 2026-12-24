@@ -66,6 +66,11 @@ type File struct {
 
 	// Hunks hold added and removed lines. Binary files and submodules have none.
 	Hunks []Hunk
+
+	// CommentOnly is true when the change edits nothing in this file but
+	// inert comments. FromGit never sets it; the engine does, after reading
+	// both sides (ADR 0027).
+	CommentOnly bool
 }
 
 // Hunk is one contiguous block of changes. Removed lines are numbered in the

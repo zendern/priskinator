@@ -149,6 +149,10 @@ func Overlay(base, org *Policy) *Policy {
 		if ot.Risk != "" {
 			bt.Risk = ot.Risk
 		}
+		setStr(&bt.CommentOnly, ot.CommentOnly)
+	}
+	if org.CommentOnly.Risk != "" {
+		out.CommentOnly.Risk = org.CommentOnly.Risk
 	}
 
 	if th := org.Scoring.Thresholds; th != nil {
@@ -193,6 +197,8 @@ func Overlay(base, org *Policy) *Policy {
 //   - scoring.exclude_paths: added to the baseline's, never replacing it; each
 //     path the baseline scores is a loosening, since excluding hides it.
 //   - rules: enabled, never disabled; new rules can be added.
+//   - comment_only.risk: higher. A rule's comment_only: full, never back to
+//     reduced (ADR 0027).
 //   - ai: off is refused only when the baseline requires it. Where source
 //     code is sent and which model runs are the org's decision (ADR 0025):
 //     turning the AI on needs a provider the baseline approves; the provider,
@@ -246,6 +252,7 @@ func merge(base, repo *Policy, locked func(path string) bool) (*Policy, []Weaken
 				Paths:       union(nil, rt.Paths, rt.AddPaths),
 				Reviewers:   slices.Clone(rt.Reviewers),
 				Risk:        rt.Risk,
+				CommentOnly: rt.CommentOnly,
 			}
 			continue
 		}
@@ -281,6 +288,13 @@ func merge(base, repo *Policy, locked func(path string) bool) (*Policy, []Weaken
 		out.Scoring.ExcludePaths = union(out.Scoring.ExcludePaths, extra)
 	}
 
+	if r := repo.CommentOnly.Risk; r != "" {
+		if out.CommentOnly.Risk == "" || r.Rank() >= out.CommentOnly.Risk.Rank() ||
+			weaken("", "/comment_only/risk", "lowers the risk of comment-only edits from %s to %s", out.CommentOnly.Risk, r) {
+			out.CommentOnly.Risk = r
+		}
+	}
+
 	mergeAI(&out.AI, base.AI, repo.AI, weaken, refuse)
 	return out, ws
 }
@@ -312,6 +326,12 @@ func mergeTrigger(id string, out, repo *Trigger, weaken weakenFn) {
 		if out.Risk == "" || repo.Risk.Rank() >= out.Risk.Rank() ||
 			weaken(id, at+"/risk", "lowers the risk floor from %s to %s", out.Risk, repo.Risk) {
 			out.Risk = repo.Risk
+		}
+	}
+	if repo.CommentOnly != "" {
+		if repo.KeepsFullRisk() || !out.KeepsFullRisk() ||
+			weaken(id, at+"/comment_only", "lowers comment-only edits below the rule's risk") {
+			out.CommentOnly = repo.CommentOnly
 		}
 	}
 	if out.Description == "" {

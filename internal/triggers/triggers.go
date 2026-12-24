@@ -58,6 +58,9 @@ type Evidence struct {
 	Path    string
 	OldPath string
 	Reason  string
+	// CommentOnly is true when a path rule matched a file whose change only
+	// edits inert comments (ADR 0027).
+	CommentOnly bool
 }
 
 // Finding is one content-rule match on an added line, found outside this
@@ -107,6 +110,10 @@ func ContentHits(p *policy.Policy, findings []Finding) []Hit {
 // still fires. Rules without paths other than G10 are content rules and are
 // left to their own engines. Hits are sorted by rule ID, and each lists its
 // files in change-set order.
+//
+// When every file a path rule matched is comment-only, the rule still fires
+// and names its reviewers, but at p's comment_only.risk if that is lower than
+// its own, unless the rule sets comment_only: full (ADR 0027).
 func Evaluate(p *policy.Policy, cs changeset.ChangeSet) []Hit {
 	e := evaluator{
 		policy: p,
@@ -134,9 +141,25 @@ func Evaluate(p *policy.Policy, cs changeset.ChangeSet) []Hit {
 	hits := make([]Hit, 0, len(ids))
 	for _, id := range ids {
 		t := p.Triggers[id]
-		hits = append(hits, Hit{Rule: id, Risk: t.Risk, Reviewers: slices.Clone(t.Reviewers), Files: e.files[id]})
+		hits = append(hits, Hit{Rule: id, Risk: risk(p, t, e.files[id]), Reviewers: slices.Clone(t.Reviewers), Files: e.files[id]})
 	}
 	return hits
+}
+
+// risk is the risk rule t fires at for the files that fired it: its own,
+// or p's comment-only risk when that is lower and every file is
+// comment-only.
+func risk(p *policy.Policy, t *policy.Trigger, files []Evidence) policy.Risk {
+	reduced := p.CommentOnly.Risk
+	if reduced == "" || t.KeepsFullRisk() || reduced.Rank() >= t.Risk.Rank() {
+		return t.Risk
+	}
+	for _, f := range files {
+		if !f.CommentOnly {
+			return t.Risk
+		}
+	}
+	return reduced
 }
 
 type evaluator struct {
@@ -163,7 +186,11 @@ func (e *evaluator) matchPaths(f changeset.File) {
 			if i > 0 {
 				side = "old path "
 			}
+			if f.CommentOnly {
+				side = "comment-only change, " + side
+			}
 			e.fire(id, f, "%s%s %q%s", side, why, glob, suffix(why))
+			e.files[id][len(e.files[id])-1].CommentOnly = f.CommentOnly
 			break
 		}
 	}

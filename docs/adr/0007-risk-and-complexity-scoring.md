@@ -1,5 +1,5 @@
 ---
-status: accepted; amended by 0023
+status: accepted; amended by 0023, 0027
 date: 2026-10-13
 decision-makers: Nathan Zender
 ---
@@ -25,6 +25,8 @@ PRs that hit no mandatory trigger still differ greatly in risk. A one-line copy 
 4. AI-assigned risk
 
 ## Decision Outcome
+
+Amended by ADR 0027: floors skip files whose change only edits inert comments, and their lines count toward neither the size nor the test-signal factor.
 
 Chosen option: "Transparent additive points model", because it is explainable line by line and deterministic, and it can absorb weights learned later from data (option 3) without changing its shape.
 

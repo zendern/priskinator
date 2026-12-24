@@ -70,7 +70,29 @@ type Policy struct {
 	Triggers map[string]*Trigger `yaml:"triggers"`
 	Scoring  Scoring             `yaml:"scoring"`
 	AI       AI                  `yaml:"ai"`
+	// CommentOnly sets how path rules treat changes that only edit inert
+	// comments (ADR 0027).
+	CommentOnly CommentOnly `yaml:"comment_only"`
 }
+
+// CommentOnly sets how path rules treat a file whose change only edits inert
+// comments (ADR 0027).
+type CommentOnly struct {
+	// Risk is what a path rule fires at when every file it matched is
+	// comment-only, unless the rule keeps its full risk. It never raises a
+	// rule above its own risk. Empty means no reduction.
+	Risk Risk `yaml:"risk"`
+}
+
+// Values of a rule's comment_only setting.
+const (
+	// CommentOnlyReduced, the default, fires the rule at comment_only.risk
+	// when every file it matched is comment-only.
+	CommentOnlyReduced = "reduced"
+	// CommentOnlyFull keeps the rule's own risk for comment-only edits, for
+	// rules where any edit matters.
+	CommentOnlyFull = "full"
+)
 
 type Match struct {
 	CaseSensitive *bool `yaml:"case_sensitive"`
@@ -90,10 +112,18 @@ type Trigger struct {
 	AddPaths    []string `yaml:"add_paths"`
 	Reviewers   []string `yaml:"reviewers"`
 	Risk        Risk     `yaml:"risk"`
+	// CommentOnly is "full" to keep the rule's risk for comment-only edits,
+	// or "reduced" (the default when empty) to lower it to the policy's
+	// comment_only.risk (ADR 0027).
+	CommentOnly string `yaml:"comment_only"`
 }
 
 // IsEnabled reports whether the rule is on. Rules are on unless disabled.
 func (t *Trigger) IsEnabled() bool { return t.Enabled == nil || *t.Enabled }
+
+// KeepsFullRisk reports whether comment-only edits fire the rule at its own
+// risk (comment_only: full).
+func (t *Trigger) KeepsFullRisk() bool { return t.CommentOnly == CommentOnlyFull }
 
 type Scoring struct {
 	Thresholds   *Thresholds `yaml:"thresholds"`

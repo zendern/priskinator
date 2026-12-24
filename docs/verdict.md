@@ -40,6 +40,24 @@ If the content rules can't run, for example because ast-grep is missing or is
 another version, the verdict fires `content-unavailable`, rates the change
 high and says why. The rules it couldn't run stay listed as not checked.
 
+### Comment-only changes
+
+When a change only edits comments in a file, such as a typo fix or a reworded
+doc comment, the triggers that watch that file still fire and still name their
+reviewers, but at low risk, and the reason says "comment-only change". Floors
+skip the file, and its lines don't count toward size or the test signal
+(ADR 0027).
+
+priskinator only treats a file this way when it can show that nothing but
+comments changed: Go token by token, YAML as data, and Python, shell,
+JavaScript and TypeScript through ast-grep. Anything else stays at full risk:
+another language, a file it can't parse, a prompt file, a rename or mode
+change, and any change to a comment that tools act on, such as `//go:build`,
+`//nolint`, `# noqa`, `eslint-disable`, `@ts-ignore`, a shebang or an encoding
+line. A policy can raise the comment-only risk with `comment_only: {risk:
+medium}`, or keep a rule's full risk for every edit with `comment_only: full`
+on that rule.
+
 ## Score
 
 Five factors each add points. The comment shows only the factors that added

@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted; amended by 0027
 date: 2026-10-13
 decision-makers: Nathan Zender
 ---
@@ -24,6 +24,8 @@ Some changes must always get human review regardless of their size or risk score
 3. AI-only detection
 
 ## Decision Outcome
+
+Amended by ADR 0027: a path rule whose matched files only edit inert comments fires at the policy's `comment_only.risk` when that is lower than its own risk, unless the rule sets `comment_only: full`; it still names its reviewers.
 
 Chosen option: "Path rules plus content rules", because path rules alone cannot see suppressions, test tampering, or script redirection, and AI-only detection is not deterministic. Native forge path rules stay in place as defense in depth.
 

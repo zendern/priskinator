@@ -412,3 +412,36 @@ lonely
 		t.Error("empty Generated matched")
 	}
 }
+
+func TestCommentOnlyFiles(t *testing.T) {
+	p := basePolicy()
+	p.Scoring.Floors = []policy.Floor{{Description: "Policy", Paths: []string{"internal/policy/**"}, Risk: policy.RiskHigh}}
+	comment := func(f changeset.File) changeset.File { f.CommentOnly = true; return f }
+	cs := changeset.ChangeSet{Files: []changeset.File{
+		comment(file("internal/policy/defaults.yaml", 2, 1)),
+		comment(file("internal/x/x_test.go", 1, 0)),
+		file("cmd/main.go", 3, 0),
+	}}
+	r := Score(p, cs, Generated{})
+	if len(r.Floors) != 0 || r.Risk != policy.RiskLow {
+		t.Errorf("Floors %+v, Risk %s; want the comment-only file skipped", r.Floors, r.Risk)
+	}
+	size := factor(t, r, FactorSize)
+	if size.Value != 3 || size.Detail != "3 added and 0 removed lines in 1 file; 2 comment-only files not counted" {
+		t.Errorf("size = %+v", size)
+	}
+	if f := factor(t, r, FactorFiles); f.Value != 3 {
+		t.Errorf("files = %+v, want comment-only files still counted", f)
+	}
+	ts := factor(t, r, FactorTestSignal)
+	if ts.Value != 3 || ts.Detail != "3 source lines changed with no test change" {
+		t.Errorf("test_signal = %+v: a comment-only test edit is not a test change", ts)
+	}
+	one := Score(p, changeset.ChangeSet{Files: []changeset.File{comment(file("a.go", 1, 1))}}, Generated{})
+	if d := factor(t, one, FactorSize).Detail; d != "0 added and 0 removed lines in 0 files; 1 comment-only file not counted" {
+		t.Errorf("size detail = %q", d)
+	}
+	if d := factor(t, one, FactorTestSignal).Detail; d != "no source lines changed" {
+		t.Errorf("test_signal detail = %q", d)
+	}
+}

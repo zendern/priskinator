@@ -61,7 +61,9 @@ type FloorHit struct {
 
 // Score computes the additive risk score for cs under p. Files matching
 // scoring.exclude_paths or gen are left out of every factor; floors still see
-// them. Exclusions match case-sensitively and need every path of a rename to
+// them. A comment-only file (ADR 0027) still counts as a changed file and a
+// directory, but its lines count toward neither size nor the test signal, and
+// floors skip it. Exclusions match case-sensitively and need every path of a rename to
 // match, because excluding more would hide code from scoring. Floors match like
 // triggers, both paths of a rename and case-insensitively unless policy says
 // otherwise, because matching more is the stricter side for a floor.
@@ -101,7 +103,7 @@ func Score(p *policy.Policy, cs changeset.ChangeSet, gen Generated) Result {
 	for _, fl := range p.Scoring.Floors {
 		var paths []string
 		for _, file := range cs.Files {
-			if floorMatches(fl.Paths, file, fold) {
+			if !file.CommentOnly && floorMatches(fl.Paths, file, fold) {
 				paths = append(paths, file.Path)
 			}
 		}
@@ -165,14 +167,22 @@ func excludedNote(n int) string {
 }
 
 func sizeOf(files []changeset.File, excluded int) measurement {
-	added, removed := 0, 0
+	added, removed, comments := 0, 0, 0
 	for _, f := range files {
+		if f.CommentOnly {
+			comments++
+			continue
+		}
 		added += f.AddedLines()
 		removed += f.RemovedLines()
 	}
+	note := ""
+	if comments > 0 {
+		note = "; " + plural(comments, "comment-only file") + " not counted"
+	}
 	return measurement{
 		value:  added + removed,
-		detail: fmt.Sprintf("%d added and %d removed lines in %s%s", added, removed, plural(len(files), "file"), excludedNote(excluded)),
+		detail: fmt.Sprintf("%d added and %d removed lines in %s%s%s", added, removed, plural(len(files)-comments, "file"), note, excludedNote(excluded)),
 	}
 }
 
@@ -215,6 +225,10 @@ func diffusionOf(files []changeset.File) measurement {
 func testSignalOf(files []changeset.File) measurement {
 	source, tests := 0, false
 	for _, f := range files {
+		// Comment edits neither test anything nor change what runs.
+		if f.CommentOnly {
+			continue
+		}
 		if isTest(f.Path) {
 			// A rename, mode change or empty file changes no test content, so
 			// only changed lines, a deletion or new binary test content count.

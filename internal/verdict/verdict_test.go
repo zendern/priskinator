@@ -520,3 +520,38 @@ func TestDegradedErrorsAreJoined(t *testing.T) {
 		t.Fatalf("Error = %q (%q), want %q", v.Error, v.Evaluation, want)
 	}
 }
+
+func TestCommentOnlyReasonNamesTheRule(t *testing.T) {
+	res := resolved(t, "version: 1\ntriggers:\n  G2.gate-governance: {add_paths: [\"internal/policy/defaults.yaml\"]}\n")
+	cs := changeset.ChangeSet{Files: []changeset.File{{Path: "internal/policy/defaults.yaml", Status: changeset.StatusModified, CommentOnly: true}}}
+	v := Evaluate(Input{Policy: res, ChangeSet: cs})
+	want := Reason{Rule: "G2.gate-governance", File: "internal/policy/defaults.yaml", Detail: `comment-only change, matches "internal/policy/defaults.yaml"`}
+	if v.Risk != policy.RiskLow || !hasReason(v, want) {
+		t.Fatalf("verdict risk %s, reasons %+v; want low with %+v", v.Risk, v.Reasons, want)
+	}
+}
+
+// TestCommentOnlyNeverRaisesRisk is a property test (ADR 0027): marking any
+// files of a change comment-only never raises its risk.
+func TestCommentOnlyNeverRaisesRisk(t *testing.T) {
+	res := resolved(t, "version: 1\ntriggers:\n  G3.lint-config: {comment_only: full}\nscoring:\n  floors:\n    - {description: core, paths: [\"internal/**\"], risk: high}\n")
+	paths := []string{".github/workflows/ci.yml", ".golangci.yml", "internal/a/a.go", "internal/a/a_test.go", "docs/a.md", "cmd/x/main.go", "auth/login.py"}
+	rng := rand.New(rand.NewPCG(1, 2))
+	for range 500 {
+		var plain, marked changeset.ChangeSet
+		for _, p := range paths {
+			if rng.IntN(2) == 0 {
+				continue
+			}
+			f := file(p, rng.IntN(300))
+			plain.Files = append(plain.Files, f)
+			f.CommentOnly = rng.IntN(2) == 0
+			marked.Files = append(marked.Files, f)
+		}
+		a := Evaluate(Input{Policy: res, ChangeSet: plain})
+		b := Evaluate(Input{Policy: res, ChangeSet: marked})
+		if b.Risk.Rank() > a.Risk.Rank() {
+			t.Fatalf("marking files comment-only raised %s to %s:\n%+v", a.Risk, b.Risk, marked.Files)
+		}
+	}
+}

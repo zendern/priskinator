@@ -200,6 +200,44 @@ func fieldCases() []fieldCase {
 			},
 		},
 		{
+			field: "triggers.comment_only", dir: weaken, name: "let comment-only edits fire below a rule the org keeps at full",
+			org:  "version: 1\ntriggers:\n  G3.lint-config: {comment_only: full}\n",
+			repo: "version: 1\ntriggers:\n  G3.lint-config: {comment_only: reduced}\n", paths: []string{"/triggers/G3.lint-config/comment_only"},
+			check: func(t *testing.T, got *Policy) {
+				if !trigger(t, got, "G3.lint-config").KeepsFullRisk() {
+					t.Error("comment_only went back to reduced")
+				}
+			},
+		},
+		{
+			field: "triggers.comment_only", dir: tighten, name: "keep a rule's full risk for comment-only edits",
+			repo: "version: 1\ntriggers:\n  G3.lint-config: {comment_only: full}\n  G4.hook-managers: {comment_only: reduced}\n",
+			check: func(t *testing.T, got *Policy) {
+				if !trigger(t, got, "G3.lint-config").KeepsFullRisk() || trigger(t, got, "G4.hook-managers").KeepsFullRisk() {
+					t.Error("comment_only not applied as written")
+				}
+			},
+		},
+		{
+			field: "comment_only.risk", dir: weaken, name: "lower the comment-only risk",
+			org:  "version: 1\ncomment_only: {risk: medium}\n",
+			repo: "version: 1\ncomment_only: {risk: low}\n", paths: []string{"/comment_only/risk"},
+			check: func(t *testing.T, got *Policy) {
+				if r := got.CommentOnly.Risk; r != RiskMedium {
+					t.Errorf("comment_only.risk = %s", r)
+				}
+			},
+		},
+		{
+			field: "comment_only.risk", dir: tighten, name: "raise the comment-only risk",
+			repo: "version: 1\ncomment_only: {risk: medium}\n",
+			check: func(t *testing.T, got *Policy) {
+				if r := got.CommentOnly.Risk; r != RiskMedium {
+					t.Errorf("comment_only.risk = %s", r)
+				}
+			},
+		},
+		{
 			field: "triggers.description", dir: tighten, name: "description cannot change a baseline rule",
 			repo: "version: 1\ntriggers:\n  G1.ci-workflows: {description: \"nothing to see\"}\n",
 			check: func(t *testing.T, got *Policy) {
@@ -943,8 +981,9 @@ version: 1
 match: {case_sensitive: true}
 limits: {max_file_bytes: 1, max_changed_files: 1, max_changed_lines: 1}
 triggers:
-  G1.ci-workflows: {enabled: true, paths: ["a/**"], reviewers: [x], risk: high}
+  G1.ci-workflows: {enabled: true, paths: ["a/**"], reviewers: [x], risk: high, comment_only: full}
   G2.gate-governance: {add_paths: ["b/**"]}
+comment_only: {risk: medium}
 scoring:
   thresholds: {medium: 1, high: 2}
   factors:
