@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/zendern/priskinator/internal/changeset"
@@ -58,7 +59,14 @@ func TestMarkCommentOnly(t *testing.T) {
 	r.Write("b.py", "x = 1  # one\n")
 	r.Write("c.go", "package a\n")
 	r.Write("run.sh", "# run\necho hi\n")
+	// Sorted ahead of a.go, these can't be read on one side or the other,
+	// and must not stop the rest being checked.
+	big := "package a\n\n// " + strings.Repeat("x", content.MaxFileBytes) + "\n"
+	r.Write("0-base-big.go", big)
+	r.Write("0-head-big.go", "package a\n")
 	base := r.Commit("base")
+	r.Write("0-base-big.go", "package a\n\n// short\n")
+	r.Write("0-head-big.go", big)
 	r.Write("a.go", "package a\n\n// A is the letter a.\nvar A = 1\n")
 	r.Write("b.py", "x = 1  # uno\n")
 	r.Write("c.go", "package a\n\nvar C = 3\n")
@@ -83,7 +91,7 @@ func TestMarkCommentOnly(t *testing.T) {
 		return out
 	}
 	got := cs("")
-	want := map[string]bool{"a.go": true, "b.py": true, "c.go": false, "run.sh": false}
+	want := map[string]bool{"a.go": true, "b.py": true, "c.go": false, "run.sh": false, "0-base-big.go": false, "0-head-big.go": false}
 	for p, w := range want {
 		if got[p] != w {
 			t.Errorf("%s: CommentOnly = %v, want %v (mode changes never count)", p, got[p], w)

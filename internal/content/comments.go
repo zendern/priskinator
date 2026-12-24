@@ -163,7 +163,7 @@ func goTokenList(src []byte) ([]goToken, bool) {
 	for {
 		_, tok, lit := s.Scan()
 		if tok == token.EOF {
-			break
+			return out, !failed
 		}
 		// Any "C" string, not only import "C", errs toward full risk.
 		if tok == token.STRING && lit == `"C"` {
@@ -171,7 +171,6 @@ func goTokenList(src []byte) ([]goToken, bool) {
 		}
 		out = append(out, goToken{tok, lit})
 	}
-	return out, !failed
 }
 
 // yamlCommentOnly reports whether two YAML files hold the same data in every
@@ -264,29 +263,22 @@ func codeLines(src []byte, comments [][2]int) []string {
 		}
 	}
 	var out []string
-	for start := 0; ; {
-		end := bytes.IndexByte(src[start:], '\n')
-		if end < 0 {
-			end = len(src)
-		} else {
-			end += start
-		}
+	start := 0
+	for _, raw := range bytes.Split(src, []byte("\n")) {
 		var code strings.Builder
 		hadComment := false
-		for i := start; i < end; i++ {
-			if inComment[i] {
+		for i := range raw {
+			if inComment[start+i] {
 				hadComment = true
 				continue
 			}
-			code.WriteByte(src[i])
+			code.WriteByte(raw[i])
 		}
+		start += len(raw) + 1
 		line := strings.TrimRight(code.String(), " \t\r")
 		if line != "" || !hadComment {
 			out = append(out, line)
 		}
-		if end == len(src) {
-			return out
-		}
-		start = end + 1
 	}
+	return out
 }

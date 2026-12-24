@@ -169,9 +169,14 @@ func markCommentOnly(ctx context.Context, req Request, cs *changeset.ChangeSet, 
 		if !editedInPlace(f) || !content.CommentAware(f.Path) {
 			continue
 		}
-		base, okB, errB := changeset.ReadFile(ctx, req.Repo, cs.Base, f.Path, content.MaxFileBytes, gopts)
-		head, okH, errH := changeset.ReadFile(ctx, req.Repo, cs.Head, f.Path, content.MaxFileBytes, gopts)
-		if errB != nil || errH != nil || !okB || !okH {
+		// A file modified in place exists on both sides, so only an error,
+		// such as a side over the size limit, leaves it unread.
+		base, _, err := changeset.ReadFile(ctx, req.Repo, cs.Base, f.Path, content.MaxFileBytes, gopts)
+		if err != nil {
+			continue
+		}
+		head, _, err := changeset.ReadFile(ctx, req.Repo, cs.Head, f.Path, content.MaxFileBytes, gopts)
+		if err != nil {
 			continue
 		}
 		changes = append(changes, content.Change{Path: f.Path, Base: base, Head: head, Lines: changedLines(f)})
