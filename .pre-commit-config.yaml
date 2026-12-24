@@ -27,12 +27,16 @@ repos:
       - id: mixed-line-ending
         stages: [pre-commit]
         priority: fix-line-endings
+      # The fuzz seeds are byte-exact inputs: a diff's blank context line is a
+      # lone space, and a seed may end without a newline on purpose.
       - id: trailing-whitespace
         stages: [pre-commit]
         args: [--markdown-linebreak-ext=md]
+        exclude: ^internal/changeset/testdata/fuzz-seeds/
         priority: fix-whitespace
       - id: end-of-file-fixer
         stages: [pre-commit]
+        exclude: ^internal/changeset/testdata/fuzz-seeds/
         priority: fix-eof
       - id: check-merge-conflict
         stages: [pre-commit]

@@ -1,0 +1,5 @@
+diff --git a/from.go b/to.go
+similarity index 87%
+@@ -1 +1 @@
+-a
++b

@@ -21,7 +21,7 @@ mise run fmt                                        # gofumpt and goimports
 mise run cover                                      # tests with the 95% coverage gate
 mise run all-tests                                  # every test suite (today, tests with the coverage gate)
 BASE=origin/main mise run mutate-diff               # mutation-test the packages changed since BASE (slow)
-mise run fuzz                                       # fuzz the git diff parsers, FUZZTIME each (default 30s)
+mise run fuzz                                       # fuzz the git diff parsers, FUZZTIME each (default 30s); seeds in internal/changeset/testdata/fuzz-seeds/
 mise run vuln                                       # govulncheck
 mise run licenses                                   # go-licenses against the allow list
 mise run build                                      # ./bin/priskinator

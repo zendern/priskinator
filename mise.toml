@@ -67,9 +67,9 @@ run = [
 description = "Run every test suite (cover)"
 run = "mise run --continue-on-error --output keep-order cover"
 
-# Go's fuzzer runs one target per invocation, so each gets FUZZTIME. A crasher
-# is saved under internal/changeset/testdata/fuzz/ and printed; commit it with
-# the fix so plain `go test` keeps checking it.
+# Go's fuzzer runs one target per invocation, so each gets FUZZTIME. The seeds
+# are readable files in internal/changeset/testdata/fuzz-seeds/; its README
+# says how to turn a crasher the fuzzer saves into one.
 [tasks.fuzz]
 description = "Fuzz the git diff parsers, FUZZTIME each (default 30s)"
 run = '''
