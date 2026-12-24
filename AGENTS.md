@@ -10,22 +10,23 @@ The project is early. `changeset`, `policy`, and `fixture` are implemented. `tri
 
 ## Commands
 
-Everything runs through [Task](https://taskfile.dev). The Go tools (golangci-lint, gofumpt, govulncheck, go-licenses, go-test-coverage, gremlins) install at the versions pinned in `Taskfile.yml` into `./bin` on first use.
+Everything runs through [mise](https://mise.jdx.dev). `mise run setup` installs the tools at the versions pinned in `mise.toml` and checked against `mise.lock`, Go included, then the git hooks. Run it once per clone.
 
 ```sh
-task check                                          # fmt-check, lint, tests with the coverage gate: run before calling work done
-task test                                           # go test -race -count=1 ./...
+mise run check                                      # what to run before calling work done: format check, lint, tests with the coverage gate
+mise run test                                       # tests with the race detector, listing each one
 go test -race -count=1 -run TestMergeMixed ./internal/policy/   # a single test
-task lint                                           # golangci-lint, including the import boundaries and the ruleguard rule
-task fmt                                            # gofumpt -w .
-task cover                                          # tests with the 95% coverage gate
-task mutate-diff BASE=origin/main                   # mutation-test the packages changed since BASE (slow)
-task vuln                                           # govulncheck
-task licenses                                       # go-licenses against the allow list
-task build                                          # ./bin/priskinator
+mise run lint                                       # golangci-lint, including the import boundaries and the ruleguard rule
+mise run fmt                                        # gofumpt and goimports
+mise run cover                                      # tests with the 95% coverage gate
+mise run all-tests                                  # every test suite (today, cover)
+BASE=origin/main mise run mutate-diff               # mutation-test the packages changed since BASE (slow)
+mise run vuln                                       # govulncheck
+mise run licenses                                   # go-licenses against the allow list
+mise run build                                      # ./bin/priskinator
 ```
 
-Hooks run through [prek](https://prek.j178.dev) (`prek install` once): gofumpt, golangci-lint and zizmor before a commit, Conventional Commits on the message, and `task cover` before a push. CI runs the pre-commit-stage hooks with `--all-files`, plus `task vuln`, `task licenses`, `task cover`, and mutation testing on non-draft PRs that target `main` (skipped when every changed file is under `docs/` or is Markdown).
+Hooks run through [prek](https://prek.j178.dev). Before a commit: file hygiene, secret scanning, golangci-lint, `go mod tidy`, govulncheck, go-licenses, shell checks, and arbitre plus the shared workflow hooks on `.github/`. On the message: Conventional Commits. Before a push: signed commits only, no pushes to `main`, and `mise run all-tests`. CI runs the pre-commit-stage hooks with `--all-files`, `mise run all-tests`, and mutation testing on non-draft PRs that target `main` (skipped when every changed file is under `docs/` or is Markdown).
 
 ## Architecture
 
@@ -51,6 +52,6 @@ Fail closed: an unknown or invalid value must make a verdict stricter, never loo
 - Write the test or golden fixture before the implementation (aka use Mutation Test Driven Development MTDD, so RED test, GREEN test, MUTATE code, REFACTOR test and code).
 - A change that alters a design decision adds or supersedes an ADR in the same PR (start from `docs/adr/template.md` and update the index in `docs/adr/README.md`).
 - Commits are signed, follow Conventional Commits, and hold one logical change each.
-- Pin everything: actions by full commit SHA with a `# vX.Y.Z` comment, runners by version (never `*-latest`), remote prek hooks by frozen SHA, and tool versions as `Taskfile.yml` vars with a `# renovate:` comment so Renovate bumps them. Check for the latest release before adding or bumping a dependency.
+- Pin everything: actions by exact tag, with `.github/workflows/actions.lock` pinning each tag to a commit (run `mise run actions-lock` after editing a `uses:` line), runners by version (never `*-latest`), remote prek hooks by frozen SHA, and tools in `mise.toml` (run `mise lock` after changing one). Renovate bumps them. Check for the latest release before adding or bumping a dependency.
 - Stacked PRs are normal: base a PR on the branch it builds on. Use `.github/pull_request_template.md`.
 - Changes under `.github/`, policy files, or `docs/adr/` need a code owner's review.
