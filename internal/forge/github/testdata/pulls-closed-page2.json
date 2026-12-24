@@ -1,0 +1,322 @@
+[
+  {
+    "number": 99,
+    "state": "closed",
+    "title": "feat(verdict): combine triggers, score, and AI into a fail-closed verdict",
+    "body": "<!-- claude-projects-attribution: {\"github_login\":\"zendern\"} -->",
+    "created_at": "2026-10-15T16:38:45Z",
+    "updated_at": "2026-12-24T17:34:19Z",
+    "closed_at": "2026-12-24T17:34:14Z",
+    "merged_at": "2026-12-24T17:34:14Z",
+    "merge_commit_sha": "8b94ceffbba9b9398f11a1c4676ae0a301b040bf",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/project-thread-8lylhd-verdict",
+      "sha": "9568d6b5da8d80cbbbfebc4fdea33ca77925fddd",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "7769503a74ce32fcc1aac6dc5a42e9c776b59dd8",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 139,
+    "state": "closed",
+    "title": "feat(evaluate): summary table and rating card in the verdict comment",
+    "body": "## Link to Issue or Message thread",
+    "created_at": "2026-12-24T14:33:31Z",
+    "updated_at": "2026-12-24T17:20:42Z",
+    "closed_at": "2026-12-24T17:20:37Z",
+    "merged_at": "2026-12-24T17:20:37Z",
+    "merge_commit_sha": "12e7b49c92c58685e6d026f05ec580a0a32f58c8",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/project-thread-8lylhd-meter",
+      "sha": "25ea7d90e47d01a6b5afa417c164f1ca9b26945b",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "claude/project-thread-8lylhd-policy-file",
+      "sha": "3247382eaf862de6cd79b2ce7d294ed52991522c",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 98,
+    "state": "closed",
+    "title": "feat(policy): let repos loosen the defaults, keep the org baseline as a floor",
+    "body": "<!-- claude-projects-attribution: {\"github_login\":\"zendern\"} -->",
+    "created_at": "2026-10-15T16:34:17Z",
+    "updated_at": "2026-12-24T16:46:45Z",
+    "closed_at": "2026-12-24T16:46:40Z",
+    "merged_at": "2026-12-24T16:46:40Z",
+    "merge_commit_sha": "7769503a74ce32fcc1aac6dc5a42e9c776b59dd8",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/project-thread-8lylhd-override",
+      "sha": "53ac77372047cbd418406702b8c1204d096d662c",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "ece62549651e06982808f4d6cc1e6811876bcc22",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 97,
+    "state": "closed",
+    "title": "feat(scoring): add the transparent additive risk score",
+    "body": "<!-- claude-projects-attribution: {\"github_login\":\"zendern\"} -->",
+    "created_at": "2026-10-15T16:25:12Z",
+    "updated_at": "2026-12-24T16:14:07Z",
+    "closed_at": "2026-12-24T16:14:02Z",
+    "merged_at": "2026-12-24T16:14:02Z",
+    "merge_commit_sha": "ece62549651e06982808f4d6cc1e6811876bcc22",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/project-thread-8lylhd-scoring",
+      "sha": "07bc8046573dcbf79451d4ba02cfd9bd251ed135",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "17ff44cdcbc9dba7cd097664fbf3e3cbdba286af",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 96,
+    "state": "closed",
+    "title": "test(changeset): check when commands read attributes from the empty tree",
+    "body": "<!-- claude-projects-attribution: {\"github_login\":\"zendern\"} -->",
+    "created_at": "2026-10-15T16:18:27Z",
+    "updated_at": "2026-12-24T16:05:03Z",
+    "closed_at": "2026-12-24T16:04:58Z",
+    "merged_at": "2026-12-24T16:04:58Z",
+    "merge_commit_sha": "17ff44cdcbc9dba7cd097664fbf3e3cbdba286af",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/project-thread-xq0ip8",
+      "sha": "7131237dbd9d824b90c552d5c70f30022b00821b",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "43518b03835bbe4c9b5719b4e32fbff429430e55",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 95,
+    "state": "closed",
+    "title": "feat(triggers): evaluate path rules and G10 hidden-change rules",
+    "body": "<!-- claude-projects-attribution: {\"github_login\":\"zendern\"} -->",
+    "created_at": "2026-10-15T16:16:23Z",
+    "updated_at": "2026-12-24T15:59:18Z",
+    "closed_at": "2026-12-24T15:59:09Z",
+    "merged_at": "2026-12-24T15:59:09Z",
+    "merge_commit_sha": "43518b03835bbe4c9b5719b4e32fbff429430e55",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/project-thread-8lylhd",
+      "sha": "d5357660479404097484b9d7d85bada21ae2b961",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "beb44f882b922c84b66eb88fc68b5303f74ae633",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 140,
+    "state": "closed",
+    "title": "ci: require frozen pre-commit hooks",
+    "body": "<!-- claude-projects-attribution: {\"github_login\":\"zendern\"} -->",
+    "created_at": "2026-12-24T14:40:20Z",
+    "updated_at": "2026-12-24T14:43:55Z",
+    "closed_at": "2026-12-24T14:43:49Z",
+    "merged_at": "2026-12-24T14:43:49Z",
+    "merge_commit_sha": "beb44f882b922c84b66eb88fc68b5303f74ae633",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/project-thread-bcpwjp",
+      "sha": "ba33ad49dbbe1ad99cdf64f82a89b44e2e7bd0f4",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "f6eb4904cd9385db805163b9402676bb6f6a19f1",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 137,
+    "state": "closed",
+    "title": "spike: attach an image to a PR comment from Actions (do not merge)",
+    "body": "Throwaway test of `gh pr comment --attach` with the Actions token. Will be closed, not merged.",
+    "created_at": "2026-12-24T14:23:42Z",
+    "updated_at": "2026-12-24T14:28:35Z",
+    "closed_at": "2026-12-24T14:28:28Z",
+    "merged_at": null,
+    "merge_commit_sha": "23b3e4e6372f70a38f0358c2189cd18d6839a033",
+    "draft": true,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/project-thread-8lylhd-attach-spike",
+      "sha": "cd3d908bbeebd585c149b7f030d19b95d2bdbad5",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "f6eb4904cd9385db805163b9402676bb6f6a19f1",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 109,
+    "state": "closed",
+    "title": "feat(evaluate): render the verdict as Markdown for a PR comment",
+    "body": "## Summary",
+    "created_at": "2026-10-21T11:37:53Z",
+    "updated_at": "2026-12-24T14:18:23Z",
+    "closed_at": "2026-12-24T14:18:18Z",
+    "merged_at": "2026-12-24T14:18:18Z",
+    "merge_commit_sha": "7f204094210dbcbd31b711a3b0c60fd838bd4ed7",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/project-thread-8lylhd-verdict-markdown",
+      "sha": "b3b60b760ddc5f2034f84ab0b1f558fea3d31ff7",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "claude/project-thread-8lylhd-verdict-check",
+      "sha": "8f5cc9086e4c6ad1db0cc143e84b32ae0b7f027e",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 108,
+    "state": "closed",
+    "title": "ci: report priskinator's own verdict on every PR",
+    "body": "## Summary",
+    "created_at": "2026-10-21T11:28:06Z",
+    "updated_at": "2026-12-24T14:18:22Z",
+    "closed_at": "2026-12-24T14:18:17Z",
+    "merged_at": "2026-12-24T14:18:17Z",
+    "merge_commit_sha": "bb11a1daf582ebd7d5de62f8fa24fdeafe39130c",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/project-thread-8lylhd-verdict-check",
+      "sha": "8f5cc9086e4c6ad1db0cc143e84b32ae0b7f027e",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "claude/project-thread-8lylhd-policy-file",
+      "sha": "4d88cca0679cdb01586a28709b4d40c396c9df47",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  }
+]

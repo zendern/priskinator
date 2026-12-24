@@ -1,0 +1,322 @@
+[
+  {
+    "number": 136,
+    "state": "closed",
+    "title": "build(mise): bump prek to 0.6.0 and run every hook in mise run check",
+    "body": "<!-- claude-projects-attribution: {\"github_login\":\"zendern\"} -->",
+    "created_at": "2026-12-24T14:12:10Z",
+    "updated_at": "2026-12-24T14:17:53Z",
+    "closed_at": "2026-12-24T14:17:49Z",
+    "merged_at": "2026-12-24T14:17:49Z",
+    "merge_commit_sha": "f6eb4904cd9385db805163b9402676bb6f6a19f1",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/project-thread-ei75e5",
+      "sha": "bf62c80d80b7b12ea39818989bd01b8730f9f80d",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "2fd5034e76a3da894197675b84d634b4a3f04bb1",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 135,
+    "state": "closed",
+    "title": "chore: only run CodeRabbit reviews on request",
+    "body": "<!-- claude-projects-attribution: {\"github_login\":\"zendern\"} -->",
+    "created_at": "2026-12-24T14:06:25Z",
+    "updated_at": "2026-12-24T14:12:15Z",
+    "closed_at": "2026-12-24T14:12:11Z",
+    "merged_at": "2026-12-24T14:12:11Z",
+    "merge_commit_sha": "2fd5034e76a3da894197675b84d634b4a3f04bb1",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/project-thread-5jmww4",
+      "sha": "d2c11d6a7c1a59f5feed7288eb125fdc8068c60e",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "0157212498f54ae27069a6d0598245628e581b79",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 134,
+    "state": "closed",
+    "title": "ci: use the shared tree-check on push to main",
+    "body": "<!-- claude-projects-attribution: {\"github_login\":\"zendern\"} -->",
+    "created_at": "2026-12-24T14:04:45Z",
+    "updated_at": "2026-12-24T14:10:34Z",
+    "closed_at": "2026-12-24T14:10:28Z",
+    "merged_at": "2026-12-24T14:10:28Z",
+    "merge_commit_sha": "0157212498f54ae27069a6d0598245628e581b79",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/project-thread-ei75e5",
+      "sha": "f7c76305816d7de576a4b1c05c8791d8b6598d02",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "c53190baa18742d1154c11a114405d7de437ca1c",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 133,
+    "state": "closed",
+    "title": "build(renovate): extend the shared preset and validate the config",
+    "body": "<!-- claude-projects-attribution: {\"github_login\":\"zendern\"} -->",
+    "created_at": "2026-12-24T13:47:27Z",
+    "updated_at": "2026-12-24T14:04:22Z",
+    "closed_at": "2026-12-24T14:04:17Z",
+    "merged_at": "2026-12-24T14:04:17Z",
+    "merge_commit_sha": "c53190baa18742d1154c11a114405d7de437ca1c",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/project-thread-ei75e5",
+      "sha": "feb371d0c9b1d7ec5123ff1e57d221c2d4be57dd",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "600f754cfc791cd499e7e3fbe8eeb321f162e585",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 115,
+    "state": "closed",
+    "title": "docs: add AGENTS.md for coding agents",
+    "body": "## Summary",
+    "created_at": "2026-10-21T13:00:01Z",
+    "updated_at": "2026-12-24T14:02:52Z",
+    "closed_at": "2026-12-24T14:02:47Z",
+    "merged_at": "2026-12-24T14:02:47Z",
+    "merge_commit_sha": "600f754cfc791cd499e7e3fbe8eeb321f162e585",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "agents-md",
+      "sha": "50bb65cb936d6dbb9025ebca31bd21c9252dab5a",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "6531dd99f7d5c6e0198e5476faa66b2ad751f1cb",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 125,
+    "state": "closed",
+    "title": "ci: run every test suite through one all-tests task",
+    "body": "<!-- claude-projects-attribution: {\"github_login\":\"zendern\"} -->",
+    "created_at": "2026-12-15T23:54:41Z",
+    "updated_at": "2026-12-24T13:49:33Z",
+    "closed_at": "2026-12-24T13:49:33Z",
+    "merged_at": null,
+    "merge_commit_sha": "72b76d19b3b9460ee3dcf56653fa17db3a182455",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/project-thread-g6tmpo",
+      "sha": "bfc91d3f1aa977d99078bf926e83230aa3054ef8",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "claude/project-thread-k56zoe",
+      "sha": "2bb8290a2ef4b221569763497a92d25f4ebbb9b9",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 124,
+    "state": "closed",
+    "title": "build: list every test with gotestsum in task test and task cover",
+    "body": "<!-- claude-projects-attribution: {\"github_login\":\"zendern\"} -->",
+    "created_at": "2026-12-14T18:50:27Z",
+    "updated_at": "2026-12-24T13:49:24Z",
+    "closed_at": "2026-12-24T13:49:24Z",
+    "merged_at": null,
+    "merge_commit_sha": null,
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/project-thread-k56zoe",
+      "sha": "2bb8290a2ef4b221569763497a92d25f4ebbb9b9",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "ada2c15f8612495b4b36db9c2385fc7f18b67639",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 130,
+    "state": "closed",
+    "title": "ci: run every test suite through one all-tests task",
+    "body": "<!-- claude-projects-attribution: {\"github_login\":\"zendern\"} -->",
+    "created_at": "2026-12-22T21:05:28Z",
+    "updated_at": "2026-12-24T13:48:25Z",
+    "closed_at": "2026-12-24T13:45:15Z",
+    "merged_at": "2026-12-24T13:45:15Z",
+    "merge_commit_sha": "6531dd99f7d5c6e0198e5476faa66b2ad751f1cb",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/project-thread-ei75e5-all-tests",
+      "sha": "6c1c1f8a1ac039fb6106dafce8780239fe5408d2",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "claude/project-thread-ei75e5",
+      "sha": "df99f5798e181ef86eeebe83f5c0d043a6c0fe51",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 114,
+    "state": "closed",
+    "title": "build(renovate): cover every pinned dependency",
+    "body": "## Summary",
+    "created_at": "2026-10-21T12:59:44Z",
+    "updated_at": "2026-12-24T13:46:42Z",
+    "closed_at": "2026-12-24T13:46:42Z",
+    "merged_at": null,
+    "merge_commit_sha": null,
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "renovate-config",
+      "sha": "60d0d7d009750928c1823b7f217fab1f933e4dd5",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "20efba64b4efcbe49a547589b7857af09c9604d1",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 123,
+    "state": "closed",
+    "title": "build!: replace Taskfile with mise tasks",
+    "body": "<!-- claude-projects-attribution: {\"github_login\":\"zendern\"} -->",
+    "created_at": "2026-11-29T15:33:46Z",
+    "updated_at": "2026-12-24T13:45:42Z",
+    "closed_at": "2026-12-24T13:45:42Z",
+    "merged_at": null,
+    "merge_commit_sha": null,
+    "draft": true,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/project-thread-dsm6nl",
+      "sha": "02947350e5902c8ed1c59334572bff8bdc5ee778",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "ada2c15f8612495b4b36db9c2385fc7f18b67639",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  }
+]
