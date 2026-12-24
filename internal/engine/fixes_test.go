@@ -149,7 +149,7 @@ func TestMarkFixedCountsWhatItCannotTrace(t *testing.T) {
 	history := []changeset.MainlineCommit{
 		{SHA: second, Parent: first, Subject: "fix: a (#2)", Committed: utc(2)},
 		{SHA: first, Parent: root, Subject: "feat: a (#1)", Committed: utc(1)},
-		{SHA: root, Subject: "fix: a root commit has nothing to trace"},
+		{SHA: root, Subject: "fix: a root commit has nothing to trace", Committed: utc(1)},
 	}
 	for name, tc := range map[string]struct {
 		breakIt func(h []changeset.MainlineCommit)
@@ -157,7 +157,7 @@ func TestMarkFixedCountsWhatItCannotTrace(t *testing.T) {
 	}{
 		"traced":       {func([]changeset.MainlineCommit) {}, 0},
 		"unread diff":  {func(h []changeset.MainlineCommit) { h[0].SHA = "gone" }, 1},
-		"unread blame": {func(h []changeset.MainlineCommit) { h[1].Parent = "gone" }, 1},
+		"unread blame": {func(h []changeset.MainlineCommit) { h[2].SHA = "gone" }, 1},
 	} {
 		h := append([]changeset.MainlineCommit(nil), history...)
 		tc.breakIt(h)
@@ -166,5 +166,28 @@ func TestMarkFixedCountsWhatItCannotTrace(t *testing.T) {
 		if sim.UntracedFixes != tc.want || (sim.PRs[0].FixedBy != nil) != (tc.want == 0) {
 			t.Errorf("%s: %d untraced, fixed by %+v", name, sim.UntracedFixes, sim.PRs[0].FixedBy)
 		}
+	}
+}
+
+// One change that isn't a fix, can't be traced, or isn't code must not hide the
+// ones after it.
+func TestMarkFixedLooksPastWhatItSkips(t *testing.T) {
+	r := testgit.New(t)
+	root := r.Git("rev-parse", "HEAD")
+	r.Write("b.go", "package a\n")
+	first := r.Commit("feat: b (#1)")
+	r.Write("a.go", "package a\n")
+	r.Write("b.go", "package b\n")
+	second := r.Commit("fix: b (#2)")
+	sim := calibration.Simulation{PRs: []calibration.PR{{Number: 1, Commit: first}}}
+	markFixed(context.Background(), r.Dir, &sim, []changeset.MainlineCommit{
+		{SHA: "newest", Parent: "gone", Subject: "chore: c (#4)", Committed: utc(4)},
+		{SHA: "gone", Parent: second, Subject: "fix: c (#3)", Committed: utc(3)},
+		{SHA: second, Parent: first, Subject: "fix: b (#2)", Committed: utc(2)},
+		{SHA: first, Parent: root, Subject: "feat: b (#1)", Committed: utc(1)},
+		{SHA: root, Committed: utc(1)},
+	}, changeset.Options{})
+	if by := fixedBy(sim.PRs[0]); by != 2 || sim.UntracedFixes != 1 {
+		t.Errorf("fixed by #%d with %d untraced, want #2 and 1", by, sim.UntracedFixes)
 	}
 }

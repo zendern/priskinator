@@ -4,16 +4,15 @@ import (
 	"context"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/zendern/priskinator/internal/calibration"
 	"github.com/zendern/priskinator/internal/changeset"
 	"github.com/zendern/priskinator/internal/scoring"
 )
 
-// fixWindow is how soon after a merge a fix counts against it. Over a longer
-// time almost every busy line is touched by some fix.
-const fixWindow = 30 * 24 * time.Hour
+// fixWindowDays is how soon after a merge a fix counts against it. Over a
+// longer time almost every busy line is touched by some fix.
+const fixWindowDays = 30
 
 // A fix says so in its title. A revert's title quotes the original's, so it is
 // left to markReverted.
@@ -25,7 +24,7 @@ var (
 func isFix(title string) bool { return fixTitle.MatchString(title) && !revertTitle.MatchString(title) }
 
 // markFixed records on each pull request the first fix, merged within
-// fixWindow, that changed or removed a line of code it had written. This is
+// fixWindowDays, that changed or removed a line of code it had written. This is
 // the SZZ approach from defect research (ADR 0013). It is a guess: a fix can
 // touch a line that was not at fault, and a fix that only adds lines is missed.
 // It counts in sim.UntracedFixes the fixes git could not trace.
@@ -40,14 +39,20 @@ func markFixed(ctx context.Context, repo string, sim *calibration.Simulation, hi
 			continue
 		}
 		// Only fixes with a scored pull request in the window need the blame.
-		oldest, scored := i, false
-		for oldest+1 < len(history) && !history[oldest+1].Committed.Before(c.Committed.Add(-fixWindow)) {
-			oldest++
-			_, ok := byCommit[history[oldest].SHA]
+		start, scored := c.Committed.AddDate(0, 0, -fixWindowDays), false
+		var since string
+		for _, earlier := range history[i+1:] {
+			// When the history starts inside the window, this ends on its first
+			// commit, which is never a scored pull request.
+			since = earlier.SHA
+			if earlier.Committed.Before(start) {
+				break
+			}
+			_, ok := byCommit[earlier.SHA]
 			scored = scored || ok
 		}
-		if scored && history[oldest].Parent != "" {
-			fixes = append(fixes, fix{commit: c, since: history[oldest].Parent})
+		if scored {
+			fixes = append(fixes, fix{commit: c, since: since})
 		}
 	}
 	parallel(len(fixes), func(i int) { fixes[i].trace(ctx, repo, gopts) })
@@ -71,7 +76,8 @@ func markFixed(ctx context.Context, repo string, sim *calibration.Simulation, hi
 // it changed.
 type fix struct {
 	commit changeset.MainlineCommit
-	// since is the last commit before the window; older lines are blamed on it.
+	// since is the last commit before the window, or the first of the history.
+	// Older lines are blamed on it.
 	since  string
 	blamed []string
 	err    error
