@@ -28,13 +28,21 @@ func markdown(v verdict.Verdict) string {
 	if v.Evaluation == verdict.EvaluationError {
 		mark = "⚠️"
 	}
-	fmt.Fprintf(&b, "### %s %s risk, human review %s\n\n", mark, v.Risk, v.HumanReview)
+	fmt.Fprintf(&b, "### %s %s risk · human review %s\n\n", mark, v.Risk, v.HumanReview)
 	if v.Evaluation != verdict.EvaluationOK {
 		fmt.Fprintf(&b, "> [!WARNING]\n> Evaluation %s: %s\n\n", v.Evaluation, text(v.Error))
 	}
-	fmt.Fprintf(&b, "**Triggers:** %s · **Required reviewers:** %s\n", rules(v), codes(v.RequiredReviewers))
-	if s := v.Score; s != nil {
-		writeScore(&b, v.Risk, s)
+	b.WriteString("| | |\n|---|---|\n")
+	if sc := v.Score; sc != nil {
+		setBy := "the score"
+		if v.Risk != sc.Risk {
+			setBy = fmt.Sprintf("a trigger (the score alone is %s risk)", sc.Risk)
+		}
+		fmt.Fprintf(&b, "| **Set by** | %s |\n| **Score** | %s |\n", setBy, scoreCell(sc))
+	}
+	fmt.Fprintf(&b, "| **Triggers** | %s |\n| **Reviewers** | %s |\n", rules(v), codes(v.RequiredReviewers))
+	if sc := v.Score; sc != nil {
+		writeBreakdown(&b, sc)
 	}
 	// The score table already shows each factor's detail.
 	var reasons []verdict.Reason
@@ -72,20 +80,46 @@ func rules(v verdict.Verdict) string {
 	return strings.Join(out, ", ")
 }
 
-// writeScore says whether the score or something above it set the risk, then
-// shows only the factors that added points: the bands behind them are policy
-// detail that the JSON keeps.
-func writeScore(b *strings.Builder, risk policy.Risk, s *scoring.Result) {
-	decided := "the score."
-	if risk != s.Risk {
-		decided = fmt.Sprintf("the triggers above. On its own the score is %s risk.", s.Risk)
+// scoreCell shows the points, with a meter when the thresholds are known.
+func scoreCell(s *scoring.Result) string {
+	if s.Thresholds == nil {
+		return fmt.Sprintf("%d", s.Points)
 	}
-	fmt.Fprintf(b, "\n**Decided by:** %s\n", decided)
-	fmt.Fprintf(b, "\n**Score:** %d points", s.Points)
+	return fmt.Sprintf("%s %d", meter(s.Points, *s.Thresholds), s.Points)
+}
+
+// meterStep is how many points each square of the meter stands for.
+const meterStep = 5
+
+// meter draws the score as a row of squares, filled up to the score and
+// coloured by the tier each square falls in. It runs two squares past the high
+// threshold so a high score still shows room above it; a larger score fills it.
+func meter(points int, th policy.Thresholds) string {
+	var b strings.Builder
+	for lo := 0; lo < th.High+2*meterStep; lo += meterStep {
+		square := "⬜"
+		if lo < points {
+			square = "🟩"
+			if lo >= th.Medium {
+				square = "🟨"
+			}
+			if lo >= th.High {
+				square = "🟥"
+			}
+		}
+		b.WriteString(square)
+	}
+	return b.String()
+}
+
+// writeBreakdown puts the detail behind the score in a collapsed section: only
+// the factors that added points, then floors, exclusions and notes. The bands
+// behind each factor are policy detail that the JSON keeps.
+func writeBreakdown(b *strings.Builder, s *scoring.Result) {
+	b.WriteString("\n<details>\n<summary>Score breakdown</summary>\n\n")
 	if th := s.Thresholds; th != nil {
-		fmt.Fprintf(b, "; medium starts at %d and high at %d", th.Medium, th.High)
+		fmt.Fprintf(b, "Each square is %d points. Medium starts at %d and high at %d.\n", meterStep, th.Medium, th.High)
 	}
-	b.WriteString("\n")
 	table := "\n| Factor | Points | Detail |\n|---|--:|---|\n"
 	for _, f := range s.Factors {
 		if f.Points > 0 {
@@ -93,7 +127,6 @@ func writeScore(b *strings.Builder, risk policy.Risk, s *scoring.Result) {
 			table = ""
 		}
 	}
-	fmt.Fprintf(b, "\n<sub>Factors that added no points are hidden. [How priskinator scores a PR](%s)</sub>\n", docsURL)
 	for _, fl := range s.Floors {
 		fmt.Fprintf(b, "\nFloor: %s raises the risk to %s for %s\n", text(fl.Description), fl.Risk, codes(fl.Paths))
 	}
@@ -103,6 +136,7 @@ func writeScore(b *strings.Builder, risk policy.Risk, s *scoring.Result) {
 	for _, n := range s.Notes {
 		fmt.Fprintf(b, "\nNote: %s\n", text(n))
 	}
+	fmt.Fprintf(b, "\n<sub>Factors that added no points are hidden. [How priskinator scores a PR](%s)</sub>\n\n</details>\n", docsURL)
 }
 
 // codes renders a list as inline code spans, or "none".

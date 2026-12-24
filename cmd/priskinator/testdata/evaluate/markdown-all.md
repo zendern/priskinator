@@ -1,25 +1,33 @@
-### 🟡 medium risk, human review required
+### 🟡 medium risk · human review required
 
 > [!WARNING]
 > Evaluation degraded: AI assessment unavailable
 
-**Triggers:** ` G7.security-paths ` (Security \*paths\*) · **Required reviewers:** ` security `
+| | |
+|---|---|
+| **Set by** | the score |
+| **Score** | 🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 5 |
+| **Triggers** | ` G7.security-paths ` (Security \*paths\*) |
+| **Reviewers** | ` security ` |
 
-**Decided by:** the score.
+<details>
+<summary>Score breakdown</summary>
 
-**Score:** 5 points; medium starts at 20 and high at 50
+Each square is 5 points. Medium starts at 20 and high at 50.
 
 | Factor | Points | Detail |
 |---|--:|---|
 | size | +5 | 60 lines |
-
-<sub>Factors that added no points are hidden. [How priskinator scores a PR](https://github.com/zendern/priskinator/blob/main/docs/verdict.md)</sub>
 
 Floor: auth code raises the risk to medium for ` auth/login.go `
 
 Excluded from scoring: ` go.sum `
 
 Note: a note
+
+<sub>Factors that added no points are hidden. [How priskinator scores a PR](https://github.com/zendern/priskinator/blob/main/docs/verdict.md)</sub>
+
+</details>
 
 <details>
 <summary>Reasons (1)</summary>

@@ -44,9 +44,9 @@ func TestMarkdownEvaluationError(t *testing.T) {
 
 func TestMarkdownRiskMarks(t *testing.T) {
 	for risk, want := range map[policy.Risk]string{
-		policy.RiskLow:    "### 🟢 low risk, human review not required\n",
-		policy.RiskMedium: "### 🟡 medium risk, human review not required\n",
-		policy.RiskHigh:   "### 🔴 high risk, human review not required\n",
+		policy.RiskLow:    "### 🟢 low risk · human review not required\n",
+		policy.RiskMedium: "### 🟡 medium risk · human review not required\n",
+		policy.RiskHigh:   "### 🔴 high risk · human review not required\n",
 	} {
 		got := markdown(verdict.Verdict{Risk: risk, HumanReview: "not required", Evaluation: verdict.EvaluationOK})
 		if first := got[:len(want)]; first != want {
@@ -100,7 +100,23 @@ func TestCodesNone(t *testing.T) {
 
 func TestMarkdownScoreWithoutThresholds(t *testing.T) {
 	got := markdown(verdict.Verdict{Risk: policy.RiskHigh, Evaluation: verdict.EvaluationOK, Score: &scoring.Result{Points: 7, Risk: policy.RiskHigh}})
-	if !strings.Contains(got, "\n**Score:** 7 points\n") || !strings.Contains(got, "**Decided by:** the score.\n") {
+	if !strings.Contains(got, "| **Score** | 7 |\n") || !strings.Contains(got, "| **Set by** | the score |\n") || strings.Contains(got, "Each square") {
 		t.Errorf("markdown = %q", got)
+	}
+}
+
+func TestMeter(t *testing.T) {
+	th := policy.Thresholds{Medium: 20, High: 50}
+	for points, want := range map[int]string{
+		0:  "⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜",
+		1:  "🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜",
+		20: "🟩🟩🟩🟩⬜⬜⬜⬜⬜⬜⬜⬜",
+		21: "🟩🟩🟩🟩🟨⬜⬜⬜⬜⬜⬜⬜",
+		51: "🟩🟩🟩🟩🟨🟨🟨🟨🟨🟨🟥⬜",
+		99: "🟩🟩🟩🟩🟨🟨🟨🟨🟨🟨🟥🟥",
+	} {
+		if got := meter(points, th); got != want {
+			t.Errorf("meter(%d) = %s, want %s", points, got, want)
+		}
 	}
 }

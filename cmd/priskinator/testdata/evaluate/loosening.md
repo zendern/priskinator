@@ -1,12 +1,20 @@
-### 🔴 high risk, human review required
+### 🔴 high risk · human review required
 
-**Triggers:** ` G2.gate-governance ` (priskinator policy and prompts, trust policies, ownership and repository settings), ` policy-loosening ` · **Required reviewers:** ` platform `
+| | |
+|---|---|
+| **Set by** | a trigger (the score alone is low risk) |
+| **Score** | ⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0 |
+| **Triggers** | ` G2.gate-governance ` (priskinator policy and prompts, trust policies, ownership and repository settings), ` policy-loosening ` |
+| **Reviewers** | ` platform ` |
 
-**Decided by:** the triggers above. On its own the score is low risk.
+<details>
+<summary>Score breakdown</summary>
 
-**Score:** 0 points; medium starts at 20 and high at 50
+Each square is 5 points. Medium starts at 20 and high at 50.
 
 <sub>Factors that added no points are hidden. [How priskinator scores a PR](https://github.com/zendern/priskinator/blob/main/docs/verdict.md)</sub>
+
+</details>
 
 <details>
 <summary>Reasons (2)</summary>

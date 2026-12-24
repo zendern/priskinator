@@ -1,9 +1,12 @@
-### ⚠️ high risk, human review required
+### ⚠️ high risk · human review required
 
 > [!WARNING]
 > Evaluation error: org baseline: unsupported policy version 99 (this build reads version 1)
 
-**Triggers:** ` evaluation-error ` · **Required reviewers:** none
+| | |
+|---|---|
+| **Triggers** | ` evaluation-error ` |
+| **Reviewers** | none |
 
 <details>
 <summary>Reasons (1)</summary>

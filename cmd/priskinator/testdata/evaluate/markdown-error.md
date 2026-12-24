@@ -1,9 +1,12 @@
-### ⚠️ high risk, human review required
+### ⚠️ high risk · human review required
 
 > [!WARNING]
 > Evaluation error: git failed
 
-**Triggers:** ` evaluation-error ` · **Required reviewers:** none
+| | |
+|---|---|
+| **Triggers** | ` evaluation-error ` |
+| **Reviewers** | none |
 
 <details>
 <summary>Reasons (1)</summary>
