@@ -30,4 +30,5 @@ The Go tools are built with the pinned Go, so they can analyze this module. `mis
 
 - Use the PR template and link the issue.
 - Stacked PRs are fine: base the PR on the branch it builds on.
+- The `priskinator` workflow posts priskinator's own report-only verdict on every PR to its job summary (risk, triggers and reasons). It never fails on the verdict. `BASE=<base> mise run verdict` runs it locally and writes the verdict to `bin/verdict`.
 - Changes under `.github/`, policy files, or `docs/adr/` require review from a code owner.

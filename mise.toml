@@ -124,6 +124,10 @@ description = "Regenerate .github/workflows/actions.lock after editing a `uses:`
 depends = ["deps"]
 run = "gh actions-lock"
 
+[tasks.verdict]
+description = "Report priskinator's own verdict on HEAD against BASE (default origin/main), into OUT (default bin/verdict)"
+run = 'scripts/priskinator-verdict.sh "${BASE:-origin/main}" "${OUT:-bin/verdict}"'
+
 [tasks.check]
 description = "Format check, lint, and every test suite (all-tests)"
 run = [{ task = "fmt-check" }, { task = "lint" }, { task = "all-tests" }]
