@@ -1,3 +1,9 @@
+// Package arch holds only this test, which reads the module's import graph
+// with go list and fails when a package imports outside its layer, or when the
+// offline layers pull in the network or the adapters, even indirectly (ADR
+// 0022). depguard checks each file's direct imports; this test checks every
+// package, including new ones, and their transitive dependencies. It has no
+// non-test files, so mutation testing skips it.
 package arch
 
 import (
