@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted; amended by 0029
 date: 2026-10-13
 decision-makers: Nathan Zender
 ---
@@ -89,6 +89,8 @@ Chosen: **A8 + B4 + C3 + D1.** The gate runs in GitHub Actions on `pull_request_
 
 ### Triggers
 
+Amended by ADR 0029: public repositories need an Actions policy that allows `pull_request_target` for the caller, and the relay finds fork PRs by listing open PRs. The original text is kept below for history.
+
 | Need | Trigger | Ref the run uses |
 |---|---|---|
 | PR opened, pushed, retargeted, labeled | `pull_request_target` | Default branch (always, since GitHub's 2025-12-08 change) |
@@ -114,6 +116,8 @@ The credential source is configuration, set in the caller workflow on the defaul
 When the check posts under a shared App identity (the public instance), any trust policy in the same repository that grants `checks: write` could post a fake gate check. Covered repositories must therefore have no other trust policy granting `checks` or `statuses` write. The G2 trigger (ADR 0006) flags new trust-policy files, and the drift job (ADR 0009) checks for such policies.
 
 ### Trust policy (required claims)
+
+Amended by ADR 0029: `subject_pattern` uses GitHub's immutable-ID format where the repository has it. The original text is kept below for history.
 
 ```yaml
 issuer: https://token.actions.githubusercontent.com
