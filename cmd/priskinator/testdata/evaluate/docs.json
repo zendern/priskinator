@@ -18,24 +18,14 @@
     "G7.security-content": "Security-sensitive logic changes found by content rules",
     "G8.base-image": "Container base image change",
     "G8.install-hooks": "Package install hooks (preinstall, install, postinstall, prepare)",
-    "G8.new-dependency": "New direct dependency in a manifest",
-    "G9.ci-escape-hatches": "CI escape hatch added (continue-on-error, || true, --no-verify, ...)",
-    "G9.snapshot-only": "Snapshot or golden files changed without a source change",
-    "G9.suppressions": "Lint, type-check, or coverage suppression added",
-    "G9.test-deletion": "Test file deleted or assertions removed",
-    "G9.test-skips": "Test skipped or marked expected to fail"
+    "G8.new-dependency": "New direct dependency in a manifest"
   },
   "reasons": [],
   "not_evaluated": [
     "G7.security-content",
     "G8.base-image",
     "G8.install-hooks",
-    "G8.new-dependency",
-    "G9.ci-escape-hatches",
-    "G9.snapshot-only",
-    "G9.suppressions",
-    "G9.test-deletion",
-    "G9.test-skips"
+    "G8.new-dependency"
   ],
   "evaluation": "ok",
   "score": {

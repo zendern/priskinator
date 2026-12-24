@@ -16,3 +16,10 @@ A rule is an ordinary ast-grep rule with three extra requirements:
 
 Rule IDs are unique across every pack. Each rule needs positive and negative
 cases in `internal/content`'s tests.
+
+## Packs
+
+- `g9.yml`: G9 gaming signals (ADR 0032): suppressions and skipped tests in
+  Go, Python, JavaScript and TypeScript, and CI escape hatches in GitHub
+  Actions, GitLab CI and CircleCI files. Fixtures are in `../testdata/g9`;
+  `TestG9Rules` lists every match they must give.
