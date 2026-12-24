@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted; amended by 0023
 date: 2026-10-13
 decision-makers: Nathan Zender
 ---
@@ -54,12 +54,16 @@ The verdict lists every factor with raw value, points, and threshold band, so th
 
 ### Consequences
 
+Amended by ADR 0023: "backtesting" in the third bullet is now called calibration on past PRs. The original text is kept below for history.
+
 - Good, because the score is fully explainable and reproducible.
 - Good, because weights live in versioned policy and change only through reviewed PRs.
 - Bad, because hand-set weights start as guesses. Backtesting on historical PRs and incidents (ADR 0013) calibrates them.
 - Bad, because complexity analysis needs per-language support. Languages without a parser fall back to size and diffusion only, and the verdict says so.
 
 ### Confirmation
+
+Amended by ADR 0023: the "backtest report" in the second bullet is now called the calibration report. The original text is kept below for history.
 
 - Golden fixtures for each factor's threshold bands.
 - A backtest report (ADR 0013) showing tier distribution and incident-linked PRs by tier before enforcement.

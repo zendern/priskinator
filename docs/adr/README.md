@@ -12,13 +12,13 @@ Decisions for priskinator, recorded per [ADR 0001](0001-record-architecture-deci
 | [0004](0004-what-a-low-risk-verdict-permits.md) | What a low-risk verdict permits: human approval now, standard-change bot approval per class as the goal | accepted; option B preconditions amended by 0021 (proposed) |
 | [0005](0005-trust-boundary-and-enforcement.md) | Trust boundary and enforcement | accepted; amended by 0017 (decision 4) |
 | [0006](0006-mandatory-human-review-triggers.md) | Mandatory human-review triggers: path plus content rules | accepted |
-| [0007](0007-risk-and-complexity-scoring.md) | Risk and complexity scoring: transparent additive points | accepted |
+| [0007](0007-risk-and-complexity-scoring.md) | Risk and complexity scoring: transparent additive points | accepted; amended by 0023 |
 | [0008](0008-ai-assessment-layer.md) | AI assessment layer: optional, provider-agnostic, escalate-only, fully configurable | accepted |
 | [0009](0009-compliance-evidence-and-segregation-of-duties.md) | Compliance evidence, segregation of duties, waivers, break-glass | accepted |
 | [0010](0010-policy-configuration-and-inheritance.md) | Policy configuration: layered, tighten-only, tested | accepted; amended by 0019, 0020 |
-| [0011](0011-platform-and-distribution.md) | Platform and distribution: forge-agnostic core, GitHub first | accepted |
+| [0011](0011-platform-and-distribution.md) | Platform and distribution: forge-agnostic core, GitHub first | accepted; amended by 0023 |
 | [0012](0012-implementation-language.md) | Implementation language: Go, content rules through ast-grep | accepted |
-| [0013](0013-rollout-and-calibration.md) | Rollout and calibration | accepted |
+| [0013](0013-rollout-and-calibration.md) | Rollout and calibration | accepted; amended by 0023 |
 | [0014](0014-github-app-hosting-and-tenancy.md) | GitHub App hosting and tenancy: self-hosted per org, long-running container | superseded by 0017 |
 | [0015](0015-responsible-user-for-automated-prs.md) | Responsible user for automated PRs: forge rules in v1, close the gap in v2 | accepted (v1), v2 deferred |
 | [0016](0016-license.md) | License: Apache-2.0 | accepted |
@@ -28,6 +28,7 @@ Decisions for priskinator, recorded per [ADR 0001](0001-record-architecture-deci
 | [0020](0020-repos-may-loosen-the-defaults.md) | Repos may loosen the built-in defaults; the org baseline stays a floor | accepted |
 | [0021](0021-first-standard-change-classes.md) | First standard-change classes (docs-only, dependency-patch, tests-only), and policy-owner sign-off on shadow data to enable them | proposed |
 | [0022](0022-package-layers.md) | Package layers: a thin CLI over a shared engine and report | accepted |
+| [0023](0023-name-calibration-on-past-prs.md) | Call rollout phase 0 "calibration on past PRs", not "backtest" | accepted |
 
 ## Open decisions
 
@@ -60,4 +61,4 @@ SOC 2 and ISO 27001. No GRC function or auditor is engaged yet. The control mapp
 
 ## Known data gaps
 
-No incident data linked to PRs and no numeric targets yet. [0013](0013-rollout-and-calibration.md) uses proxy labels for the backtest and sets targets from shadow-phase data.
+No incident data linked to PRs and no numeric targets yet. [0013](0013-rollout-and-calibration.md) uses risky-PR labels for calibration on past PRs ([0023](0023-name-calibration-on-past-prs.md)) and sets targets from shadow-phase data.
