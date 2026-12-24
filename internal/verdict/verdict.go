@@ -18,6 +18,10 @@ const (
 	TriggerEvaluationError = "evaluation-error"
 	TriggerOversize        = "oversize"
 	TriggerAIUnavailable   = "ai-unavailable"
+	// TriggerContentUnavailable fires when the content rules could not run,
+	// such as a missing or mismatched ast-grep, so the rules they cover were
+	// not checked (ADR 0026).
+	TriggerContentUnavailable = "content-unavailable"
 	// TriggerPolicyLoosening fires when the change's own policy file loosens
 	// a field the base policy does not, so a human sees the loosening before it
 	// takes effect (ADR 0010).
@@ -136,7 +140,25 @@ type Input struct {
 	// Head says whether the change deletes the repo policy or makes it
 	// invalid.
 	Head HeadPolicy
-	AI   AI
+	// Content is the content rules' result, run outside Evaluate.
+	Content Content
+	AI      AI
+}
+
+// Content is the content rules' result as data (ADR 0026): the engine runs
+// ast-grep outside Evaluate, so the verdict runs no programs and its tests
+// need no ast-grep, the same way the AI result comes in (ADR 0008).
+type Content struct {
+	// Covered lists the rules the content engine checked this change for, so
+	// the verdict stops listing them as not checked yet. It counts only when
+	// Err is nil.
+	Covered []string
+	// Findings are the matches on added lines. They fire like path rules.
+	Findings []triggers.Finding
+	// Err says why the content rules could not run. The verdict is then
+	// degraded and fires content-unavailable at high risk: a rule that
+	// couldn't run is not a rule that found nothing (ADR 0003).
+	Err error
 }
 
 // HeadPolicy is what the change does to the repo policy file, beyond editing
@@ -193,6 +215,16 @@ func Evaluate(in Input) Verdict {
 		}
 	}
 
+	for _, h := range triggers.ContentHits(p, in.Content.Findings) {
+		b.fire(h.Rule, h.Risk, h.Reviewers)
+		for _, e := range h.Files {
+			b.reason(h.Rule, e.Path, e.Reason)
+		}
+	}
+	if in.Content.Err != nil {
+		b.degrade(TriggerContentUnavailable, policy.RiskHigh, "content rules did not run: "+in.Content.Err.Error())
+	}
+
 	for _, id := range in.Policy.Triggers {
 		b.fire(id, policy.RiskHigh, nil)
 	}
@@ -220,6 +252,11 @@ func Evaluate(in Input) Verdict {
 	}
 
 	v.NotEvaluated = triggers.Unevaluated(p)
+	if in.Content.Err == nil {
+		v.NotEvaluated = slices.DeleteFunc(v.NotEvaluated, func(id string) bool {
+			return slices.Contains(in.Content.Covered, id)
+		})
+	}
 
 	score := scoring.Score(p, in.ChangeSet, in.Generated)
 	v.Score = &score
@@ -302,16 +339,25 @@ func (b builder) reason(rule, file, detail string) {
 	b.v.Reasons = append(b.v.Reasons, Reason{Rule: rule, File: file, Detail: detail})
 }
 
+// degrade marks the evaluation degraded by rule, at risk r, adding detail to
+// the verdict's error after any earlier one.
+func (b builder) degrade(rule string, r policy.Risk, detail string) {
+	b.v.Evaluation = EvaluationDegraded
+	if b.v.Error != "" {
+		b.v.Error += "; "
+	}
+	b.v.Error += detail
+	b.fire(rule, r, nil)
+	b.reason(rule, "", detail)
+}
+
 func (b builder) ai(ai AI) {
 	if len(ai.Runs) == 0 {
-		b.v.Evaluation = EvaluationDegraded
 		detail := "AI assessment did not return a result"
 		if ai.Err != nil {
 			detail += ": " + ai.Err.Error()
 		}
-		b.v.Error = detail
-		b.fire(TriggerAIUnavailable, policy.RiskLow, nil)
-		b.reason(TriggerAIUnavailable, "", detail)
+		b.degrade(TriggerAIUnavailable, policy.RiskLow, detail)
 		return
 	}
 	for _, run := range ai.Runs {

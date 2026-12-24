@@ -43,6 +43,7 @@ func runEvaluate(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&req.Head, "head", "", "head revision (required)")
 	fs.StringVar(&req.Repo, "repo", ".", "path to the git repository")
 	fs.StringVar(&req.OrgPolicyPath, "org-policy", "", "org baseline policy file")
+	fs.StringVar(&req.AstGrep, "ast-grep", "", "ast-grep binary for the content rules (default: ast-grep on PATH)")
 	fs.StringVar(&format, "format", string(report.Human), "output format: human, json or markdown")
 	if err := fs.Parse(args); err != nil {
 		return exitUsage
