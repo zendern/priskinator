@@ -129,6 +129,24 @@ func checkJSON(t *testing.T, out string) {
 	}
 }
 
+// TestEvaluateRuleWithoutRisk checks that a custom rule with no risk still
+// gives a verdict that rates high and matches the schema.
+func TestEvaluateRuleWithoutRisk(t *testing.T) {
+	r := testgit.New(t)
+	r.Write(".priskinator/policy.yaml", "version: 1\ntriggers:\n  repo.docs:\n    paths: [\"docs/**\"]\n")
+	base := r.Commit("base")
+	r.Write("docs/a.md", "a\n")
+	head := r.Commit("head")
+	stdout, stderr, code := runCLI("evaluate", "--repo", r.Dir, "--base", base, "--head", head, "--format", "json")
+	if code != exitOK {
+		t.Fatalf("exit %d, stderr %q", code, stderr)
+	}
+	checkJSON(t, stdout)
+	if !strings.Contains(stdout, `"risk": "high"`) || !strings.Contains(stdout, `"repo.docs"`) {
+		t.Errorf("output = %s, want repo.docs fired at high risk", stdout)
+	}
+}
+
 func TestEvaluateUsage(t *testing.T) {
 	for _, args := range [][]string{
 		{},

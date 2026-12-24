@@ -79,6 +79,11 @@ type Inputs struct {
 	// PolicySHA256 is the hex SHA-256 of the effective policy (see
 	// internal/engine).
 	PolicySHA256 string
+	// OrgPolicySHA256 and RepoPolicySHA256 are the hex SHA-256 of the org
+	// baseline and the base commit's repo policy as read, empty when there is
+	// none. The effective policy alone doesn't fix the verdict: which layer set
+	// a value decides whether a loosening is applied or refused (ADR 0020).
+	OrgPolicySHA256, RepoPolicySHA256 string
 }
 
 // Reason is one thing that contributed to the verdict, with its evidence.
@@ -240,7 +245,13 @@ type builder struct {
 	v *Verdict
 }
 
+// raise lifts the verdict's risk to r. A risk the verdict can't name, such
+// as a custom rule that sets none, counts as high, so the verdict always
+// carries low, medium or high (ADR 0003, fail closed).
 func (b builder) raise(r policy.Risk) {
+	if r != policy.RiskLow && r != policy.RiskMedium {
+		r = policy.RiskHigh
+	}
 	b.v.Risk = policy.MaxRisk(b.v.Risk, r)
 }
 

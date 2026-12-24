@@ -355,3 +355,18 @@ func TestEligible(t *testing.T) {
 		}
 	}
 }
+
+func TestEvaluateRuleWithoutRiskIsHigh(t *testing.T) {
+	res := resolved(t, "version: 1\ntriggers:\n  repo.no-risk:\n    paths: [\"docs/**\"]\n")
+	v := Evaluate(Input{Policy: res, ChangeSet: docs()})
+	if !slices.Contains(v.Triggers, "repo.no-risk") || v.Risk != policy.RiskHigh {
+		t.Errorf("verdict = %+v, want the rule fired and high risk", v)
+	}
+	for _, r := range []policy.Risk{policy.RiskLow, policy.RiskMedium} {
+		v := Verdict{Risk: policy.RiskLow}
+		builder{v: &v}.raise(r)
+		if v.Risk != r {
+			t.Errorf("raise(%s) = %s", r, v.Risk)
+		}
+	}
+}

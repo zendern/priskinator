@@ -170,7 +170,7 @@ func TestEvaluateRecordsKnownInputsOnFailure(t *testing.T) {
 	}{
 		{"bad base", Request{Base: "nope", Head: head}, verdict.Inputs{ToolVersion: "t"}},
 		{"bad head", Request{Base: base, Head: "nope"}, verdict.Inputs{ToolVersion: "t", Base: base}},
-		{"bad org baseline", Request{Base: base, Head: head, OrgPolicyPath: badOrg}, verdict.Inputs{ToolVersion: "t", Base: base, Head: head}},
+		{"bad org baseline", Request{Base: base, Head: head, OrgPolicyPath: badOrg}, verdict.Inputs{ToolVersion: "t", Base: base, Head: head, OrgPolicySHA256: fileHash([]byte("version: 99\n"))}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -255,5 +255,41 @@ func TestReadOrgPolicy(t *testing.T) {
 	big := writeFile(t, strings.Repeat("#", policy.MaxPolicyBytes+1))
 	if _, err := readOrgPolicy(big); !errors.Is(err, errOversizePolicy) {
 		t.Errorf("oversize org baseline = %v, want errOversizePolicy", err)
+	}
+}
+
+// TestEvaluateHashesThePolicyFiles checks that two evaluations with the same
+// effective policy but different layers record different inputs: which layer
+// set a value decides whether a loosening is applied or refused.
+func TestEvaluateHashesThePolicyFiles(t *testing.T) {
+	r := testgit.New(t)
+	repoPolicy := "version: 1\nlimits:\n  max_changed_lines: 9000\n"
+	r.Write(PolicyPath, repoPolicy)
+	base := r.Commit("base")
+	head := r.Commit("head")
+	orgPolicy := "version: 1\nlimits:\n  max_changed_lines: 9000\n"
+	org := writeFile(t, orgPolicy)
+
+	alone := Evaluate(context.Background(), Request{Repo: r.Dir, Base: base, Head: head})
+	withOrg := Evaluate(context.Background(), Request{Repo: r.Dir, Base: base, Head: head, OrgPolicyPath: org})
+	if alone.EvaluationFailed() || withOrg.EvaluationFailed() {
+		t.Fatalf("evaluations failed: %+v, %+v", alone, withOrg)
+	}
+	if alone.Inputs.PolicySHA256 != withOrg.Inputs.PolicySHA256 {
+		t.Fatalf("effective policies differ; the test needs them equal")
+	}
+	if alone.Inputs.OrgPolicySHA256 != "" || withOrg.Inputs.OrgPolicySHA256 != fileHash([]byte(orgPolicy)) {
+		t.Errorf("org hashes = %q, %q", alone.Inputs.OrgPolicySHA256, withOrg.Inputs.OrgPolicySHA256)
+	}
+	for _, v := range []verdict.Verdict{alone, withOrg} {
+		if v.Inputs.RepoPolicySHA256 != fileHash([]byte(repoPolicy)) {
+			t.Errorf("repo hash = %q", v.Inputs.RepoPolicySHA256)
+		}
+	}
+	if got := fileHash(nil); got != "" {
+		t.Errorf("fileHash(nil) = %q, want none", got)
+	}
+	if got := fileHash([]byte{}); got != "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" {
+		t.Errorf("fileHash(empty file) = %q, want the empty SHA-256", got)
 	}
 }

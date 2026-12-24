@@ -7,7 +7,9 @@
   "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
   "policy": {
-    "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "org_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "repo_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
   },
   "risk": "medium",
   "human_review": "required",

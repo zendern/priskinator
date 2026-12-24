@@ -8,9 +8,9 @@ import (
 	"github.com/zendern/priskinator/internal/verdict"
 )
 
-// Schema is the value of the "schema" field in every JSON verdict. A change
-// that a reader of v1 could trip over (a field removed, renamed or retyped, or
-// a new required field) needs v2; adding an optional field does not.
+// Schema is the value of the "schema" field in every JSON verdict. The schema
+// rejects unknown fields, so once v1 is released any change to its fields,
+// even a new optional one, needs a new version (ADR 0024).
 const Schema = "priskinator.verdict/v1"
 
 //go:embed verdict.v1.schema.json
@@ -52,7 +52,9 @@ type jsonTool struct {
 }
 
 type jsonPolicy struct {
-	SHA256 string `json:"sha256"`
+	SHA256     string `json:"sha256,omitempty"`
+	OrgSHA256  string `json:"org_sha256,omitempty"`
+	RepoSHA256 string `json:"repo_sha256,omitempty"`
 }
 
 type jsonReason struct {
@@ -118,8 +120,8 @@ func toJSON(v verdict.Verdict) jsonVerdict {
 		Evaluation:        string(v.Evaluation),
 		Error:             v.Error,
 	}
-	if v.Inputs.PolicySHA256 != "" {
-		out.Policy = &jsonPolicy{SHA256: v.Inputs.PolicySHA256}
+	if p := (jsonPolicy{SHA256: v.Inputs.PolicySHA256, OrgSHA256: v.Inputs.OrgPolicySHA256, RepoSHA256: v.Inputs.RepoPolicySHA256}); p != (jsonPolicy{}) {
+		out.Policy = &p
 	}
 	for _, r := range v.Reasons {
 		out.Reasons = append(out.Reasons, jsonReason(r))

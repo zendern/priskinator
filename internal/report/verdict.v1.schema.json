@@ -30,15 +30,22 @@
       "$ref": "#/$defs/commit"
     },
     "policy": {
-      "description": "The effective policy the verdict used. Missing only when evaluation failed before the policy was resolved.",
+      "description": "The policy the verdict used. A computed verdict always has sha256; a failed one has whatever was known before it failed.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["sha256"],
+      "minProperties": 1,
       "properties": {
         "sha256": {
           "description": "Hex SHA-256 of the effective policy. Compare it only with hashes from the same tool version.",
-          "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
+          "$ref": "#/$defs/sha256"
+        },
+        "org_sha256": {
+          "description": "Hex SHA-256 of the org baseline file as read. Missing when there is no org baseline.",
+          "$ref": "#/$defs/sha256"
+        },
+        "repo_sha256": {
+          "description": "Hex SHA-256 of the base commit's repo policy file as read. Missing when the base has none.",
+          "$ref": "#/$defs/sha256"
         }
       }
     },
@@ -138,7 +145,10 @@
     {
       "description": "A computed verdict always names its commits, policy and score.",
       "if": {"properties": {"evaluation": {"enum": ["ok", "degraded"]}}},
-      "then": {"required": ["base_sha", "head_sha", "policy", "score"]}
+      "then": {
+        "required": ["base_sha", "head_sha", "policy", "score"],
+        "properties": {"policy": {"required": ["sha256"]}}
+      }
     },
     {
       "description": "A failed or degraded evaluation says why.",
@@ -148,6 +158,7 @@
   ],
   "$defs": {
     "risk": {"enum": ["low", "medium", "high"]},
-    "commit": {"type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"}
+    "commit": {"type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
   }
 }

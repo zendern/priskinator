@@ -58,15 +58,19 @@ func TestJSONMatchesSchema(t *testing.T) {
 	s := compileSchema(t)
 	partial := verdict.Failed(errors.New("resolve head: unknown revision"))
 	partial.Inputs = verdict.Inputs{ToolVersion: "dev", Base: strings.Repeat("a", 40)}
+	orgOnly := verdict.Failed(errors.New("org baseline: invalid"))
+	orgOnly.Inputs = verdict.Inputs{ToolVersion: "dev", Base: strings.Repeat("a", 40), Head: strings.Repeat("b", 40), OrgPolicySHA256: strings.Repeat("d", 64)}
+
 	ok := fullVerdict()
 	ok.Evaluation, ok.Error = verdict.EvaluationOK, ""
 	ok.Score.Thresholds = nil
 	ok.ChangeClass, ok.BotEligible = "docs", true
 	for name, v := range map[string]verdict.Verdict{
-		"full":    fullVerdict(),
-		"ok":      ok,
-		"failed":  verdict.Failed(errors.New("git failed")),
-		"partial": partial,
+		"full":     fullVerdict(),
+		"ok":       ok,
+		"failed":   verdict.Failed(errors.New("git failed")),
+		"partial":  partial,
+		"org only": orgOnly,
 	} {
 		if err := validate(t, s, jsonOf(t, v)); err != nil {
 			t.Errorf("%s: %v", name, err)
@@ -95,9 +99,15 @@ func TestSchemaRejects(t *testing.T) {
 		"unknown risk":         func(m map[string]any) { m["risk"] = "none" },
 		"computed, no commits": func(m map[string]any) { delete(m, "base_sha") },
 		"computed, no policy":  func(m map[string]any) { delete(m, "policy") },
-		"computed, no score":   func(m map[string]any) { delete(m, "score") },
-		"degraded, no error":   func(m map[string]any) { delete(m, "error") },
-		"null triggers":        func(m map[string]any) { m["triggers"] = nil },
+		"computed, no effective policy hash": func(m map[string]any) {
+			delete(m["policy"].(map[string]any), "sha256")
+		},
+		"empty policy":       func(m map[string]any) { m["policy"] = map[string]any{} },
+		"bad org hash":       func(m map[string]any) { m["policy"].(map[string]any)["org_sha256"] = "x" },
+		"empty risk":         func(m map[string]any) { m["risk"] = "" },
+		"computed, no score": func(m map[string]any) { delete(m, "score") },
+		"degraded, no error": func(m map[string]any) { delete(m, "error") },
+		"null triggers":      func(m map[string]any) { m["triggers"] = nil },
 	}
 	for name, edit := range tests {
 		t.Run(name, func(t *testing.T) {

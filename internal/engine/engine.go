@@ -75,6 +75,7 @@ func evaluate(ctx context.Context, req Request, in *verdict.Inputs) (verdict.Ver
 	if err != nil {
 		return verdict.Verdict{}, err
 	}
+	in.OrgPolicySHA256 = fileHash(org)
 	cs, err := changeset.FromGit(ctx, req.Repo, base, head, gopts)
 	if err != nil {
 		return verdict.Verdict{}, err
@@ -87,6 +88,7 @@ func evaluate(ctx context.Context, req Request, in *verdict.Inputs) (verdict.Ver
 	if err != nil {
 		return verdict.Verdict{}, err
 	}
+	in.RepoPolicySHA256 = fileHash(basePolicy)
 	res, err := policy.Resolve(org, basePolicy)
 	if err != nil {
 		return verdict.Verdict{}, err
@@ -144,6 +146,16 @@ func policyHash(p *policy.Policy) (string, error) {
 	}
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:]), nil
+}
+
+// fileHash returns the hex SHA-256 of a policy file as read, or "" when there
+// is no file.
+func fileHash(data []byte) string {
+	if data == nil {
+		return ""
+	}
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
 }
 
 // readOrgPolicy reads the org baseline, or returns nil when none is given.

@@ -6,6 +6,9 @@
   },
   "base_sha": "a3e0e209471ce8987f78a40a6b163efe01e6c338",
   "head_sha": "9613a01ca174bd20506394b3c8598ce22e2d5266",
+  "policy": {
+    "org_sha256": "21a4d27abf6ea5774a3dd8f669d6e907655004bc391da668517ddfb9bec116c6"
+  },
   "risk": "high",
   "human_review": "required",
   "bot_eligible": false,
