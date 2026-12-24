@@ -75,7 +75,7 @@ func TestG9Rules(t *testing.T) {
 		{".gitlab-ci.yml", "ci-continue-on-error", 3},
 		{".gitlab-ci.yml", "ci-run-hatch", 6},
 		{".gitlab-ci.yml", "ci-run-hatch", 8},
-		{"release.sh", "shell-no-verify", 1},
+		{"release.sh", "shell-no-verify", 2},
 		{"skip.test.js", "javascript-skip", 1},
 		{"skip.test.js", "javascript-skip", 2},
 		{"skip.test.js", "javascript-suppression", 3},
