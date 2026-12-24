@@ -1,0 +1,16 @@
+risk: medium
+human review: required
+evaluation: degraded
+error: AI assessment unavailable
+triggers: G7.security-paths
+required reviewers: security
+
+score: 5 points, low tier, medium risk after floors
+  size             +5 (60, band 51-200)  60 lines
+  complexity_delta -  not measured
+  excluded: go.sum
+  note: a note
+
+reasons:
+  G7.security-paths: auth/login.go: matches "auth/**"
+  score.size: 60 added and 0 removed lines in 1 file

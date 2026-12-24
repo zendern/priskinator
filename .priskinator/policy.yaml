@@ -23,5 +23,7 @@ scoring:
         - "internal/triggers/**"
         - "internal/scoring/**"
         - "internal/verdict/**"
+        - "internal/engine/**"
+        - "internal/report/**"
         - "cmd/priskinator/**"
       risk: medium

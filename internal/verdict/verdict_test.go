@@ -71,6 +71,17 @@ func TestFailed(t *testing.T) {
 	}
 }
 
+func TestEvaluationFailed(t *testing.T) {
+	for ev, want := range map[Evaluation]bool{EvaluationError: true, EvaluationOK: false, EvaluationDegraded: false, "": false} {
+		if got := (Verdict{Evaluation: ev}).EvaluationFailed(); got != want {
+			t.Errorf("EvaluationFailed(%q) = %v, want %v", ev, got, want)
+		}
+	}
+	if !Failed(errors.New("x")).EvaluationFailed() {
+		t.Error("Failed verdict is not an evaluation failure")
+	}
+}
+
 func TestFailedNilError(t *testing.T) {
 	v := Failed(nil)
 	if v.Risk != policy.RiskHigh || v.Evaluation != EvaluationError || v.Error != "evaluation failed" ||

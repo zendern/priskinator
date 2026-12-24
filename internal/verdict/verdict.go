@@ -107,6 +107,12 @@ type Input struct {
 	AI       AI
 }
 
+// EvaluationFailed reports whether the verdict is an evaluation error rather
+// than a computed result, the case a command exits non-zero for.
+func (v Verdict) EvaluationFailed() bool {
+	return v.Evaluation == EvaluationError
+}
+
 // Failed is the verdict when evaluation could not run: an engine error, an
 // unreadable diff, or a missing base policy. It is high risk and needs a
 // human (ADR 0003). A nil err still fails closed rather than panicking.
