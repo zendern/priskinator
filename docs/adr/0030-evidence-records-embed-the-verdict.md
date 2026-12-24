@@ -48,6 +48,7 @@ Replacement for ADR 0009's evaluation record example:
 - `verdict` is the document `priskinator evaluate --format json` prints. It carries the commits, policy hashes, tool version, triggers, reasons and score. Its own `schema` field versions it, so a new verdict version does not need a new record version.
 - `diff_sha256` is the hex SHA-256 of git's raw listing followed by its patch, the exact bytes the engine parsed. A different git version may write another diff for the same commits. It is missing when evaluation failed before the diff was read.
 - `host` is the git host's name, such as `github.com`, `gitlab.com` or a self-hosted name. `org/repo` can exist on two hosts, so a repository is the host and the path together. The merge record has it too.
+- The merge record names an account by the host's permanent ID, with its current name beside it for reading: a login can be renamed and reused, and Bitbucket Cloud no longer identifies accounts by username. `merge_method` is the host's own word, because hosts differ, and is missing when the host doesn't say. An author whose host doesn't mark bots has type `unknown` and is recorded as `responsible_user: unverified` (ADR 0015).
 - `change_id` is the host's own ID for the pull request, merge request or change. It is a string because not every host uses numbers: AWS CodeCommit's API types it as a string, and Gerrit has a text Change-Id.
 - `change_id`, `image_digest` and `policy_source` are left out when there is none, as in a local run.
 - Every evaluation gets a record, including one that failed.
@@ -86,5 +87,5 @@ Replacement for ADR 0009's evaluation record example:
 
 ## More Information
 
-- Issue #31. AWS CodeCommit [GetPullRequest](https://docs.aws.amazon.com/codecommit/latest/APIReference/API_GetPullRequest.html) and Gerrit [ChangeInfo](https://gerrit-review.googlesource.com/Documentation/rest-api-changes.html#change-info) show the change IDs.
+- Issue #31. AWS CodeCommit [GetPullRequest](https://docs.aws.amazon.com/codecommit/latest/APIReference/API_GetPullRequest.html) and Gerrit [ChangeInfo](https://gerrit-review.googlesource.com/Documentation/rest-api-changes.html#change-info) show the change IDs. Bitbucket Cloud's [account changes](https://developer.atlassian.com/cloud/bitbucket/bitbucket-api-changes-gdpr/) and Azure DevOps' [merge strategies](https://learn.microsoft.com/en-us/javascript/api/azure-devops-extension-api/gitpullrequestmergestrategy) show the account and merge differences.
 - ADR 0011 (any forge), ADR 0022 (layers), ADR 0024 (verdict JSON).
