@@ -126,7 +126,7 @@ func TestGatePublishes(t *testing.T) {
 		"--broker-url", "https://sts.example/x", "--broker-audience", "aud", "--broker-identity", "who",
 	}
 	stdout, stderr, code := runCLI(args...)
-	if code != exitOK || !strings.HasPrefix(stdout, "risk: low") || stderr != "posted check \"risk\": neutral\nwarning: comments on o/r#7: GET https://api.github.com/repos/o/r/issues/7/comments?per_page=100: 404 Not Found []\n" {
+	if code != exitOK || !strings.HasPrefix(stdout, "risk: low") || stderr != "posted check \"risk\": neutral\nwarning: add label priskinator/low to o/r#7: POST https://api.github.com/repos/o/r/issues/7/labels: 404 Not Found []\nwarning: comments on o/r#7: GET https://api.github.com/repos/o/r/issues/7/comments?per_page=100: 404 Not Found []\n" {
 		t.Errorf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
 	want := []string{"https://runner.example/token?audience=aud", "https://sts.example/x/sts/exchange?identity=who&scope=o%2Fr"}

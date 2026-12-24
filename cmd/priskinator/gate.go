@@ -28,7 +28,8 @@ open pull request after a push to the default branch.
 
 With --mode it also posts the verdict as a check run, with a token it gets from
 the token broker for the job's GitHub OIDC token. The advisory and enforcing
-modes also keep one comment with the verdict on the pull request. Set these flags in the caller
+modes also label the pull request with its risk, request reviews from the teams
+the verdict names, and keep one comment with it. Set these flags in the caller
 workflow on the default branch, never from the pull request.
 
 Flags:
