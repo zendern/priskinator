@@ -1,6 +1,6 @@
 // Package gate runs one gate evaluation for a GitHub repository: it finds the
-// pull requests a commit belongs to, evaluates the change with the engine and
-// renders the verdict (ADR 0022, ADR 0029). `priskinator gate` runs it.
+// pull requests a commit belongs to, evaluates the change with the engine,
+// renders the verdict and posts it as a check run (ADR 0022, ADR 0029). `priskinator gate` runs it.
 //
 // It takes only a commit ID from the event that started it. Everything else
 // comes from GitHub or from the repository's git objects, because a pull
@@ -48,6 +48,8 @@ type Request struct {
 	Getenv func(string) string
 	// Transport sends the GitHub requests; nil means the default one.
 	Transport http.RoundTripper
+	// Publish says how to post the verdict as a check run; nil posts nothing.
+	Publish *Publish
 }
 
 // Result is what one run decided.
@@ -58,6 +60,11 @@ type Result struct {
 	Pulls []int
 	// Verdict is the engine's verdict, failed closed on any error.
 	Verdict verdict.Verdict
+	// Posted is the conclusion of the check run posted, or empty for none.
+	Posted string
+	// Superseded is true when the pull requests moved to another commit or
+	// closed during the evaluation, so the verdict was not posted.
+	Superseded bool
 }
 
 // commitID matches a full SHA-1 or SHA-256 commit ID. Anything else could name
@@ -69,8 +76,12 @@ var commitID = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 // belongs to the commit: one earned against another branch would still count
 // after a retarget (ADR 0029).
 //
-// An error means no verdict could be written, so the caller must not report
-// success.
+// With req.Publish it also posts the verdict as a check run, before writing it.
+// The token for that is fetched before the evaluation, so a run that can't post
+// fails early, and is revoked at the end.
+//
+// An error means the verdict was not written or not posted, so the caller must
+// not report success.
 func Run(ctx context.Context, w io.Writer, req Request) (Result, error) {
 	repo, err := github.ParseRepo(req.Repository)
 	if err != nil {
@@ -100,7 +111,35 @@ func Run(ctx context.Context, w io.Writer, req Request) (Result, error) {
 	for _, p := range pulls {
 		res.Pulls = append(res.Pulls, p.Number)
 	}
+	var post *github.Client
+	if req.Publish != nil {
+		if post, err = publisher(ctx, req); err != nil {
+			return res, err
+		}
+		// The token expires within the hour anyway, so a verdict that was
+		// posted doesn't fail because the token could not be ended sooner.
+		defer func() { _ = post.RevokeToken(context.WithoutCancel(ctx)) }()
+	}
 	res.Verdict = engine.Evaluate(ctx, evaluation(req, base.SHA))
+	if post != nil {
+		// Look again: the evaluation took a while, and a push, a retarget or a
+		// close since then makes this verdict out of date.
+		pulls, err := client.OpenPulls(ctx, repo, base.Name, req.HeadSHA)
+		if err != nil {
+			// Post the failure, so an earlier passing check doesn't stand.
+			inputs := res.Verdict.Inputs
+			res.Verdict = verdict.Failed(err)
+			res.Verdict.Inputs = inputs
+		}
+		res.Superseded = err == nil && len(pulls) == 0
+		if !res.Superseded {
+			check := req.Publish.check(req.HeadSHA, res.Verdict)
+			if err := post.PostCheck(ctx, repo, check); err != nil {
+				return res, err
+			}
+			res.Posted = string(check.Conclusion)
+		}
+	}
 	if err := report.Write(w, req.Format, res.Verdict); err != nil {
 		return res, fmt.Errorf("write verdict: %w", err)
 	}

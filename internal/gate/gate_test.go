@@ -15,15 +15,28 @@ import (
 	"github.com/zendern/priskinator/internal/testgit"
 )
 
-// forge answers the gate's three GitHub reads in memory.
-type forge struct {
+// fakeForge answers the gate's three GitHub reads in memory.
+type fakeForge struct {
 	tip    string
 	pulls  string
 	broken string // a path that answers 500
 	auth   []string
+	// later replaces pulls after the list has been read once.
+	later string
+	// calls are the writes and token requests, in order, and check the body of
+	// the check run posted.
+	calls []string
+	check struct {
+		Name, Status, Conclusion string
+		HeadSHA                  string `json:"head_sha"`
+		Output                   struct{ Title, Summary string }
+	}
 }
 
-func (f *forge) RoundTrip(r *http.Request) (*http.Response, error) {
+func (f *fakeForge) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.URL.Host != "api.github.com" || r.Method != http.MethodGet {
+		return f.publish(r), nil
+	}
 	f.auth = append(f.auth, r.Header.Get("Authorization"))
 	replies := map[string]string{
 		"/repos/o/r":                `{"default_branch":"trunk"}`,
@@ -34,10 +47,17 @@ func (f *forge) RoundTrip(r *http.Request) (*http.Response, error) {
 	if body == "" || r.URL.Path == f.broken {
 		status, body = http.StatusInternalServerError, `{"message":"broken"}`
 	}
+	if r.URL.Path == "/repos/o/r/pulls" && f.later != "" {
+		f.pulls = f.later
+	}
+	return answer(r, status, body), nil
+}
+
+func answer(r *http.Request, status int, body string) *http.Response {
 	return &http.Response{
 		StatusCode: status, Request: r, Header: http.Header{"Content-Type": {"application/json"}},
 		Body: io.NopCloser(strings.NewReader(body)),
-	}, nil
+	}
 }
 
 func pull(number int, base, head string) string {
@@ -46,7 +66,7 @@ func pull(number int, base, head string) string {
 
 // change builds a repository where trunk moved after a one-line change
 // branched off, and returns a request to gate the change.
-func change(t *testing.T) (Request, *forge) {
+func change(t *testing.T) (Request, *fakeForge) {
 	t.Helper()
 	r := testgit.New(t)
 	r.Git("checkout", "-q", "-b", "change")
@@ -55,7 +75,7 @@ func change(t *testing.T) (Request, *forge) {
 	r.Git("checkout", "-q", "main")
 	r.Write("other.txt", "one\ntwo\n")
 	tip := r.Commit("trunk moved")
-	f := &forge{tip: tip, pulls: "[" + pull(7, "trunk", head) + "]"}
+	f := &fakeForge{tip: tip, pulls: "[" + pull(7, "trunk", head) + "]"}
 	return Request{
 		Repository: "o/r", HeadSHA: head, Dir: r.Dir, ToolVersion: "v1", Format: report.JSON,
 		Getenv: func(string) string { return "" }, Transport: f,
@@ -133,16 +153,16 @@ func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("disk ful
 
 func TestRunErrors(t *testing.T) {
 	for name, tc := range map[string]struct {
-		edit func(*Request, *forge)
+		edit func(*Request, *fakeForge)
 		want string
 	}{
-		"bad repository": {func(r *Request, _ *forge) { r.Repository = "nope" }, "want owner/name"},
-		"no head":        {func(r *Request, _ *forge) { r.HeadSHA = "" }, "not a full commit ID"},
-		"branch as head": {func(r *Request, _ *forge) { r.HeadSHA = "change" }, "not a full commit ID"},
-		"short head":     {func(r *Request, _ *forge) { r.HeadSHA = r.HeadSHA[:39] }, "not a full commit ID"},
-		"long head":      {func(r *Request, _ *forge) { r.HeadSHA += "0" }, "not a full commit ID"},
-		"no repository":  {func(_ *Request, f *forge) { f.broken = "/repos/o/r" }, "default branch of o/r"},
-		"no list":        {func(_ *Request, f *forge) { f.broken = "/repos/o/r/pulls" }, "open pull requests in o/r"},
+		"bad repository": {func(r *Request, _ *fakeForge) { r.Repository = "nope" }, "want owner/name"},
+		"no head":        {func(r *Request, _ *fakeForge) { r.HeadSHA = "" }, "not a full commit ID"},
+		"branch as head": {func(r *Request, _ *fakeForge) { r.HeadSHA = "change" }, "not a full commit ID"},
+		"short head":     {func(r *Request, _ *fakeForge) { r.HeadSHA = r.HeadSHA[:39] }, "not a full commit ID"},
+		"long head":      {func(r *Request, _ *fakeForge) { r.HeadSHA += "0" }, "not a full commit ID"},
+		"no repository":  {func(_ *Request, f *fakeForge) { f.broken = "/repos/o/r" }, "default branch of o/r"},
+		"no list":        {func(_ *Request, f *fakeForge) { f.broken = "/repos/o/r/pulls" }, "open pull requests in o/r"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			req, f := change(t)

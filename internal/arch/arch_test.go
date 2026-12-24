@@ -28,7 +28,7 @@ var allowed = map[string][]string{
 	"cmd/priskinator": {"internal/engine", "internal/gate", "internal/report"},
 
 	// The gate connects the engine and report to the adapters (ADR 0022).
-	"internal/gate": {"internal/engine", "internal/forge/github", "internal/report", "internal/verdict"},
+	"internal/gate": {"internal/broker", "internal/engine", "internal/forge/github", "internal/report", "internal/verdict"},
 
 	"internal/engine": {"internal/changeset", "internal/content", "internal/policy", "internal/scoring", "internal/triggers", "internal/verdict"},
 	"internal/report": {"internal/policy", "internal/scoring", "internal/verdict"},
