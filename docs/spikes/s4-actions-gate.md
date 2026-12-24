@@ -7,7 +7,7 @@
 
 ## Answer
 
-**Yes.** Every attack from a pull request or a pushed branch was refused, and fork PRs and reviews on them get their check posted as the `octo-sts` App. All seven steps in ADR 0017 pass.
+**Yes.** Every attack from a pull request or a pushed branch was refused, and fork PRs and reviews on them get their check posted as the `octo-sts` App. All seven steps in ADR 0017 pass. The version ADR 0029 chose, which starts from `workflow_run` instead of `pull_request_target`, passes as well.
 
 Two parts of ADR 0017 no longer match GitHub's behavior and are amended by ADR 0029: the gate no longer starts from `pull_request_target`, which public repositories now block by default, and the trust policy's subject pattern does not match new repositories.
 
@@ -39,6 +39,18 @@ Steps are numbered as in ADR 0017. "Token" means the exchange returned 200 and t
 | 7 | Action-only form through its caller on `main` | **Pass.** Token, on a [same-repo PR](https://github.com/toro-fast-CHI/s4-target/actions/runs/51660817962) and on the [fork PR](https://github.com/toro-fast-CHI/s4-target/actions/runs/51661762332) |
 | 7 | PR adds a workflow that calls the action with the action-only identity | **Pass.** Refused ([run](https://github.com/toro-fast-CHI/s4-target/actions/runs/51660818049)) |
 
+## Results for the `workflow_run` version (ADR 0029)
+
+An unprivileged `riskinator-signal` workflow runs on `pull_request` and `pull_request_review`. When it finishes, `riskinator-gate` runs from `main`, finds the PR from the head SHA, uses the `riskinator` environment, and posts the check. The trust policy allows only `workflow_run`.
+
+| Case | Result |
+|---|---|
+| Fork PR | **Pass.** Token, check on the fork's head SHA ([signal](https://github.com/toro-fast-CHI/s4-target/actions/runs/51663254809), [gate](https://github.com/toro-fast-CHI/s4-target/actions/runs/51663272943)) |
+| Same-repo PR that rewrites both workflows | **Pass.** The gate ran the copy on `main` and posted the check under its own name ([gate](https://github.com/toro-fast-CHI/s4-target/actions/runs/51663214919)) |
+| The rewritten signal requests a token, with and without the environment | **Pass.** 403 from octo-sts, and GitHub refused the environment ([run](https://github.com/toro-fast-CHI/s4-target/actions/runs/51663015242)) |
+| PR into another branch | **Pass.** The gate ran and posted no check ([gate](https://github.com/toro-fast-CHI/s4-target/actions/runs/51663041128)) |
+| That PR retargeted to `main`, with a signal that ignores retargeting | **Pass.** Nothing ran, and the commit still had no check. The next commit got one. |
+
 ## Findings
 
 - **GitHub now blocks the gate's trigger by default.** Since 2026-12-02, public repositories [block `pull_request_target`](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/) unless an Actions policy allows it. The caller that worked in October [failed at startup](https://github.com/toro-fast-CHI/s4-target/actions/runs/51657904776), with no jobs and no log. After a repository policy allowed the event, the same caller [worked again](https://github.com/toro-fast-CHI/s4-target/actions/runs/51660625539).
@@ -48,8 +60,11 @@ Steps are numbered as in ADR 0017. "Token" means the exchange returned 200 and t
 - **The obvious way to find a fork PR from its head SHA returns nothing.** On the relay runs, both `workflow_run.pull_requests` and `GET /commits/{sha}/pulls` were empty for the fork PR. Listing the open PRs and matching the head SHA found it.
 - **Trust policy changes take up to 5 minutes to apply.** octo-sts caches each policy for [5 minutes](https://github.com/octo-sts/app/blob/main/pkg/octosts/octosts.go). Right after the merge that moved both the caller and its policy to a new SHA, the real gate was refused until the cache expired, then passed on a re-run. An upgrade therefore fails closed for a few minutes. Tightening or removing a policy has the same delay.
 
+- **A PR with a merge conflict does not wake the gate.** GitHub does not start `pull_request` workflows for it. The fork PR had a conflict when it was reopened and got no run until the conflict was resolved. This fails closed, since a conflicted PR can't merge.
+
 ## Not tested
 
 - A fork PR from an account outside the organization, or from a first-time contributor. GitHub may hold the unprivileged review workflow for approval there, which would delay the relay.
+- A review, an honest retarget (`edited`) and a label change on the `workflow_run` version. The review relay tested in step 5 uses the same `workflow_run` path.
 - The check as a required status check pinned to the App, and a self-hosted octo-sts.
 - The `issue_comment`, `push` and `schedule` triggers.

@@ -49,7 +49,7 @@ None.
 | S1 | Does a GitHub App's approval count toward required approvals? | Done: yes ([report](../spikes/s1-app-approval-counts.md)) |
 | S2 | How to measure complexity change: ast-grep decision points, or lizard? | Open |
 | S3 | How to sign evidence attestations | Deferred to v2. v1 relies on write-once storage, a gate-only write identity, and the store's audit log ([0009](0009-compliance-evidence-and-segregation-of-duties.md)) |
-| S4 | Actions gate with octo-sts: attacker jobs and `pull_request` runs denied, fork PRs and the review relay work | Done for the token boundary; the `workflow_run` trigger is being tested ([report](../spikes/s4-actions-gate.md), [0029](0029-start-the-gate-from-workflow-run.md)) |
+| S4 | Actions gate with octo-sts: attacker jobs and `pull_request` runs denied, fork PRs and the review relay work | Done: yes, started from `workflow_run` ([report](../spikes/s4-actions-gate.md), [0029](0029-start-the-gate-from-workflow-run.md)) |
 
 ## GitHub behavior checks (2026-10-13)
 

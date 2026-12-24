@@ -63,12 +63,13 @@ The other claims in ADR 0017 are unchanged, and `ref` and `event_name` stay requ
 - Good, because a PR that removes the signal gets no check on its new commits, so a required check blocks the merge.
 - Bad, because every evaluation takes two runs, with two runner start-ups.
 - Bad, because GitHub can hold a new contributor's `pull_request` run for approval, and the gate waits with it.
+- Bad, because a PR with a merge conflict gets no evaluation until the conflict is resolved. It can't merge in that state either.
 - Bad, because a PR that changes its signal can stop the gate from re-running when a review is dismissed or a label changes. The change itself fires G2. A forge rule that requires approvals still sees the dismissal.
 - Bad, because a PR into a non-default branch gets no check. Protecting release branches needs a separate decision.
 
 ### Confirmation
 
-Spike S4 runs this version on a same-repo PR, a fork PR, a PR that tampers with the signal, and a PR that is retargeted. The report records the results.
+Spike S4 ran this version on a fork PR, on a same-repo PR that rewrites both workflows, and on a PR retargeted from another branch. All passed ([report](../spikes/s4-actions-gate.md)).
 
 ## Pros and Cons of the Options
 
