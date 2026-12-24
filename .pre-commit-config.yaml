@@ -70,6 +70,8 @@ repos:
         stages: [pre-commit]
         priority: checks
       - id: check-yaml
+        # Content rule packs hold one ast-grep rule per YAML document (ADR 0026).
+        args: [--allow-multiple-documents]
         stages: [pre-commit]
         priority: checks
       - id: check-toml
