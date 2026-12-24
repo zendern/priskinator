@@ -17,7 +17,7 @@ Which changes are the first standard-change classes, and what evidence is enough
 - Reduce reviewer load on changes a human adds nothing to (ADR 0002).
 - A wrong bot approval is an unreviewed change, so each class must be narrow enough that the deterministic rules can prove membership.
 - Every class still passes through every mandatory trigger (ADR 0006). A class narrows what is eligible; it never waives a trigger.
-- Enabling a class is a loosening, so it needs a human's review and an explicit callout (ADR 0010 as revised on 2026-10-15).
+- Enabling a class is a loosening, so it needs a human's review and an explicit callout (ADR 0010 as amended by ADR 0020).
 - The bar has to be reachable by a single-maintainer project with no GRC function, and tighten automatically for an organization that has one.
 
 ## Considered Options
@@ -78,7 +78,7 @@ standard_changes:
 ```
 
 - Built-in defaults ship every class in `shadow`, so `bot_eligible` and `change_class` start accumulating evidence on every PR from phase 1.
-- Moving a class toward `on`, widening its globs, raising its cap, or adding an author or ecosystem is a loosening, and follows ADR 0010 as amended on 2026-10-15:
+- Moving a class toward `on`, widening its globs, raising its cap, or adding an author or ecosystem is a loosening, and follows ADR 0010 as amended by ADR 0020:
   - Where the org baseline sets the field, it is a floor. A repo policy that loosens it is rejected for that field, the baseline value stays, and `policy-weakening-attempt` fires. So an org that leaves a class `off` or `shadow` cannot be overridden by a repo.
   - Where only the built-in defaults set it, the repo's value takes effect. The PR that makes the change fires G2 and `policy-loosening`, so a human reviews it with the loosening named in the verdict, and every later evaluation's evidence lists it.
 - Widening a class that is `on` (wider globs, a higher cap, a new author or ecosystem) also moves it back to `shadow`. The shadow evidence only covers the narrower definition, so the widened class goes through "Enabling a class" again before the App approves anything new under it.

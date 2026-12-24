@@ -15,7 +15,7 @@ Decisions for priskinator, recorded per [ADR 0001](0001-record-architecture-deci
 | [0007](0007-risk-and-complexity-scoring.md) | Risk and complexity scoring: transparent additive points | accepted |
 | [0008](0008-ai-assessment-layer.md) | AI assessment layer: optional, provider-agnostic, escalate-only, fully configurable | accepted |
 | [0009](0009-compliance-evidence-and-segregation-of-duties.md) | Compliance evidence, segregation of duties, waivers, break-glass | accepted |
-| [0010](0010-policy-configuration-and-inheritance.md) | Policy configuration: layered, tighten-only, tested | accepted; amended by 0019 |
+| [0010](0010-policy-configuration-and-inheritance.md) | Policy configuration: layered, tighten-only, tested | accepted; amended by 0019, 0020 |
 | [0011](0011-platform-and-distribution.md) | Platform and distribution: forge-agnostic core, GitHub first | accepted |
 | [0012](0012-implementation-language.md) | Implementation language: Go, content rules through ast-grep | accepted |
 | [0013](0013-rollout-and-calibration.md) | Rollout and calibration | accepted |
@@ -25,7 +25,9 @@ Decisions for priskinator, recorded per [ADR 0001](0001-record-architecture-deci
 | [0017](0017-actions-gate-with-oidc-token-broker.md) | Run the gate in GitHub Actions with a pinned reusable workflow and an OIDC token broker | accepted; confirmation by spike S4 pending |
 | [0018](0018-amend-accepted-adrs.md) | Amend part of an accepted ADR with an `amended by NNNN` status | accepted |
 | [0019](0019-reject-policy-weakenings-per-field.md) | Reject policy weakenings per field, not per rule | accepted |
+| [0020](0020-repos-may-loosen-the-defaults.md) | Repos may loosen the built-in defaults; the org baseline stays a floor | accepted |
 | [0021](0021-first-standard-change-classes.md) | First standard-change classes (docs-only, dependency-patch, tests-only), and policy-owner sign-off on shadow data to enable them | proposed |
+| [0022](0022-package-layers.md) | Package layers: a thin CLI over a shared engine and report | accepted |
 
 ## Open decisions
 

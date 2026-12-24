@@ -1,5 +1,5 @@
 ---
-status: accepted; amended by 0019
+status: accepted; amended by 0019, 0020
 date: 2026-10-13
 decision-makers: Nathan Zender
 ---
@@ -36,6 +36,8 @@ Chosen option: "Layered, tighten-only", because it gives a central baseline and 
 ### Merge semantics
 
 Amended by ADR 0019: a weakening is rejected per field, not per rule, and the repo's other changes to the same rule still apply. The original text is kept below for history.
+
+Amended by ADR 0020: tighten-only applies to fields the org baseline sets; a repo may loosen fields only the built-in defaults set, and each loosening is reported and needs human review (replaces the second and third bullets). The original text is kept below for history.
 
 - A repo can add rules, add paths to existing rules, raise risk floors, lower score thresholds, add required reviewers, and enable stricter options.
 - A repo cannot remove or disable a baseline rule, remove paths, lower floors, raise thresholds, or disable the AI if the baseline requires it.
@@ -85,6 +87,8 @@ ai:
 - Bad, because a central policy repo is another protected asset in audit scope.
 
 ### Confirmation
+
+Amended by ADR 0020: a weakening of a field only the defaults set is applied and reported, not rejected. The original text is kept below for history.
 
 - Merge-semantics tests: for every field, a weakening attempt is rejected and a tightening is applied.
 - Schema tests: unknown keys, wrong types, and an unsupported version all produce `config-invalid`.

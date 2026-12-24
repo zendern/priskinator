@@ -1,0 +1,10 @@
+name: G10.watched-path-moved ignores a rename of an unwatched file
+description: No rule watches the old path.
+change:
+  files:
+  - path: notes/b.md
+    old_path: notes/a.md
+    status: renamed
+expect:
+  triggers_absent:
+  - G10.watched-path-moved
