@@ -11,15 +11,18 @@ var version = "dev"
 const usage = `usage: priskinator <command>
 
 Commands:
-  evaluate  Evaluate a change and print its verdict
-  gate      Evaluate the pull request a commit belongs to, on GitHub
-  version   Print the priskinator version
+  evaluate     Rate a change
+  gate         Rate a pull request from CI
+  test-policy  Check the policy against example changes
+  version      Print the version
 
 Exit codes:
-  0  the command ran; a verdict was computed, whatever its risk, or gate
-     found no pull request to evaluate
-  1  evaluation failed, and any verdict printed is an evaluation error; or the
-     verdict or its evidence could not be written
+  0  the command ran; a verdict was computed, whatever its risk; for
+     test-policy, every fixture passed; for gate, there may be no pull request
+     to evaluate
+  1  evaluation failed, and any verdict printed is an evaluation error; a
+     fixture failed or could not run; or the verdict or its evidence could
+     not be written
   2  usage error
 `
 
@@ -34,6 +37,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runEvaluate(args[1:], stdout, stderr)
 	case "gate":
 		return runGate(args[1:], stdout, stderr)
+	case "test-policy":
+		return runTestPolicy(args[1:], stdout, stderr)
 	case "version":
 		_, _ = fmt.Fprintf(stdout, "priskinator %s\n", version)
 		return 0
