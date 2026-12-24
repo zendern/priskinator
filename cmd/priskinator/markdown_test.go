@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"os"
 	"strings"
 	"testing"
 
@@ -42,16 +43,14 @@ func TestMarkdownEvaluationError(t *testing.T) {
 	golden(t, "markdown-error.md", markdown(withEmptyLists(verdict.Failed(errors.New("git failed")))))
 }
 
-func TestMarkdownRiskMarks(t *testing.T) {
-	for risk, want := range map[policy.Risk]string{
-		policy.RiskLow:    "### 🟢 low risk, human review not required\n",
-		policy.RiskMedium: "### 🟡 medium risk, human review not required\n",
-		policy.RiskHigh:   "### 🔴 high risk, human review not required\n",
-	} {
-		got := markdown(verdict.Verdict{Risk: risk, HumanReview: "not required", Evaluation: verdict.EvaluationOK})
-		if first := got[:len(want)]; first != want {
-			t.Errorf("risk %s heading = %q, want %q", risk, first, want)
-		}
+func TestMarkdownHeading(t *testing.T) {
+	ok := markdown(verdict.Verdict{Risk: policy.RiskLow, HumanReview: "not required", Evaluation: verdict.EvaluationOK, Score: &scoring.Result{Points: 1, Thresholds: &policy.Thresholds{Medium: 20, High: 50}}})
+	if !strings.HasPrefix(ok, "<picture>") || !strings.Contains(ok, "**Reviewers:** none\n") {
+		t.Errorf("ok verdict = %q", ok)
+	}
+	failed := markdown(verdict.Verdict{Risk: policy.RiskHigh, HumanReview: "required", Evaluation: verdict.EvaluationError})
+	if !strings.HasPrefix(failed, "### ⚠️ high risk · human review required\n") {
+		t.Errorf("failed verdict = %q", failed)
 	}
 }
 
@@ -100,7 +99,86 @@ func TestCodesNone(t *testing.T) {
 
 func TestMarkdownScoreWithoutThresholds(t *testing.T) {
 	got := markdown(verdict.Verdict{Risk: policy.RiskHigh, Evaluation: verdict.EvaluationOK, Score: &scoring.Result{Points: 7, Risk: policy.RiskHigh}})
-	if !strings.Contains(got, "\n**Score:** 7 points\n") || !strings.Contains(got, "**Decided by:** the score.\n") {
+	if !strings.Contains(got, "**Score:** 7, which sets the level\n") {
+		t.Errorf("markdown = %q", got)
+	}
+}
+
+func TestCardName(t *testing.T) {
+	th := &policy.Thresholds{Medium: 20, High: 50}
+	for _, c := range []struct {
+		risk   policy.Risk
+		points int
+		want   string
+	}{
+		{policy.RiskLow, 0, "low-low-0-review"},
+		{policy.RiskLow, 4, "low-low-1-review"},
+		{policy.RiskLow, 19, "low-low-4-review"},
+		{policy.RiskMedium, 20, "medium-medium-0-review"},
+		{policy.RiskMedium, 26, "medium-medium-1-review"},
+		{policy.RiskMedium, 49, "medium-medium-4-review"},
+		{policy.RiskHigh, 50, "high-high-0-review"},
+		{policy.RiskHigh, 500, "high-high-4-review"},
+		{policy.RiskHigh, 5, "high-low-1-review"},
+	} {
+		if got, _ := cardName(c.risk, &scoring.Result{Points: c.points, Thresholds: th}, true); got != c.want {
+			t.Errorf("cardName(%s, %d) = %s, want %s", c.risk, c.points, got, c.want)
+		}
+	}
+	if _, ok := cardName(policy.RiskHigh, nil, false); ok {
+		t.Error("no score: got a card")
+	}
+	if _, ok := cardName(policy.RiskLow, &scoring.Result{Points: 3}, true); ok {
+		t.Error("no thresholds: got a card")
+	}
+	if got, _ := cardName(policy.RiskLow, &scoring.Result{Points: 3, Thresholds: &policy.Thresholds{}}, true); got != "low-low-4-review" {
+		t.Errorf("zero thresholds: %s", got)
+	}
+}
+
+// Every card the renderer can name must exist, or the comment shows a broken
+// image: scripts/verdict-cards.go and cardName have to agree.
+func TestCardFilesExist(t *testing.T) {
+	th := &policy.Thresholds{Medium: 20, High: 50}
+	for _, risk := range []policy.Risk{policy.RiskLow, policy.RiskMedium, policy.RiskHigh} {
+		var names []string
+		for _, review := range []bool{true, false} {
+			for points := 0; points <= 100; points++ {
+				name, _ := cardName(risk, &scoring.Result{Points: points, Thresholds: th}, review)
+				names = append(names, name)
+			}
+		}
+		for _, name := range names {
+			for _, theme := range []string{"light", "dark"} {
+				if _, err := os.Stat("../../assets/verdict/v1/" + name + "-" + theme + ".svg"); err != nil {
+					t.Error(err)
+				}
+			}
+		}
+	}
+}
+
+func TestMarkdownCard(t *testing.T) {
+	sc := &scoring.Result{Points: 60, Thresholds: &policy.Thresholds{Medium: 20, High: 50}}
+	for _, c := range []struct {
+		v    verdict.Verdict
+		want bool
+	}{
+		{verdict.Verdict{Risk: policy.RiskHigh, HumanReview: verdict.HumanReviewRequired, Evaluation: verdict.EvaluationOK, Score: sc}, true},
+		{verdict.Verdict{Risk: policy.RiskHigh, Evaluation: verdict.EvaluationOK}, false},
+		{verdict.Verdict{Risk: policy.RiskHigh, Evaluation: verdict.EvaluationError, Score: sc}, false},
+		{verdict.Verdict{Risk: "unknown", Evaluation: verdict.EvaluationOK, Score: sc}, false},
+	} {
+		got := strings.Contains(markdown(c.v), "<picture>")
+		if got != c.want {
+			t.Errorf("risk %q evaluation %q: card shown = %v, want %v", c.v.Risk, c.v.Evaluation, got, c.want)
+		}
+	}
+}
+
+func TestMarkdownFloorReason(t *testing.T) {
+	got := markdown(verdict.Verdict{Risk: policy.RiskMedium, Evaluation: verdict.EvaluationOK, Reasons: []verdict.Reason{{Rule: "floor", File: "a.go", Detail: "medium floor: core code"}}})
+	if !strings.Contains(got, "| policy rule | ` a.go ` | raises to medium: core code |\n") {
 		t.Errorf("markdown = %q", got)
 	}
 }

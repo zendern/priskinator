@@ -1,11 +1,21 @@
-### 🟢 low risk, human review required
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/low-low-0-review-dark.svg"><img src="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/low-low-0-review-light.svg" alt="low merge risk, human review required" height="104"></picture>
 
-**Triggers:** none · **Required reviewers:** none
+**Reviewers:** none
 
-**Decided by:** the score.
+<details>
+<summary>Details</summary>
 
-**Score:** 0 points; medium starts at 20 and high at 50
+**Score:** 0, which sets the level
 
-<sub>Factors that added no points are hidden. [How priskinator scores a PR](https://github.com/zendern/priskinator/blob/main/docs/verdict.md)</sub>
+<sub>Levels: low 0–19 · medium 20–49 · high 50+</sub>
 
-Excluded from scoring: ` gen/api.go `
+<details>
+<summary>Excluded from scoring (1)</summary>
+
+- ` gen/api.go `
+
+</details>
+
+[How priskinator rates a PR](https://github.com/zendern/priskinator/blob/main/docs/verdict.md)
+
+</details>

@@ -134,7 +134,7 @@ jobs:
             echo
             base64 -d <<<"$MARKDOWN"
             echo
-            echo "<sub>Report-only: this verdict doesn't gate the merge. Engine \`${ENGINE:0:12}\`, [run]($RUN_URL).</sub>"
+            echo "<sub>Engine \`${ENGINE:0:12}\` · [run]($RUN_URL)</sub>"
           } >"$body"
           # The first earlier comment of ours, if any. Kept out of a pipe to
           # head, which would fail the step with SIGPIPE under pipefail.

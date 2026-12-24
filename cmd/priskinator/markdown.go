@@ -9,12 +9,14 @@ import (
 	"github.com/zendern/priskinator/internal/verdict"
 )
 
-// riskMarks give each risk level a colour that reads at a glance.
-var riskMarks = map[policy.Risk]string{
-	policy.RiskLow:    "🟢",
-	policy.RiskMedium: "🟡",
-	policy.RiskHigh:   "🔴",
-}
+// cardRisks are the risk levels that have a rating card.
+var cardRisks = map[policy.Risk]bool{policy.RiskLow: true, policy.RiskMedium: true, policy.RiskHigh: true}
+
+// cardsURL is where the rating images live: priskinator's own public repo, so
+// every repo's comment can show them without hosting or uploading anything.
+// scripts/verdict-cards.go writes them; the version folder keeps old comments
+// pointing at the card they were posted with.
+const cardsURL = "https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/"
 
 // docsURL explains how to read a verdict.
 const docsURL = "https://github.com/zendern/priskinator/blob/main/docs/verdict.md"
@@ -24,68 +26,136 @@ const docsURL = "https://github.com/zendern/priskinator/blob/main/docs/verdict.m
 // escaped: a crafted file name can't add formatting, links or @mentions.
 func markdown(v verdict.Verdict) string {
 	var b strings.Builder
-	mark := riskMarks[v.Risk]
-	if v.Evaluation == verdict.EvaluationError {
-		mark = "⚠️"
+	// The card shows the risk level, with alt text for when it doesn't load, so
+	// only a failed evaluation or a score with no thresholds, which have no
+	// card, gets a heading.
+	name, ok := cardName(v.Risk, v.Score, v.HumanReview == verdict.HumanReviewRequired)
+	if !ok || !cardRisks[v.Risk] || v.Evaluation == verdict.EvaluationError {
+		fmt.Fprintf(&b, "### ⚠️ %s risk · human review %s\n\n", v.Risk, v.HumanReview)
+	} else {
+		fmt.Fprintf(&b, "<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"%[1]s%[2]s-dark.svg\"><img src=\"%[1]s%[2]s-light.svg\" alt=\"%[3]s merge risk, human review %[4]s\" height=\"104\"></picture>\n\n", cardsURL, name, v.Risk, v.HumanReview)
 	}
-	fmt.Fprintf(&b, "### %s %s risk, human review %s\n\n", mark, v.Risk, v.HumanReview)
 	if v.Evaluation != verdict.EvaluationOK {
 		fmt.Fprintf(&b, "> [!WARNING]\n> Evaluation %s: %s\n\n", v.Evaluation, text(v.Error))
 	}
-	fmt.Fprintf(&b, "**Triggers:** %s · **Required reviewers:** %s\n", rules(v), codes(v.RequiredReviewers))
-	if s := v.Score; s != nil {
-		writeScore(&b, v.Risk, s)
+	// Only who must review and which rules fired stay in view; everything
+	// else waits in one collapsed section.
+	fmt.Fprintf(&b, "**Reviewers:** %s\n", codes(v.RequiredReviewers))
+	b.WriteString("\n<details>\n<summary>Details</summary>\n\n")
+	if sc := v.Score; sc != nil {
+		writeBreakdown(&b, v.Risk, sc)
 	}
 	// The score table already shows each factor's detail.
 	var reasons []verdict.Reason
 	for _, r := range v.Reasons {
-		if !strings.HasPrefix(r.Rule, "score.") {
+		// The warning above already states the evaluation error.
+		if !strings.HasPrefix(r.Rule, "score.") && r.Rule != verdict.TriggerEvaluationError && r.Rule != verdict.TriggerAIUnavailable {
 			reasons = append(reasons, r)
 		}
 	}
 	if len(reasons) > 0 {
-		fmt.Fprintf(&b, "\n<details>\n<summary>Reasons (%d)</summary>\n\n| Rule | File | Detail |\n|---|---|---|\n", len(reasons))
+		b.WriteString("\n| Rule | File | Detail |\n|---|---|---|\n")
 		for _, r := range reasons {
 			file := ""
 			if r.File != "" {
 				file = code(r.File)
 			}
-			fmt.Fprintf(&b, "| %s | %s | %s |\n", code(r.Rule), file, text(r.Detail))
+			rule, detail := rule(v, r.Rule), r.Detail
+			// A floor is a policy rule too: "medium floor: auth code" reads
+			// as "raises to medium: auth code".
+			if risk, desc, ok := strings.Cut(detail, " floor: "); ok && r.Rule == "floor" {
+				rule, detail = "policy rule", "raises to "+risk+": "+desc
+			}
+			fmt.Fprintf(&b, "| %s | %s | %s |\n", rule, file, text(detail))
+		}
+	}
+	// Exclusions come last: they are the files that didn't count.
+	if v.Score != nil && len(v.Score.Excluded) > 0 {
+		fmt.Fprintf(&b, "\n<details>\n<summary>Excluded from scoring (%d)</summary>\n\n", len(v.Score.Excluded))
+		for _, path := range v.Score.Excluded {
+			fmt.Fprintf(&b, "- %s\n", code(path))
 		}
 		b.WriteString("\n</details>\n")
 	}
+	fmt.Fprintf(&b, "\n[How priskinator rates a PR](%s)\n\n</details>\n", docsURL)
 	return b.String()
 }
 
-// rules lists the fired rules with what each is for, or "none".
-func rules(v verdict.Verdict) string {
-	if len(v.Triggers) == 0 {
-		return "none"
+// rule names a fired rule with what it is for.
+func rule(v verdict.Verdict, id string) string {
+	if d := v.Descriptions[id]; d != "" {
+		return code(id) + " " + text(d)
 	}
-	out := make([]string, len(v.Triggers))
-	for i, id := range v.Triggers {
-		out[i] = code(id)
-		if d := v.Descriptions[id]; d != "" {
-			out[i] += " (" + text(d) + ")"
-		}
-	}
-	return strings.Join(out, ", ")
+	return code(id)
 }
 
-// writeScore says whether the score or something above it set the risk, then
-// shows only the factors that added points: the bands behind them are policy
-// detail that the JSON keeps.
-func writeScore(b *strings.Builder, risk policy.Risk, s *scoring.Result) {
-	decided := "the score."
-	if risk != s.Risk {
-		decided = fmt.Sprintf("the triggers above. On its own the score is %s risk.", s.Risk)
+// pointsTier is the tier the points alone fall in, before floors.
+func pointsTier(points int, th policy.Thresholds) policy.Risk {
+	if points >= th.High {
+		return policy.RiskHigh
 	}
-	fmt.Fprintf(b, "\n**Decided by:** %s\n", decided)
-	fmt.Fprintf(b, "\n**Score:** %d points", s.Points)
+	if points >= th.Medium {
+		return policy.RiskMedium
+	}
+	return policy.RiskLow
+}
+
+var rank = map[policy.Risk]int{policy.RiskLow: 0, policy.RiskMedium: 1, policy.RiskHigh: 2}
+
+// cardSteps is how many dot positions each tier of a rating card has.
+const cardSteps = 5
+
+// cardName picks the rating card for a verdict, as scripts/verdict-cards.go
+// names them: the risk level, then the tier the score falls in and how far
+// into it, then whether a human must review. Without a score or thresholds
+// there is nothing to place, so there is no card.
+func cardName(risk policy.Risk, s *scoring.Result, review bool) (string, bool) {
+	r := "noreview"
+	if review {
+		r = "review"
+	}
+	if s == nil || s.Thresholds == nil {
+		return "", false
+	}
+	th := *s.Thresholds
+	tier := pointsTier(s.Points, th)
+	// Policy rules only raise the risk, so the score can't sit above it; a
+	// card for that doesn't exist, so show the score at the top of the risk.
+	if rank[tier] > rank[risk] {
+		return fmt.Sprintf("%s-%s-%d-%s", risk, risk, cardSteps-1, r), true
+	}
+	// High has no end, so it is read over the same width as medium.
+	start, span := th.High, th.High-th.Medium
+	if tier == policy.RiskLow {
+		start, span = 0, th.Medium
+	}
+	if tier == policy.RiskMedium {
+		start = th.Medium
+	}
+	step := 0
+	if span > 0 {
+		step = min((s.Points-start)*cardSteps/span, cardSteps-1)
+	}
+	return fmt.Sprintf("%s-%s-%d-%s", risk, tier, step, r), true
+}
+
+// writeBreakdown states the score and what set the risk, then lists the
+// factors that added points, the policy rules that raised the risk,
+// exclusions and notes. The bands behind each factor are policy detail that
+// the JSON keeps.
+func writeBreakdown(b *strings.Builder, risk policy.Risk, s *scoring.Result) {
+	alone := s.Risk
 	if th := s.Thresholds; th != nil {
-		fmt.Fprintf(b, "; medium starts at %d and high at %d", th.Medium, th.High)
+		alone = pointsTier(s.Points, *th)
 	}
-	b.WriteString("\n")
+	setBy := "which sets the level"
+	if risk != alone {
+		setBy = fmt.Sprintf("which alone is %s; raised by a rule", alone)
+	}
+	fmt.Fprintf(b, "**Score:** %d, %s\n", s.Points, setBy)
+	if th := s.Thresholds; th != nil {
+		fmt.Fprintf(b, "\n<sub>Levels: low 0–%d · medium %d–%d · high %d+</sub>\n", th.Medium-1, th.Medium, th.High-1, th.High)
+	}
 	table := "\n| Factor | Points | Detail |\n|---|--:|---|\n"
 	for _, f := range s.Factors {
 		if f.Points > 0 {
@@ -93,15 +163,8 @@ func writeScore(b *strings.Builder, risk policy.Risk, s *scoring.Result) {
 			table = ""
 		}
 	}
-	fmt.Fprintf(b, "\n<sub>Factors that added no points are hidden. [How priskinator scores a PR](%s)</sub>\n", docsURL)
-	for _, fl := range s.Floors {
-		fmt.Fprintf(b, "\nFloor: %s raises the risk to %s for %s\n", text(fl.Description), fl.Risk, codes(fl.Paths))
-	}
-	if len(s.Excluded) > 0 {
-		fmt.Fprintf(b, "\nExcluded from scoring: %s\n", codes(s.Excluded))
-	}
 	for _, n := range s.Notes {
-		fmt.Fprintf(b, "\nNote: %s\n", text(n))
+		fmt.Fprintf(b, "\n%s\n", text(n))
 	}
 }
 

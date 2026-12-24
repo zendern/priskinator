@@ -1,31 +1,34 @@
-### 🟡 medium risk, human review required
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/medium-low-1-review-dark.svg"><img src="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/medium-low-1-review-light.svg" alt="medium merge risk, human review required" height="104"></picture>
 
 > [!WARNING]
 > Evaluation degraded: AI assessment unavailable
 
-**Triggers:** ` G7.security-paths ` (Security \*paths\*) · **Required reviewers:** ` security `
+**Reviewers:** ` security `
 
-**Decided by:** the score.
+<details>
+<summary>Details</summary>
 
-**Score:** 5 points; medium starts at 20 and high at 50
+**Score:** 5, which alone is low; raised by a rule
+
+<sub>Levels: low 0–19 · medium 20–49 · high 50+</sub>
 
 | Factor | Points | Detail |
 |---|--:|---|
 | size | +5 | 60 lines |
 
-<sub>Factors that added no points are hidden. [How priskinator scores a PR](https://github.com/zendern/priskinator/blob/main/docs/verdict.md)</sub>
-
-Floor: auth code raises the risk to medium for ` auth/login.go `
-
-Excluded from scoring: ` go.sum `
-
-Note: a note
-
-<details>
-<summary>Reasons (1)</summary>
+a note
 
 | Rule | File | Detail |
 |---|---|---|
-| ` G7.security-paths ` | ` auth/login.go ` | matches "auth/\*\*" |
+| ` G7.security-paths ` Security \*paths\* | ` auth/login.go ` | matches "auth/\*\*" |
+
+<details>
+<summary>Excluded from scoring (1)</summary>
+
+- ` go.sum `
+
+</details>
+
+[How priskinator rates a PR](https://github.com/zendern/priskinator/blob/main/docs/verdict.md)
 
 </details>
