@@ -3,8 +3,8 @@
 > [!WARNING]
 > Evaluation error: org baseline: unsupported policy version 99 (this build reads version 1)
 
-| | |
-|---|---|
+| Human review | required |
+|:--|:--|
 | **Triggers** | ` evaluation-error ` |
 | **Reviewers** | none |
 

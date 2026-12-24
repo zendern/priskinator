@@ -1,9 +1,7 @@
-### low risk · human review required
-
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/low-low-0-dark.svg"><img src="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/low-low-0-light.svg" alt="low risk" height="72"></picture>
 
-| | |
-|---|---|
+| Human review | required |
+|:--|:--|
 | **Set by** | the score |
 | **Score** | 0 (medium from 20, high from 50) |
 | **Triggers** | none |

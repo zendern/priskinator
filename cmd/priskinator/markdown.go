@@ -26,22 +26,23 @@ const docsURL = "https://github.com/zendern/priskinator/blob/main/docs/verdict.m
 // escaped: a crafted file name can't add formatting, links or @mentions.
 func markdown(v verdict.Verdict) string {
 	var b strings.Builder
-	// The card carries the colour, so the heading only marks a failed evaluation.
-	mark := ""
-	if v.Evaluation == verdict.EvaluationError {
-		mark = "⚠️ "
-	}
-	fmt.Fprintf(&b, "### %s%s risk · human review %s\n\n", mark, v.Risk, v.HumanReview)
-	if cardRisks[v.Risk] && v.Evaluation != verdict.EvaluationError {
+	// The card shows the risk level, with alt text for when it doesn't load, so
+	// only a failed evaluation, which has no card, gets a heading.
+	if !cardRisks[v.Risk] || v.Evaluation == verdict.EvaluationError {
+		fmt.Fprintf(&b, "### ⚠️ %s risk · human review %s\n\n", v.Risk, v.HumanReview)
+	} else {
 		name := cardName(v.Risk, v.Score)
 		fmt.Fprintf(&b, "<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"%[1]s%[2]s-dark.svg\"><img src=\"%[1]s%[2]s-light.svg\" alt=\"%[3]s risk\" height=\"72\"></picture>\n\n", cardsURL, name, v.Risk)
 	}
 	if v.Evaluation != verdict.EvaluationOK {
 		fmt.Fprintf(&b, "> [!WARNING]\n> Evaluation %s: %s\n\n", v.Evaluation, text(v.Error))
 	}
-	b.WriteString("| | |\n|---|---|\n")
+	fmt.Fprintf(&b, "| Human review | %s |\n|:--|:--|\n", v.HumanReview)
 	if sc := v.Score; sc != nil {
 		setBy := "the score"
+		if th := sc.Thresholds; th != nil && pointsTier(sc.Points, *th) != sc.Risk {
+			setBy = fmt.Sprintf("a floor (the score alone is %s risk)", pointsTier(sc.Points, *th))
+		}
 		if v.Risk != sc.Risk {
 			setBy = fmt.Sprintf("a trigger (the score alone is %s risk)", sc.Risk)
 		}
@@ -96,6 +97,17 @@ func scoreCell(s *scoring.Result) string {
 	return fmt.Sprintf("%d", s.Points)
 }
 
+// pointsTier is the tier the points alone fall in, before floors.
+func pointsTier(points int, th policy.Thresholds) policy.Risk {
+	if points >= th.High {
+		return policy.RiskHigh
+	}
+	if points >= th.Medium {
+		return policy.RiskMedium
+	}
+	return policy.RiskLow
+}
+
 // cardSteps is how many dot positions each tier of a rating card has.
 const cardSteps = 5
 
@@ -107,13 +119,14 @@ func cardName(risk policy.Risk, s *scoring.Result) string {
 		return string(risk) + "-none"
 	}
 	th := *s.Thresholds
-	tier, start, span := policy.RiskLow, 0, th.Medium
-	if s.Points >= th.Medium {
-		tier, start, span = policy.RiskMedium, th.Medium, th.High-th.Medium
+	tier := pointsTier(s.Points, th)
+	// High has no end, so it is read over the same width as medium.
+	start, span := th.High, th.High-th.Medium
+	if tier == policy.RiskLow {
+		start, span = 0, th.Medium
 	}
-	if s.Points >= th.High {
-		// High has no end, so it is read over the same width as medium.
-		tier, start = policy.RiskHigh, th.High
+	if tier == policy.RiskMedium {
+		start = th.Medium
 	}
 	step := 0
 	if span > 0 {

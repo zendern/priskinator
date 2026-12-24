@@ -44,15 +44,13 @@ func TestMarkdownEvaluationError(t *testing.T) {
 }
 
 func TestMarkdownHeading(t *testing.T) {
-	for risk, want := range map[policy.Risk]string{
-		policy.RiskLow:    "### low risk · human review not required\n",
-		policy.RiskMedium: "### medium risk · human review not required\n",
-		policy.RiskHigh:   "### high risk · human review not required\n",
-	} {
-		got := markdown(verdict.Verdict{Risk: risk, HumanReview: "not required", Evaluation: verdict.EvaluationOK})
-		if first := got[:len(want)]; first != want {
-			t.Errorf("risk %s heading = %q, want %q", risk, first, want)
-		}
+	ok := markdown(verdict.Verdict{Risk: policy.RiskLow, HumanReview: "not required", Evaluation: verdict.EvaluationOK})
+	if !strings.HasPrefix(ok, "<picture>") || !strings.Contains(ok, "| Human review | not required |\n") {
+		t.Errorf("ok verdict = %q", ok)
+	}
+	failed := markdown(verdict.Verdict{Risk: policy.RiskHigh, HumanReview: "required", Evaluation: verdict.EvaluationError})
+	if !strings.HasPrefix(failed, "### ⚠️ high risk · human review required\n") {
+		t.Errorf("failed verdict = %q", failed)
 	}
 }
 

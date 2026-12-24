@@ -1,9 +1,7 @@
-### high risk · human review required
-
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/high-low-0-dark.svg"><img src="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/high-low-0-light.svg" alt="high risk" height="72"></picture>
 
-| | |
-|---|---|
+| Human review | required |
+|:--|:--|
 | **Set by** | a trigger (the score alone is low risk) |
 | **Score** | 0 (medium from 20, high from 50) |
 | **Triggers** | ` G2.gate-governance ` (priskinator policy and prompts, trust policies, ownership and repository settings), ` policy-loosening ` |

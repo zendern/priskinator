@@ -3,8 +3,8 @@
 > [!WARNING]
 > Evaluation error: git failed
 
-| | |
-|---|---|
+| Human review | required |
+|:--|:--|
 | **Triggers** | ` evaluation-error ` |
 | **Reviewers** | none |
 
