@@ -12,11 +12,13 @@ const usage = `usage: priskinator <command>
 
 Commands:
   evaluate  Evaluate a change and print its verdict
+  simulate  Score past pull requests from a local clone
   version   Print the priskinator version
 
 Exit codes:
   0  the command ran; for evaluate, a verdict was computed, whatever its risk
-  1  evaluation failed, and the verdict printed is an evaluation error
+  1  evaluation failed, and the verdict printed is an evaluation error;
+     for simulate, nothing could be scored
   2  usage error
 `
 
@@ -29,6 +31,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "evaluate":
 		return runEvaluate(args[1:], stdout, stderr)
+	case "simulate":
+		return runSimulate(args[1:], stdout, stderr)
 	case "version":
 		_, _ = fmt.Fprintf(stdout, "priskinator %s\n", version)
 		return 0
