@@ -7,7 +7,7 @@
 
 ## Answer
 
-**Not complete.** Every attack from a same-repository PR was refused, and the gate posts its check as the `octo-sts` App. The fork PR, the review on it, the environment, and the action-only form have not run yet.
+**Not complete.** Every attack from a same-repository PR was refused, and the gate posts its check as the `octo-sts` App. Since 2026-12-02 GitHub blocks `pull_request_target` in public repositories by default, so the gate no longer starts without a repository or organization setting (see Findings). The fork PR, the review on it, the environment, and the action-only form have not run yet.
 
 ## Setup
 
@@ -34,6 +34,7 @@ Steps are numbered as in ADR 0017.
 
 ## Findings
 
+- **GitHub now blocks the gate's trigger by default.** The caller that worked in October [failed at startup](https://github.com/toro-fast-CHI/s4-target/actions/runs/51657904776) on 2026-12-24, with no jobs and no log. This matches GitHub's [default block on `pull_request_target`](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/) in public repositories, enforced from 2026-12-02. The cause is inferred until the run succeeds with the event allowed. An [Actions policy](https://docs.github.com/en/actions/how-tos/administer/control-workflow-execution) on the repository or organization can allow the event, so every public adopter would need one. ADR 0017 does not account for this. Its alternative A10, `pull_request` followed by `workflow_run`, avoids the event.
 - **`job_workflow_ref` alone does not protect the gate.** In the reuse attack, the PR's run carried exactly the `job_workflow_ref` the policy asks for. Only `ref` (`refs/pull/2/merge`) and `event_name` (`pull_request`) differed. A trust policy that leaves out both pins would have handed the PR a token.
 - **The subject pattern in ADR 0017 does not match new repositories.** `s4-target` gets a subject with immutable IDs, `repo:toro-fast-CHI@342255932/s4-target@1418311837:...`, so `repo:<org>/<repo>:.*` never matches it. GitHub [made this the default](https://github.blog/changelog/2026-04-23-immutable-subject-claims-for-github-actions-oidc-tokens) for repositories created or renamed after 2026-07-15, while older ones [keep the previous format](https://docs.github.com/en/actions/reference/security/oidc) unless they opt in. Whatever writes the trust policy for an adopter has to use the format that repository gets.
 - **`sub` does not show that a run is privileged.** A `pull_request_target` run and a `pull_request` run both end in `:pull_request`. The policy has to pin `event_name` and `ref` instead.
