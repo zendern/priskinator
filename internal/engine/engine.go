@@ -35,6 +35,10 @@ type Request struct {
 	// and .gitattributes apply; the head's policy is read only to call out
 	// loosenings.
 	Base, Head string
+	// FromMergeBase measures the change from the merge base of Base and Head,
+	// as a pull request is, so commits that landed on Base since Head branched
+	// off don't count. The policy and .gitattributes still come from Base.
+	FromMergeBase bool
 	// OrgPolicyPath is the org baseline policy file, or empty for none.
 	OrgPolicyPath string
 	// Git is the git binary to run; empty means git on PATH.
@@ -84,7 +88,14 @@ func evaluate(ctx context.Context, req Request, in *verdict.Inputs) (verdict.Ver
 		return verdict.Verdict{}, err
 	}
 	in.OrgPolicySHA256 = fileHash(org, org != nil)
-	cs, err := changeset.FromGit(ctx, req.Repo, base, head, gopts)
+	from := base
+	if req.FromMergeBase {
+		if from, err = changeset.MergeBase(ctx, req.Repo, base, head, gopts); err != nil {
+			return verdict.Verdict{}, err
+		}
+		in.MergeBase = from
+	}
+	cs, err := changeset.FromGit(ctx, req.Repo, from, head, gopts)
 	if err != nil {
 		return verdict.Verdict{}, err
 	}
@@ -111,7 +122,19 @@ func evaluate(ctx context.Context, req Request, in *verdict.Inputs) (verdict.Ver
 	if err != nil {
 		return verdict.Verdict{}, err
 	}
-	hp, proposed := headChanges(org, res.Policy, policyFile{basePolicy, baseHas}, policyFile{headPolicy, headHas})
+	basePF, headPF := policyFile{basePolicy, baseHas}, policyFile{headPolicy, headHas}
+	if req.FromMergeBase {
+		fromPolicy, fromHas, err := read(from, PolicyPath)
+		if err != nil {
+			return verdict.Verdict{}, err
+		}
+		// A change that didn't touch the policy proposes nothing: merging it
+		// keeps the base's policy, even when its own copy is out of date.
+		if headPF.equal(policyFile{fromPolicy, fromHas}) {
+			headPF = basePF
+		}
+	}
+	hp, proposed := headChanges(org, res.Policy, basePF, headPF)
 	return verdict.Evaluate(verdict.Input{
 		Policy:    res,
 		ChangeSet: *cs,
@@ -203,6 +226,10 @@ type policyFile struct {
 	exists bool
 }
 
+func (f policyFile) equal(other policyFile) bool {
+	return f.exists == other.exists && bytes.Equal(f.data, other.data)
+}
+
 // headChanges compares the head's repo policy with the base's, so the verdict
 // can call out each loosening before it takes effect (ADR 0010). When the
 // change edits the policy, it returns the head's own weakenings. When the
@@ -213,7 +240,7 @@ type policyFile struct {
 // did, the head policy is reported as invalid, which fails closed.
 func headChanges(org []byte, baseEffective *policy.Policy, base, head policyFile) (verdict.HeadPolicy, []policy.Weakening) {
 	hp := verdict.HeadPolicy{Path: PolicyPath}
-	if head.exists == base.exists && bytes.Equal(head.data, base.data) {
+	if head.equal(base) {
 		return hp, nil
 	}
 	hp.Deleted = !head.exists
