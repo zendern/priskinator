@@ -61,9 +61,9 @@ The other claims in ADR 0017 are unchanged, and `ref` and `event_name` stay requ
 - Good, because pushes and reviews share one path.
 - Good, because the immutable IDs stop a deleted and re-created organization or repository name from matching an old trust policy.
 - Good, because a PR that removes the signal gets no check on its new commits, so a required check blocks the merge.
+- Good, because GitHub can hold a new contributor's `pull_request` run until someone approves it, so a human can look at the code before CI runs it. The gate's check waits for that approval too.
+- Good, because a PR with a merge conflict is evaluated only once the conflict is resolved. It can't merge before that, so an earlier verdict would be wasted.
 - Bad, because every evaluation takes two runs, with two runner start-ups.
-- Bad, because GitHub can hold a new contributor's `pull_request` run for approval, and the gate waits with it.
-- Bad, because a PR with a merge conflict gets no evaluation until the conflict is resolved. It can't merge in that state either.
 - Bad, because a PR that changes its signal can stop the gate from re-running when a review is dismissed or a label changes. The change itself fires G2. A forge rule that requires approvals still sees the dismissal.
 - Bad, because a PR into a non-default branch gets no check. Protecting release branches needs a separate decision.
 
@@ -76,7 +76,7 @@ Spike S4 ran this version on a fork PR, on a same-repo PR that rewrites both wor
 ### Keep `pull_request_target` with an Actions policy
 
 - Good, because the default branch's copy of the trigger always runs, so a PR can't suppress it.
-- Good, because it takes one run per PR, and fork PRs never wait for approval.
+- Good, because it takes one run per PR.
 - Bad, because every public repository needs an administrator setting that a pull request can't add.
 - Bad, because GitHub has restricted the event once and may do so again.
 
