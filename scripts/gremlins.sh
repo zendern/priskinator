@@ -21,20 +21,20 @@ code=0
 "$gremlins" unleash --output "$report" "$@" "$target" || code=$?
 
 if [[ ! -s "$report" ]]; then
-  echo "gremlins: no report for $target" >&2
-  exit "$(( code == 0 ? 1 : code ))"
+	echo "gremlins: no report for $target" >&2
+	exit "$((code == 0 ? 1 : code))"
 fi
 
 timed_out=$(jq '[.files[]?.mutations[]? | select(.status == "TIMED OUT")] | length' "$report")
 all=$(jq '[.files[]?.mutations[]?] | length' "$report")
-if (( timed_out * 100 > all * MAX_TIMED_OUT_PERCENT )); then
-  echo "gremlins: $timed_out of $all mutants timed out in $target (limit ${MAX_TIMED_OUT_PERCENT}%); their results are unknown." >&2
-  echo "Raise timeout-coefficient in .gremlins.yaml or speed up the tests." >&2
-  exit 1
+if ((timed_out * 100 > all * MAX_TIMED_OUT_PERCENT)); then
+	echo "gremlins: $timed_out of $all mutants timed out in $target (limit ${MAX_TIMED_OUT_PERCENT}%); their results are unknown." >&2
+	echo "Raise timeout-coefficient in .gremlins.yaml or speed up the tests." >&2
+	exit 1
 fi
 
-if (( code != 0 )) && [[ "$(jq -r '.mutants_total' "$report")" == 0 ]]; then
-  echo "No mutants in $target."
-  exit 0
+if ((code != 0)) && [[ "$(jq -r '.mutants_total' "$report")" == 0 ]]; then
+	echo "No mutants in $target."
+	exit 0
 fi
 exit "$code"
