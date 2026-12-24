@@ -67,6 +67,19 @@ run = [
 description = "Run every test suite (cover)"
 run = "mise run --continue-on-error --output keep-order cover"
 
+# Go's fuzzer runs one target per invocation, so each gets FUZZTIME. A crasher
+# is saved under internal/changeset/testdata/fuzz/ and printed; commit it with
+# the fix so plain `go test` keeps checking it.
+[tasks.fuzz]
+description = "Fuzz the git diff parsers, FUZZTIME each (default 30s)"
+run = '''
+fuzztime="${FUZZTIME:-30s}"
+for target in FuzzParseRaw FuzzSplitBlocks FuzzAttachPatches; do
+  echo "==> $target for $fuzztime"
+  go test -run '^$' -fuzz "^${target}\$" -fuzztime "$fuzztime" ./internal/changeset || exit 1
+done
+'''
+
 [tasks.mutate]
 description = "Mutation test the module with gremlins (slow, so not part of check)"
 run = 'scripts/gremlins.sh gremlins .'
