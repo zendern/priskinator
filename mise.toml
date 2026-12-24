@@ -17,14 +17,18 @@ prek = "0.5.10"
 gh = "2.106.0"
 # jq reads the gremlins report in scripts/gremlins.sh.
 "aqua:jqlang/jq" = "1.8.2"
+# arbitre lints the workflows: actionlint's checks and zizmor's audits in one.
+# The GitHub backend: mise 2026.12.9 has no registry entry for it yet.
+"github:jdx/arbitre" = "3.1.0"
 # The Go tools below are built by `go install` with the go tool above
 # (GOTOOLCHAIN=local, see [env]): tools built with an older Go refuse to
 # analyze this module.
-"go:mvdan.cc/gofumpt" = "v0.12.0"
 "go:golang.org/x/vuln/cmd/govulncheck" = "v1.9.0"
 "go:github.com/google/go-licenses/v2" = "v2.0.1"
 "go:github.com/vladopajic/go-test-coverage/v2" = "v2.20.0"
 "go:github.com/go-gremlins/gremlins/cmd/gremlins" = "v0.6.0"
+# gotestsum lists every test that ran (test, cover), not one line per package.
+"go:gotest.tools/gotestsum" = "v1.13.0"
 
 [env]
 # Use the go that mise installed and never download the toolchain go.mod names.
@@ -32,7 +36,7 @@ gh = "2.106.0"
 GOTOOLCHAIN = "local"
 
 [tasks.default]
-description = "Format check, lint, and test with coverage thresholds"
+description = "Format check, lint, and every test suite (all-tests)"
 depends = ["check"]
 
 [tasks.build]
@@ -44,14 +48,21 @@ go build -trimpath -ldflags "-s -w -X main.version=${version}" -o bin/priskinato
 
 [tasks.test]
 description = "Run tests with the race detector"
-run = "go test -race -count=1 ./..."
+run = "gotestsum --format testname -- -race -count=1 ./..."
 
 [tasks.cover]
 description = "Run tests with coverage and enforce the thresholds in .testcoverage.yml"
 run = [
-  "go test -race -count=1 -covermode=atomic -coverprofile=coverage.out ./...",
+  "gotestsum --format testname -- -race -count=1 -covermode=atomic -coverprofile=coverage.out ./...",
   "go-test-coverage --config=.testcoverage.yml",
 ]
+
+# Every test suite in the repo: the pre-push hook and CI's test job both run
+# this, so a new suite only needs adding here (join suites with :::).
+# --continue-on-error runs every suite even when one fails.
+[tasks.all-tests]
+description = "Run every test suite (cover)"
+run = "mise run --continue-on-error --output keep-order cover"
 
 [tasks.mutate]
 description = "Mutation test the module with gremlins (slow, so not part of check)"
@@ -84,19 +95,16 @@ description = "Check import boundaries only (the depguard rules in .golangci.yml
 run = "golangci-lint run --enable-only depguard ./..."
 
 [tasks.lint]
-description = "Run golangci-lint"
-run = "golangci-lint run ./..."
+description = "Verify .golangci.yml, then run golangci-lint"
+run = ["golangci-lint config verify", "golangci-lint run ./..."]
 
 [tasks.fmt]
-description = "Format Go code with gofumpt"
-run = "gofumpt -w ."
+description = "Format Go code (gofumpt and goimports, via golangci-lint)"
+run = "golangci-lint fmt"
 
 [tasks.fmt-check]
-description = "Fail if any Go file needs gofumpt"
-run = '''
-out="$(gofumpt -l .)"
-if [ -n "$out" ]; then echo "gofumpt needed:"; echo "$out"; exit 1; fi
-'''
+description = "Fail if any Go file needs mise run fmt"
+run = "golangci-lint fmt --diff"
 
 [tasks.vuln]
 description = "Check dependencies for known vulnerabilities"
@@ -117,8 +125,8 @@ depends = ["deps"]
 run = "gh actions-lock"
 
 [tasks.check]
-description = "Format check, lint, and test with coverage thresholds"
-run = [{ task = "fmt-check" }, { task = "lint" }, { task = "cover" }]
+description = "Format check, lint, and every test suite (all-tests)"
+run = [{ task = "fmt-check" }, { task = "lint" }, { task = "all-tests" }]
 
 [tasks.setup]
 description = "Install the pinned tools, then the git hooks (run once per clone, after installing mise)"
