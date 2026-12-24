@@ -34,10 +34,10 @@ jobs:
       - name: Show help
         run: gh --version; gh pr comment --help
       - name: Post with attachment
-        run: gh pr comment "$PR" --body "spike: green ${{ github.sha }}" --attach green.png
+        run: gh pr comment "$PR" --body "spike green ${{ github.sha }}" --attach green.png
       - name: Edit and swap image
         if: always()
-        run: gh pr comment "$PR" --edit-last --body "spike: red after edit ${{ github.sha }}" --attach red.png
+        run: gh pr comment "$PR" --edit-last --body "spike red after edit ${{ github.sha }}" --attach red.png
       - name: Dump comment bodies
         if: always()
-        run: gh api "repos/$GH_REPO/issues/$PR/comments" --jq '.[] | {user: .user.login, body}'
+        run: gh api "repos/$GH_REPO/issues/$PR/comments" --jq '.[] | [.user.login, .body]'
