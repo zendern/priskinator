@@ -12,7 +12,7 @@
 | Rule | File | Detail |
 |---|---|---|
 | ` G2.gate-governance ` priskinator policy and prompts, trust policies, ownership and repository settings | ` .priskinator/policy.yaml ` | matches ".priskinator/\*\*" |
-| ` policy-loosening ` | ` /limits/max_changed_lines ` | cannot raise 5000 to 9000 |
+| ` policy-loosening ` | ` /limits/max_changed_lines ` | raises 5000 to 9000 |
 
 [How priskinator rates a PR](https://github.com/zendern/priskinator/blob/main/docs/verdict.md)
 
