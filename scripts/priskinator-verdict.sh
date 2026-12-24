@@ -30,8 +30,8 @@ merge_base=$(git merge-base "$base" HEAD)
 engine_from="base"
 engine_commit=$merge_base
 if ! git cat-file -e "$merge_base:cmd/priskinator/evaluate.go" 2>/dev/null; then
-  engine_from="head"
-  engine_commit=$head
+	engine_from="head"
+	engine_commit=$head
 fi
 
 work=$(mktemp -d)
@@ -44,5 +44,5 @@ code=0
 "$work/priskinator" evaluate --base "$merge_base" --head "$head" >"$out/verdict.txt" || true
 
 jq -n --arg from "$engine_from" --arg commit "$engine_commit" \
-  --arg mergeBase "$merge_base" --arg head "$head" --argjson code "$code" \
-  '{engineFrom: $from, engineCommit: $commit, mergeBase: $mergeBase, head: $head, exitCode: $code}' >"$out/engine.json"
+	--arg mergeBase "$merge_base" --arg head "$head" --argjson code "$code" \
+	'{engineFrom: $from, engineCommit: $commit, mergeBase: $mergeBase, head: $head, exitCode: $code}' >"$out/engine.json"
