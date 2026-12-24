@@ -12,10 +12,12 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"regexp"
 	"time"
 
 	"github.com/zendern/priskinator/internal/engine"
+	"github.com/zendern/priskinator/internal/fetch"
 	"github.com/zendern/priskinator/internal/forge/github"
 	"github.com/zendern/priskinator/internal/report"
 	"github.com/zendern/priskinator/internal/verdict"
@@ -34,6 +36,10 @@ type Request struct {
 	// Dir is a full clone of the repository that has HeadSHA and the default
 	// branch's current commit. Nothing in it is checked out or run.
 	Dir string
+	// Fetch makes Run download those commits into a temporary repository and
+	// read them there instead of in Dir, so the gate needs no checkout step
+	// (ADR 0033).
+	Fetch bool
 	// OrgPolicyPath is the org baseline policy file, or empty for none.
 	OrgPolicyPath string
 	// AstGrep is the ast-grep binary for the content rules; empty means
@@ -50,6 +56,8 @@ type Request struct {
 	Transport http.RoundTripper
 	// Publish says how to post the verdict as a check run; nil posts nothing.
 	Publish *Publish
+	// download replaces fetch.Commits in tests.
+	download func(ctx context.Context, dir, url, token string, commits ...string) error
 }
 
 // Result is what one run decided.
@@ -120,16 +128,14 @@ func Run(ctx context.Context, w io.Writer, req Request) (Result, error) {
 		// posted doesn't fail because the token could not be ended sooner.
 		defer func() { _ = post.RevokeToken(context.WithoutCancel(ctx)) }()
 	}
-	res.Verdict = engine.Evaluate(ctx, evaluation(req, base.SHA))
+	res.Verdict = evaluate(ctx, req, base.SHA)
 	if post != nil {
 		// Look again: the evaluation took a while, and a push, a retarget or a
 		// close since then makes this verdict out of date.
 		pulls, err := client.OpenPulls(ctx, repo, base.Name, req.HeadSHA)
 		if err != nil {
 			// Post the failure, so an earlier passing check doesn't stand.
-			inputs := res.Verdict.Inputs
-			res.Verdict = verdict.Failed(err)
-			res.Verdict.Inputs = inputs
+			res.Verdict = failed(err, res.Verdict.Inputs)
 		}
 		res.Superseded = err == nil && len(pulls) == 0
 		if !res.Superseded {
@@ -144,6 +150,37 @@ func Run(ctx context.Context, w io.Writer, req Request) (Result, error) {
 		return res, fmt.Errorf("write verdict: %w", err)
 	}
 	return res, nil
+}
+
+// evaluate rates req's change against tip, downloading both commits first when
+// req asks for that. Like the engine, it always returns a verdict: a failed
+// download fails closed.
+func evaluate(ctx context.Context, req Request, tip string) verdict.Verdict {
+	if req.Fetch {
+		inputs := verdict.Inputs{ToolVersion: req.ToolVersion, Base: tip, Head: req.HeadSHA}
+		dir, err := os.MkdirTemp("", "priskinator-")
+		if err != nil {
+			return failed(fmt.Errorf("fetch the commits: %w", err), inputs)
+		}
+		defer func() { _ = os.RemoveAll(dir) }()
+		download := req.download
+		if download == nil {
+			download = fetch.Commits
+		}
+		url := "https://github.com/" + req.Repository + ".git"
+		if err := download(ctx, dir, url, github.TokenFromEnv(req.Getenv), tip, req.HeadSHA); err != nil {
+			return failed(fmt.Errorf("fetch the commits: %w", err), inputs)
+		}
+		req.Dir = dir
+	}
+	return engine.Evaluate(ctx, evaluation(req, tip))
+}
+
+// failed is the verdict when err stopped an evaluation of inputs.
+func failed(err error, inputs verdict.Inputs) verdict.Verdict {
+	v := verdict.Failed(err)
+	v.Inputs = inputs
+	return v
 }
 
 // evaluation is the engine request for req's change against tip, the default

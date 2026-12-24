@@ -28,7 +28,7 @@ var allowed = map[string][]string{
 	"cmd/priskinator": {"internal/engine", "internal/gate", "internal/report"},
 
 	// The gate connects the engine and report to the adapters (ADR 0022).
-	"internal/gate": {"internal/broker", "internal/engine", "internal/forge/github", "internal/report", "internal/verdict"},
+	"internal/gate": {"internal/broker", "internal/engine", "internal/fetch", "internal/forge/github", "internal/report", "internal/verdict"},
 
 	"internal/engine": {"internal/changeset", "internal/content", "internal/policy", "internal/scoring", "internal/triggers", "internal/verdict"},
 	"internal/report": {"internal/policy", "internal/scoring", "internal/verdict"},
@@ -44,6 +44,7 @@ var allowed = map[string][]string{
 	"internal/ai":           {"internal/changeset", "internal/policy"},
 	"internal/broker":       {},
 	"internal/evidence":     {"internal/policy", "internal/verdict"},
+	"internal/fetch":        {},
 	"internal/forge/github": {"internal/changeset", "internal/policy", "internal/report", "internal/verdict"},
 
 	// Test harness and this package. internal/testgit is imported only by
@@ -69,6 +70,7 @@ var forbiddenOffline = []string{
 	"github.com/google/go-github/",
 	module + "internal/forge", module + "internal/forge/",
 	module + "internal/broker", module + "internal/broker/",
+	module + "internal/fetch", module + "internal/fetch/",
 	module + "internal/ai", module + "internal/ai/",
 	module + "internal/evidence", module + "internal/evidence/",
 }
@@ -204,6 +206,7 @@ func TestForbidden(t *testing.T) {
 		module + "internal/ai/x":       true,
 		module + "internal/evidence":   true,
 		module + "internal/broker":     true,
+		module + "internal/fetch":      true,
 		"github.com/google/go-github/": true,
 	} {
 		if got := forbidden(dep); got != want {

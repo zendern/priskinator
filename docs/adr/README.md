@@ -22,17 +22,18 @@ Decisions for priskinator, recorded per [ADR 0001](0001-record-architecture-deci
 | [0014](0014-github-app-hosting-and-tenancy.md) | GitHub App hosting and tenancy: self-hosted per org, long-running container | superseded by 0017 |
 | [0015](0015-responsible-user-for-automated-prs.md) | Responsible user for automated PRs: forge rules in v1, close the gap in v2 | accepted (v1), v2 deferred |
 | [0016](0016-license.md) | License: Apache-2.0 | accepted |
-| [0017](0017-actions-gate-with-oidc-token-broker.md) | Run the gate in GitHub Actions with a pinned reusable workflow and an OIDC token broker | accepted; amended by 0029 |
+| [0017](0017-actions-gate-with-oidc-token-broker.md) | Run the gate in GitHub Actions with a pinned reusable workflow and an OIDC token broker | accepted; amended by 0029, 0033 |
 | [0018](0018-amend-accepted-adrs.md) | Amend part of an accepted ADR with an `amended by NNNN` status | accepted |
 | [0019](0019-reject-policy-weakenings-per-field.md) | Reject policy weakenings per field, not per rule | accepted |
 | [0020](0020-repos-may-loosen-the-defaults.md) | Repos may loosen the built-in defaults; the org baseline stays a floor | accepted; amended by 0025 |
 | [0021](0021-first-standard-change-classes.md) | First standard-change classes (docs-only, dependency-patch, tests-only), and policy-owner sign-off on shadow data to enable them | proposed |
-| [0022](0022-package-layers.md) | Package layers: a thin CLI over a shared engine and report | accepted |
+| [0022](0022-package-layers.md) | Package layers: a thin CLI over a shared engine and report | accepted; amended by 0033 |
 | [0023](0023-name-calibration-on-past-prs.md) | Call rollout phase 0 "calibration on past PRs", not "backtest" | accepted |
 | [0024](0024-version-the-verdict-json.md) | Version the verdict JSON and tie it to its inputs | accepted |
 | [0025](0025-org-allowlist-for-ai-providers.md) | Only the org baseline approves where AI assessment sends source code and which models run | accepted |
 | [0026](0026-run-content-rules-outside-the-verdict.md) | Run content rules with a pinned ast-grep, outside the verdict | accepted |
 | [0029](0029-start-the-gate-from-workflow-run.md) | Start the gate from `workflow_run`, not `pull_request_target`, and match GitHub's new OIDC subjects | accepted |
+| [0033](0033-the-gate-fetches-its-own-commits.md) | The gate downloads the commits itself, and its job can read pull requests | proposed |
 
 ## Open decisions
 

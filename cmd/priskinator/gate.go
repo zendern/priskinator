@@ -16,7 +16,8 @@ const gateUsage = `usage: priskinator gate --repository <owner/name> --head-sha 
 Finds the open pull requests into the repository's default branch whose head is
 the commit, evaluates the change against the default branch's current policy and
 prints the verdict. It reads GitHub with the token in GH_TOKEN or GITHUB_TOKEN,
-and git from a full clone that has both commits.
+and git from a full clone that has both commits, or with --fetch from commits
+it downloads itself.
 
 With --mode it also posts the verdict as a check run, with a token it gets from
 the token broker for the job's GitHub OIDC token. Set these flags in the caller
@@ -40,6 +41,7 @@ func runGate(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&req.Repository, "repository", "", "GitHub repository, as owner/name (required)")
 	fs.StringVar(&req.HeadSHA, "head-sha", "", "full ID of the head commit to gate (required)")
 	fs.StringVar(&req.Dir, "repo", ".", "path to the git repository")
+	fs.BoolVar(&req.Fetch, "fetch", false, "download both commits from GitHub into a temporary repository instead of reading --repo")
 	fs.StringVar(&req.OrgPolicyPath, "org-policy", "", "org baseline policy file")
 	fs.StringVar(&req.AstGrep, "ast-grep", "", "ast-grep binary for the content rules (default: ast-grep on PATH)")
 	fs.StringVar(&mode, "mode", "", "post a check run: shadow, advisory or enforcing (default: post nothing)")

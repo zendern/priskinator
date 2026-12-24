@@ -85,6 +85,14 @@ func TestGate(t *testing.T) {
 		t.Errorf("invalid org policy: exit %d, output %s, want 1 and the failed verdict", code, stdout)
 	}
 
+	// A proxy that isn't there stops the download, so --repo was not read.
+	t.Setenv("HTTPS_PROXY", "http://127.0.0.1:1")
+	t.Setenv("https_proxy", "http://127.0.0.1:1")
+	stdout, _, code = runCLI(append(args, "--fetch")...)
+	if code != exitError || !strings.Contains(stdout, "fetch the commits: git fetch") {
+		t.Errorf("--fetch: exit %d, output %s, want 1 and the failed verdict", code, stdout)
+	}
+
 	replies["/repos/o/r/pulls"] = `[]`
 	stdout, stderr, code = runCLI(args...)
 	if code != exitOK || stdout != "" || !strings.Contains(stderr, head+" is not the head of an open pull request") {
