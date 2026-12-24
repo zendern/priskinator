@@ -20,8 +20,8 @@ gh = "2.106.0"
 # arbitre lints the workflows: actionlint's checks and zizmor's audits in one.
 # The GitHub backend: mise 2026.12.9 has no registry entry for it yet.
 "github:jdx/arbitre" = "3.1.0"
-# arbitre checks the workflows' run: blocks when shellcheck is on PATH. Keep it at
-# the version the shellcheck-py hook runs on the shell scripts.
+# The shellcheck hook runs this on the shell scripts, and arbitre on the
+# workflows' run: blocks.
 "aqua:koalaman/shellcheck" = "0.11.0"
 # The Go tools below are built by `go install` with the go tool above
 # (GOTOOLCHAIN=local, see [env]): tools built with an older Go refuse to

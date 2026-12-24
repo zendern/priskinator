@@ -100,13 +100,6 @@ repos:
       - id: conventional-pre-commit
         stages: [commit-msg]
 
-  - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: a6564f5d57444e123433a5c9af733e3975c77229 # frozen: v0.11.0.1-1
-    hooks:
-      - id: shellcheck
-        args: [-x, --severity=style]
-        priority: checks
-
   - repo: https://github.com/scop/pre-commit-shfmt
     rev: f610ff2b04f2e83e576ee003a985cff981e338fe # frozen: v3.15.0-1
     hooks:
@@ -132,6 +125,12 @@ repos:
         entry: arbitre
         language: system
         files: ^(\.github/workflows/|(.*/)?action\.ya?ml$)
+        priority: checks
+      - id: shellcheck
+        name: shellcheck
+        entry: shellcheck -x --severity=style
+        language: system
+        types: [shell]
         priority: checks
       - id: golangci-lint-fmt
         name: golangci-lint fmt
