@@ -59,6 +59,12 @@ func TestOpenPullsEdges(t *testing.T) {
 	got, err := newClient(t, Options{}, func(*http.Request) *http.Response {
 		return response(http.StatusOK, strings.ReplaceAll(pulls, "SHA", sha))
 	}).OpenPulls(t.Context(), repo, "main", sha)
+	heads, headsErr := newClient(t, Options{}, func(*http.Request) *http.Response {
+		return response(http.StatusOK, strings.ReplaceAll(pulls, "SHA", sha))
+	}).OpenHeads(t.Context(), repo, "main")
+	if headsErr != nil || !slices.Equal(heads, []string{sha, "OTHER"}) {
+		t.Errorf("OpenHeads = %v, %v, want each head once", heads, headsErr)
+	}
 	if err != nil || !slices.Equal(numbers(got), []int{1, 2}) {
 		t.Errorf("got %v, %v, want 1 and 2, once each", numbers(got), err)
 	}
@@ -70,6 +76,22 @@ func TestOpenPullsErrors(t *testing.T) {
 	})
 	if _, err := c.OpenPulls(t.Context(), repo, "main", "abc"); err == nil || !strings.Contains(err.Error(), "open pull requests in zendern/priskinator") || !strings.Contains(err.Error(), "404") {
 		t.Errorf("error = %v, want what was read and the 404", err)
+	}
+	if _, err := c.OpenHeads(t.Context(), repo, "main"); err == nil {
+		t.Error("OpenHeads returned no error for a 404")
+	}
+}
+
+func TestCanWrite(t *testing.T) {
+	const path = "/repos/zendern/priskinator/collaborators/dana/permission"
+	for level, want := range map[string]bool{"admin": true, "write": true, "read": false, "none": false, "": false} {
+		got, err := newClient(t, Options{}, branchReplies(map[string]string{path: `{"permission":"` + level + `"}`})).CanWrite(t.Context(), repo, "dana")
+		if err != nil || got != want {
+			t.Errorf("%q: CanWrite = %v, %v, want %v", level, got, err, want)
+		}
+	}
+	if got, err := newClient(t, Options{}, branchReplies(nil)).CanWrite(t.Context(), repo, "dana"); err == nil || got || !strings.Contains(err.Error(), "access of dana to zendern/priskinator") {
+		t.Errorf("CanWrite = %v, %v, want an error and no access", got, err)
 	}
 }
 

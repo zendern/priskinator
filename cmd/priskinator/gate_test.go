@@ -147,11 +147,57 @@ func TestGatePublishes(t *testing.T) {
 	}
 }
 
+func TestGateFromAnEvent(t *testing.T) {
+	r := testgit.New(t)
+	base := r.Commit("base")
+	r.Write("README.md", "# readme\n")
+	head := r.Commit("docs")
+	missing := strings.Repeat("a", 40)
+	pull := `{"number":%d,"state":"open","base":{"ref":"main"},"head":{"sha":%q}}`
+	github(t, map[string]string{
+		"/repos/o/r":               `{"default_branch":"main"}`,
+		"/repos/o/r/branches/main": fmt.Sprintf(`{"commit":{"sha":%q}}`, base),
+		"/repos/o/r/pulls":         "[" + fmt.Sprintf(pull, 6, missing) + "," + fmt.Sprintf(pull, 7, head) + "]",
+	})
+	t.Setenv("GITHUB_REPOSITORY", "o/r")
+	run := func(name, payload string) (stdout, stderr string, code int) {
+		t.Setenv("GITHUB_EVENT_NAME", name)
+		t.Setenv("GITHUB_EVENT_PATH", writeFile(t, payload))
+		return runCLI("gate", "--github-event", "--repo", r.Dir)
+	}
+
+	stdout, stderr, code := run("workflow_run", fmt.Sprintf(`{"workflow_run":{"head_sha":%q}}`, head))
+	if code != exitOK || stderr != "" || !strings.HasPrefix(stdout, "risk: low") {
+		t.Errorf("workflow_run: exit %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+	// The first pull request's commit is missing; the second is still gated.
+	stdout, _, code = run("push", `{"ref":"refs/heads/main"}`)
+	if code != exitError || !strings.HasPrefix(stdout, "risk: high") || !strings.Contains(stdout, "\nrisk: low") {
+		t.Errorf("push: exit %d, stdout %q, want a failure and then a verdict", code, stdout)
+	}
+	stdout, stderr, code = run("push", `{"ref":"refs/heads/other"}`)
+	if code != exitOK || stdout != "" || stderr != "nothing to gate: refs/heads/other is not the default branch\n" {
+		t.Errorf("other branch: exit %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+	_, stderr, code = run("schedule", `{}`)
+	if code != exitError || !strings.Contains(stderr, `gate: the gate does not run on "schedule" events`) {
+		t.Errorf("schedule: exit %d, stderr %q", code, stderr)
+	}
+	t.Setenv("GITHUB_EVENT_PATH", "/nonexistent")
+	_, stderr, code = runCLI("gate", "--github-event")
+	if code != exitError || !strings.HasPrefix(stderr, "gate: read the event: ") {
+		t.Errorf("no event file: exit %d, stderr %q", code, stderr)
+	}
+}
+
 func TestGateUsage(t *testing.T) {
 	for _, args := range [][]string{
 		{},
 		{"--repository", "o/r"},
 		{"--head-sha", "abc"},
+		{"--github-event", "--repository", "o/r", "--head-sha", "abc"},
+		{"--github-event", "--repository", "o/r"},
+		{"--github-event", "--head-sha", "abc"},
 		{"--repository", "o/r", "--head-sha", "abc", "--format", "yaml"},
 		{"--repository", "o/r", "--head-sha", "abc", "extra"},
 		{"--repository", "o/r", "--head-sha", "abc", "--mode", "loud"},
