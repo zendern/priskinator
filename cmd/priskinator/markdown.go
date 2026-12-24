@@ -31,20 +31,23 @@ func markdown(v verdict.Verdict) string {
 	if !cardRisks[v.Risk] || v.Evaluation == verdict.EvaluationError {
 		fmt.Fprintf(&b, "### ⚠️ %s risk · human review %s\n\n", v.Risk, v.HumanReview)
 	} else {
-		name := cardName(v.Risk, v.Score)
-		fmt.Fprintf(&b, "<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"%[1]s%[2]s-dark.svg\"><img src=\"%[1]s%[2]s-light.svg\" alt=\"%[3]s risk\" height=\"72\"></picture>\n\n", cardsURL, name, v.Risk)
+		name := cardName(v.Risk, v.Score, v.HumanReview == verdict.HumanReviewRequired)
+		fmt.Fprintf(&b, "<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"%[1]s%[2]s-dark.svg\"><img src=\"%[1]s%[2]s-light.svg\" alt=\"%[3]s merge risk, human review %[4]s\" height=\"104\"></picture>\n\n", cardsURL, name, v.Risk, v.HumanReview)
 	}
 	if v.Evaluation != verdict.EvaluationOK {
 		fmt.Fprintf(&b, "> [!WARNING]\n> Evaluation %s: %s\n\n", v.Evaluation, text(v.Error))
 	}
 	fmt.Fprintf(&b, "| Human review | %s |\n|:--|:--|\n", v.HumanReview)
 	if sc := v.Score; sc != nil {
+		// Floors and triggers are both policy rules to a reader; the rule
+		// itself is named under Triggers or in the breakdown.
 		setBy := "the score"
-		if th := sc.Thresholds; th != nil && pointsTier(sc.Points, *th) != sc.Risk {
-			setBy = fmt.Sprintf("a floor (the score alone is %s risk)", pointsTier(sc.Points, *th))
+		alone := sc.Risk
+		if th := sc.Thresholds; th != nil {
+			alone = pointsTier(sc.Points, *th)
 		}
-		if v.Risk != sc.Risk {
-			setBy = fmt.Sprintf("a trigger (the score alone is %s risk)", sc.Risk)
+		if v.Risk != alone {
+			setBy = fmt.Sprintf("a policy rule (score: %s)", alone)
 		}
 		fmt.Fprintf(&b, "| **Set by** | %s |\n| **Score** | %s |\n", setBy, scoreCell(sc))
 	}
@@ -108,18 +111,30 @@ func pointsTier(points int, th policy.Thresholds) policy.Risk {
 	return policy.RiskLow
 }
 
+var rank = map[policy.Risk]int{policy.RiskLow: 0, policy.RiskMedium: 1, policy.RiskHigh: 2}
+
 // cardSteps is how many dot positions each tier of a rating card has.
 const cardSteps = 5
 
 // cardName picks the rating card for a verdict, as scripts/verdict-cards.go
 // names them: the risk level, then the tier the score falls in and how far
-// into it, or "none" when there is no score to place.
-func cardName(risk policy.Risk, s *scoring.Result) string {
+// into it, or "none" when there is no score to place, then whether a human
+// must review.
+func cardName(risk policy.Risk, s *scoring.Result, review bool) string {
+	r := "noreview"
+	if review {
+		r = "review"
+	}
 	if s == nil || s.Thresholds == nil {
-		return string(risk) + "-none"
+		return fmt.Sprintf("%s-none-%s", risk, r)
 	}
 	th := *s.Thresholds
 	tier := pointsTier(s.Points, th)
+	// Policy rules only raise the risk, so the score can't sit above it; a
+	// card for that doesn't exist, so show the score at the top of the risk.
+	if rank[tier] > rank[risk] {
+		return fmt.Sprintf("%s-%s-%d-%s", risk, risk, cardSteps-1, r)
+	}
 	// High has no end, so it is read over the same width as medium.
 	start, span := th.High, th.High-th.Medium
 	if tier == policy.RiskLow {
@@ -132,7 +147,7 @@ func cardName(risk policy.Risk, s *scoring.Result) string {
 	if span > 0 {
 		step = min((s.Points-start)*cardSteps/span, cardSteps-1)
 	}
-	return fmt.Sprintf("%s-%s-%d", risk, tier, step)
+	return fmt.Sprintf("%s-%s-%d-%s", risk, tier, step, r)
 }
 
 // writeBreakdown puts the detail behind the score in a collapsed section: only

@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="340" height="72" viewBox="0 0 340 72" role="img" aria-label="low risk">
-<rect x="0.5" y="0.5" width="339" height="71" rx="8" fill="#161b22" stroke="#30363d"/>
-<rect x="14" y="18" width="106" height="36" rx="18" fill="#1a7f37"/>
-<text x="67" y="42" fill="#ffffff" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="16" font-weight="700" text-anchor="middle">LOW</text>
-<text x="136" y="28" fill="#e6edf3" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="600">low risk</text>
-<rect x="136" y="40" width="60" height="8" rx="4" fill="#1a7f37" opacity="0.45"/><text x="166" y="62" fill="#8d96a0" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="10" text-anchor="middle">low</text><rect x="200" y="40" width="60" height="8" rx="4" fill="#9a6700" opacity="1"/><text x="230" y="62" fill="#8d96a0" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="10" text-anchor="middle">medium</text><rect x="264" y="40" width="60" height="8" rx="4" fill="#30363d" opacity="1"/><text x="294" y="62" fill="#8d96a0" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="10" text-anchor="middle">high</text><circle cx="218" cy="44" r="7" fill="#e6edf3" stroke="#161b22" stroke-width="2"/>
-</svg>

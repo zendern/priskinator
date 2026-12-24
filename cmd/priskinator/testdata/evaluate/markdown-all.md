@@ -1,11 +1,11 @@
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/medium-low-1-dark.svg"><img src="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/medium-low-1-light.svg" alt="medium risk" height="72"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/medium-low-1-review-dark.svg"><img src="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/medium-low-1-review-light.svg" alt="medium merge risk, human review required" height="104"></picture>
 
 > [!WARNING]
 > Evaluation degraded: AI assessment unavailable
 
 | Human review | required |
 |:--|:--|
-| **Set by** | a floor (the score alone is low risk) |
+| **Set by** | a policy rule (score: low) |
 | **Score** | 5 (medium from 20, high from 50) |
 | **Triggers** | ` G7.security-paths ` (Security \*paths\*) |
 | **Reviewers** | ` security ` |

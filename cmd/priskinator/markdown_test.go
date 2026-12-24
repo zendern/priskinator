@@ -111,27 +111,27 @@ func TestCardName(t *testing.T) {
 		points int
 		want   string
 	}{
-		{policy.RiskLow, 0, "low-low-0"},
-		{policy.RiskLow, 4, "low-low-1"},
-		{policy.RiskLow, 19, "low-low-4"},
-		{policy.RiskMedium, 20, "medium-medium-0"},
-		{policy.RiskMedium, 26, "medium-medium-1"},
-		{policy.RiskMedium, 49, "medium-medium-4"},
-		{policy.RiskHigh, 50, "high-high-0"},
-		{policy.RiskHigh, 500, "high-high-4"},
-		{policy.RiskHigh, 5, "high-low-1"},
+		{policy.RiskLow, 0, "low-low-0-review"},
+		{policy.RiskLow, 4, "low-low-1-review"},
+		{policy.RiskLow, 19, "low-low-4-review"},
+		{policy.RiskMedium, 20, "medium-medium-0-review"},
+		{policy.RiskMedium, 26, "medium-medium-1-review"},
+		{policy.RiskMedium, 49, "medium-medium-4-review"},
+		{policy.RiskHigh, 50, "high-high-0-review"},
+		{policy.RiskHigh, 500, "high-high-4-review"},
+		{policy.RiskHigh, 5, "high-low-1-review"},
 	} {
-		if got := cardName(c.risk, &scoring.Result{Points: c.points, Thresholds: th}); got != c.want {
+		if got := cardName(c.risk, &scoring.Result{Points: c.points, Thresholds: th}, true); got != c.want {
 			t.Errorf("cardName(%s, %d) = %s, want %s", c.risk, c.points, got, c.want)
 		}
 	}
-	if got := cardName(policy.RiskHigh, nil); got != "high-none" {
+	if got := cardName(policy.RiskHigh, nil, false); got != "high-none-noreview" {
 		t.Errorf("no score: %s", got)
 	}
-	if got := cardName(policy.RiskLow, &scoring.Result{Points: 3}); got != "low-none" {
+	if got := cardName(policy.RiskLow, &scoring.Result{Points: 3}, true); got != "low-none-review" {
 		t.Errorf("no thresholds: %s", got)
 	}
-	if got := cardName(policy.RiskLow, &scoring.Result{Points: 3, Thresholds: &policy.Thresholds{}}); got != "low-high-0" {
+	if got := cardName(policy.RiskLow, &scoring.Result{Points: 3, Thresholds: &policy.Thresholds{}}, true); got != "low-low-4-review" {
 		t.Errorf("zero thresholds: %s", got)
 	}
 }
@@ -141,9 +141,12 @@ func TestCardName(t *testing.T) {
 func TestCardFilesExist(t *testing.T) {
 	th := &policy.Thresholds{Medium: 20, High: 50}
 	for _, risk := range []policy.Risk{policy.RiskLow, policy.RiskMedium, policy.RiskHigh} {
-		names := []string{cardName(risk, nil)}
-		for points := 0; points <= 100; points++ {
-			names = append(names, cardName(risk, &scoring.Result{Points: points, Thresholds: th}))
+		var names []string
+		for _, review := range []bool{true, false} {
+			names = append(names, cardName(risk, nil, review))
+			for points := 0; points <= 100; points++ {
+				names = append(names, cardName(risk, &scoring.Result{Points: points, Thresholds: th}, review))
+			}
 		}
 		for _, name := range names {
 			for _, theme := range []string{"light", "dark"} {
@@ -160,11 +163,11 @@ func TestMarkdownCard(t *testing.T) {
 		v    verdict.Verdict
 		want bool
 	}{
-		{verdict.Verdict{Risk: policy.RiskHigh, Evaluation: verdict.EvaluationOK}, true},
+		{verdict.Verdict{Risk: policy.RiskHigh, HumanReview: verdict.HumanReviewRequired, Evaluation: verdict.EvaluationOK}, true},
 		{verdict.Verdict{Risk: policy.RiskHigh, Evaluation: verdict.EvaluationError}, false},
 		{verdict.Verdict{Risk: "unknown", Evaluation: verdict.EvaluationOK}, false},
 	} {
-		got := strings.Contains(markdown(c.v), cardsURL+string(c.v.Risk)+"-none-light.svg")
+		got := strings.Contains(markdown(c.v), cardsURL+string(c.v.Risk)+"-none-review-light.svg")
 		if got != c.want {
 			t.Errorf("risk %q evaluation %q: card shown = %v, want %v", c.v.Risk, c.v.Evaluation, got, c.want)
 		}

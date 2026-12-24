@@ -1,16 +1,19 @@
 //go:build ignore
 
 // verdict-cards writes the rating images the verdict comment links to. Each
-// card shows the verdict's risk level and a low/medium/high track with a dot
-// for where the score falls: which tier, and how far into it in five steps.
+// card shows the merge risk, whether a human must review, and a low/medium/high
+// track with a dot for where the score alone falls: which tier, and how far
+// into it in five steps. When a policy rule raised the risk above the score, an
+// arrow runs from the dot to the final tier.
+//
 // The comment links them from this public repo, so repos that use priskinator,
 // private ones and fork PRs included, show them without hosting or uploads.
 //
-// Files are named <risk>-<score tier>-<step>-<theme>.svg, plus
-// <risk>-none-<theme>.svg for a verdict without a score. Run it with
-// `mise run verdict-cards` after changing the design, and bump version when an
-// existing card's look changes, so old comments keep the card they were posted
-// with.
+// Files are named <risk>-<score tier>-<step>-<review>-<theme>.svg, or
+// <risk>-none-<review>-<theme>.svg for a verdict without a score, where review
+// is "review" or "noreview". Run it with `mise run verdict-cards` after
+// changing the design, and bump version when an existing card's look changes,
+// so old comments keep the card they were posted with.
 package main
 
 import (
@@ -23,9 +26,10 @@ import (
 const (
 	version = "v1"
 	steps   = 5
+	font    = `font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif"`
 )
 
-type theme struct{ name, bg, border, fg, muted string }
+type theme struct{ name, panel, border, fg, muted string }
 
 var themes = []theme{
 	{"light", "#f6f8fa", "#d1d9e0", "#1f2328", "#59636e"},
@@ -37,33 +41,66 @@ var (
 	colours = map[string]string{"low": "#1a7f37", "medium": "#9a6700", "high": "#cf222e"}
 )
 
-const font = `font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif"`
+// Track geometry: three segments of width segW starting at trackX.
+const (
+	trackX = 150
+	segW   = 76
+	segGap = 6
+)
+
+func segX(i int) int { return trackX + i*(segW+segGap) }
 
 // card draws one image. tier is -1 for a verdict without a score.
-func card(risk string, tier, step int, t theme) string {
-	var track strings.Builder
+func card(risk string, tier, step int, review bool, t theme) string {
+	ri := index(risk)
+	var b strings.Builder
+	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="104" viewBox="0 0 420 104" role="img" aria-label="%s merge risk">`, risk)
+	fmt.Fprintf(&b, `<rect x="0.5" y="0.5" width="419" height="103" rx="10" fill="%s" stroke="%s"/>`, t.panel, t.border)
+	fmt.Fprintf(&b, `<rect x="16" y="16" width="116" height="72" rx="10" fill="%s"/>`, colours[risk])
+	fmt.Fprintf(&b, `<text x="74" y="46" fill="#ffffff" %s font-size="11" font-weight="600" text-anchor="middle" opacity="0.85">MERGE RISK</text>`, font)
+	fmt.Fprintf(&b, `<text x="74" y="70" fill="#ffffff" %s font-size="20" font-weight="700" text-anchor="middle">%s</text>`, font, strings.ToUpper(risk))
+
+	icon := fmt.Sprintf(`<path d="M-6 0 l4 4 l8 -9" fill="none" stroke="%s" stroke-width="2.2" stroke-linecap="round"/>`, colours["low"])
+	label := "No human review needed"
+	if review {
+		icon = fmt.Sprintf(`<g fill="none" stroke="%s" stroke-width="1.8"><circle cx="0" cy="-4" r="3.5"/><path d="M-6 7 a6 6 0 0 1 12 0"/></g>`, t.fg)
+		label = "Human review required"
+	}
+	fmt.Fprintf(&b, `<g transform="translate(%d,28)">%s</g>`, trackX+8, icon)
+	fmt.Fprintf(&b, `<text x="%d" y="33" fill="%s" %s font-size="14" font-weight="600">%s</text>`, trackX+22, t.fg, font, label)
+
 	for i, name := range tiers {
-		fill, opacity := t.border, "1"
-		if i < tier {
-			fill, opacity = colours[name], "0.45"
-		}
+		fill := t.border
 		if i == tier {
 			fill = colours[name]
 		}
-		fmt.Fprintf(&track, `<rect x="%d" y="40" width="60" height="8" rx="4" fill="%s" opacity="%s"/>`, 136+i*64, fill, opacity)
-		fmt.Fprintf(&track, `<text x="%d" y="62" fill="%s" %s font-size="10" text-anchor="middle">%s</text>`, 166+i*64, t.muted, font, name)
+		fmt.Fprintf(&b, `<rect x="%d" y="58" width="%d" height="8" rx="4" fill="%s"/>`, segX(i), segW, fill)
+		fmt.Fprintf(&b, `<text x="%d" y="84" fill="%s" %s font-size="10" text-anchor="middle">%s</text>`, segX(i)+segW/2, t.muted, font, name)
 	}
-	if tier >= 0 {
-		fmt.Fprintf(&track, `<circle cx="%d" cy="44" r="7" fill="%s" stroke="%s" stroke-width="2"/>`, 136+tier*64+6+step*12, t.fg, t.bg)
+	if tier < 0 {
+		fmt.Fprintf(&b, `<text x="%d" y="98" fill="%s" %s font-size="10">no score</text></svg>`+"\n", trackX, t.muted, font)
+		return b.String()
 	}
-	return fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" width="340" height="72" viewBox="0 0 340 72" role="img" aria-label="%[1]s risk">
-<rect x="0.5" y="0.5" width="339" height="71" rx="8" fill="%[3]s" stroke="%[4]s"/>
-<rect x="14" y="18" width="106" height="36" rx="18" fill="%[2]s"/>
-<text x="67" y="42" fill="#ffffff" %[7]s font-size="16" font-weight="700" text-anchor="middle">%[6]s</text>
-<text x="136" y="28" fill="%[5]s" %[7]s font-size="14" font-weight="600">%[1]s risk</text>
-%[8]s
-</svg>
-`, risk, colours[risk], t.bg, t.border, t.fg, strings.ToUpper(risk), font, track.String())
+	dot := segX(tier) + 6 + step*(segW-12)/(steps-1)
+	fmt.Fprintf(&b, `<circle cx="%d" cy="62" r="7" fill="%s" stroke="%s" stroke-width="2"/>`, dot, t.fg, t.panel)
+	fmt.Fprintf(&b, `<text x="%d" y="98" fill="%s" %s font-size="10">score: %s</text>`, trackX, t.muted, font, tiers[tier])
+	if ri > tier {
+		to := segX(ri) + segW/2
+		fmt.Fprintf(&b, `<defs><marker id="head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="%s"/></marker></defs>`, colours[risk])
+		fmt.Fprintf(&b, `<path d="M%d 53 Q%d 34 %d 54" fill="none" stroke="%s" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#head)"/>`, dot, (dot+to)/2, to, colours[risk])
+		fmt.Fprintf(&b, `<text x="%d" y="98" fill="%s" %s font-size="10" font-weight="600" text-anchor="end">raised by a policy rule</text>`, segX(2)+segW, colours[risk], font)
+	}
+	b.WriteString("</svg>\n")
+	return b.String()
+}
+
+func index(risk string) int {
+	for i, name := range tiers {
+		if name == risk {
+			return i
+		}
+	}
+	return -1
 }
 
 func main() {
@@ -76,12 +113,19 @@ func main() {
 			fail(err)
 		}
 	}
-	for _, risk := range tiers {
-		for _, t := range themes {
-			write(fmt.Sprintf("%s-none-%s.svg", risk, t.name), card(risk, -1, 0, t))
-			for tier, name := range tiers {
-				for step := range steps {
-					write(fmt.Sprintf("%s-%s-%d-%s.svg", risk, name, step, t.name), card(risk, tier, step, t))
+	for ri, risk := range tiers {
+		for _, review := range []bool{true, false} {
+			r := "noreview"
+			if review {
+				r = "review"
+			}
+			for _, t := range themes {
+				write(fmt.Sprintf("%s-none-%s-%s.svg", risk, r, t.name), card(risk, -1, 0, review, t))
+				// The score alone can't be above the final risk.
+				for tier := 0; tier <= ri; tier++ {
+					for step := range steps {
+						write(fmt.Sprintf("%s-%s-%d-%s-%s.svg", risk, tiers[tier], step, r, t.name), card(risk, tier, step, review, t))
+					}
 				}
 			}
 		}
