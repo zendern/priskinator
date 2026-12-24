@@ -21,7 +21,7 @@
     {
       "rule": "policy-loosening",
       "file": "/limits/max_changed_lines",
-      "detail": "cannot raise 5000 to 9000"
+      "detail": "raises 5000 to 9000"
     }
   ],
   "evaluation": "ok",
