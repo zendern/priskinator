@@ -15,14 +15,12 @@
   "triggers": [],
   "required_reviewers": [],
   "descriptions": {
-    "G7.security-content": "Security-sensitive logic changes found by content rules",
     "G8.base-image": "Container base image change",
     "G8.install-hooks": "Package install hooks (preinstall, install, postinstall, prepare)",
     "G8.new-dependency": "New direct dependency in a manifest"
   },
   "reasons": [],
   "not_evaluated": [
-    "G7.security-content",
     "G8.base-image",
     "G8.install-hooks",
     "G8.new-dependency"

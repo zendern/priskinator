@@ -1,0 +1,9 @@
+# gitleaks settings for the pre-commit hook: the default rules, plus one
+# allowlist. The G7 content-rule fixtures hold fake tokens on purpose, shaped
+# like real ones so the rules that look for them can be tested (ADR 0035).
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fake credentials in the G7 content-rule fixtures"
+paths = ['''^internal/content/testdata/g7/''']
