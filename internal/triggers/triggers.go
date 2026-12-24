@@ -165,9 +165,9 @@ func (e *evaluator) matchShape(f changeset.File) {
 	}
 }
 
-// matchMove fires when a deletion removes a watched file, or a rename takes a
-// file out of a rule that watched its old path. A rename within the same rule
-// keeps the file watched, and a copy leaves the original in place.
+// matchMove fires when a deletion or rename touches a file whose old path a
+// rule watched, even when the new path is still watched (ADR 0006). A copy
+// leaves the original in place.
 func (e *evaluator) matchMove(f changeset.File) {
 	if f.Status != changeset.StatusDeleted && f.Status != changeset.StatusRenamed {
 		return
@@ -181,17 +181,12 @@ func (e *evaluator) matchMove(f changeset.File) {
 		if _, _, ok := e.match(id, old); !ok {
 			continue
 		}
-		if f.Status == changeset.StatusRenamed {
-			if _, _, still := e.match(id, f.Path); still {
-				continue
-			}
-		}
 		left = append(left, id)
 	}
 	if len(left) == 0 {
 		return
 	}
-	verb := "moved out of"
+	verb := "moved from"
 	if f.Status == changeset.StatusDeleted {
 		verb = "deleted from"
 	}
