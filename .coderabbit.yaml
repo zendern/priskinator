@@ -7,8 +7,9 @@ reviews:
   # the commit status is driven by our repository config and required checks, we don't want CodeRabbit messing with it
   commit_status: false
   auto_review:
-    # a main purpose of opening a draft PR might be to get CodeRabbit feedback early
-    drafts: true
+    # Reviews are limited on the free OSS plan, so don't spend one on every PR and push. When a PR (draft or not) is
+    # ready, tick "Trigger review" in CodeRabbit's comment on it, or comment `@coderabbitai review`.
+    enabled: false
   finishing_touches:
     docstrings:
       enabled: false # if we wanted AI to generate docstrings, it would be via CLI, not in the GitHub interface
