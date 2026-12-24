@@ -3,6 +3,7 @@ package changeset
 import (
 	"bytes"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 )
@@ -173,6 +174,15 @@ func parseRange(s string) (start, count int, err error) {
 	}
 	if start < 0 || count < 0 {
 		return 0, 0, fmt.Errorf("negative range %q", s)
+	}
+	// Git numbers lines from 1, and only an empty side (count 0) reports line
+	// 0. A range that starts at 0 with lines, or runs past the largest int,
+	// would give line numbers the rest of the engine can't trust.
+	if start == 0 && count > 0 {
+		return 0, 0, fmt.Errorf("range %q starts at line 0", s)
+	}
+	if start > math.MaxInt-count {
+		return 0, 0, fmt.Errorf("range %q is too large", s)
 	}
 	return start, count, nil
 }

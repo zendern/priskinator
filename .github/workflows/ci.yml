@@ -84,7 +84,8 @@ jobs:
     # Same condition as checks.
     if: ${{ !cancelled() && (github.event_name == 'pull_request' && !github.event.pull_request.draft && (github.event.action != 'edited' || github.event.changes.base) || needs.tree-check.outputs.run-checks == 'true') }}
     runs-on: ubuntu-26.04-arm
-    # Under a minute today (race tests plus the coverage gate).
+    # Under three minutes today: race tests, the coverage gate, then 90s of
+    # fuzzing.
     timeout-minutes: 10
     permissions:
       contents: read
@@ -94,6 +95,11 @@ jobs:
           go-version-file: go.mod
       # Every test suite: today, race tests with the .testcoverage.yml gate.
       - run: mise run all-tests
+      # Time-limited fuzzing of the parsers that read git output for an
+      # untrusted head (ADR 0005): about a minute and a half in all.
+      - run: mise run fuzz
+        env:
+          FUZZTIME: 30s
 
   # The one check to require. A job that needs a failed job is skipped, which
   # reads as neither pass nor fail; always() plus alls-green turns the others

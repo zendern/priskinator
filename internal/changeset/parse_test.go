@@ -3,6 +3,7 @@ package changeset
 import (
 	"bufio"
 	"context"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -313,6 +314,10 @@ func TestSplitBlocksErrors(t *testing.T) {
 		{"bad hunk header", "diff --git a/x b/x\n@@ -x +1 @@\n", "line 2: bad hunk header"},
 		{"truncated hunk", "diff --git a/x b/x\n@@ -1,2 +1,2 @@\n-a\n", "truncated"},
 		{"bad hunk line", "diff --git a/x b/x\n@@ -1 +1 @@\n?a\n+b\n", "unexpected hunk line"},
+		// Found by FuzzSplitBlocks: line 0 with lines in the range.
+		{"range from line 0", "diff --git a/x b/x\n@@ -0 +0 @@\n-\n \n", `range "0" starts at line 0`},
+		{"new range from line 0", "diff --git a/x b/x\n@@ -1,0 +0,2 @@\n+a\n+b\n", `range "0,2" starts at line 0`},
+		{"range past the largest int", "diff --git a/x b/x\n@@ -9223372036854775807,1 +1 @@\n-a\n+b\n", "is too large"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -501,5 +506,29 @@ func TestCommandAttrSource(t *testing.T) {
 	g.emptyTree = oidA
 	if args := g.command(context.Background(), nil, "x").Args; !slices.Contains(args, "--attr-source="+oidA) {
 		t.Errorf("args = %q, want --attr-source=%s", args, oidA)
+	}
+}
+
+// TestParseRangeEdges pins the limits FuzzSplitBlocks led to: an empty side
+// may start at 0, and a range may end exactly at the largest int.
+func TestParseRangeEdges(t *testing.T) {
+	for _, tt := range []struct {
+		in           string
+		start, count int
+	}{
+		{"0,0", 0, 0},
+		{"1", 1, 1},
+		{"9223372036854775806,1", math.MaxInt - 1, 1},
+		{"9223372036854775807,0", math.MaxInt, 0},
+	} {
+		start, count, err := parseRange(tt.in)
+		if err != nil || start != tt.start || count != tt.count {
+			t.Errorf("parseRange(%q) = %d, %d, %v; want %d, %d", tt.in, start, count, err, tt.start, tt.count)
+		}
+	}
+	for _, in := range []string{"0", "0,1", "9223372036854775807,1", "9223372036854775806,2"} {
+		if _, _, err := parseRange(in); err == nil {
+			t.Errorf("parseRange(%q) accepted", in)
+		}
 	}
 }

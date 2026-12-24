@@ -1,0 +1,8 @@
+diff --git a/link b/link
+deleted file mode 100644
+@@ -1 +0,0 @@
+-x
+diff --git a/link b/link
+new file mode 120000
+@@ -0,0 +1 @@
++target
