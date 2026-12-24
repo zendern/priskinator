@@ -3,12 +3,17 @@
 > [!WARNING]
 > Evaluation degraded: AI assessment unavailable
 
-**Reviewers:** ` security ` · **Policy rules:** ` G7.security-paths ` (Security \*paths\*)
+**Reviewers:** ` security `
+
+**Policy rules:**
+- ` G7.security-paths ` Security \*paths\*
 
 <details>
 <summary>Details</summary>
 
-**Score:** 5 (medium from 20, high from 50) · score alone: low; raised by a policy rule
+**Score:** 5, which alone is low; raised by a policy rule
+
+<sub>Levels: low 0–19 · medium 20–49 · high 50+</sub>
 
 | Factor | Points | Detail |
 |---|--:|---|
@@ -16,14 +21,19 @@
 
 Policy rule: auth code raises the risk to medium for ` auth/login.go `
 
-Excluded from scoring: ` go.sum `
+a note
 
-Note: a note
+<details>
+<summary>Excluded from scoring (1)</summary>
+
+- ` go.sum `
+
+</details>
 
 | Rule | File | Detail |
 |---|---|---|
 | ` G7.security-paths ` | ` auth/login.go ` | matches "auth/\*\*" |
 
-<sub>Factors that added no points are hidden. [How priskinator rates a PR](https://github.com/zendern/priskinator/blob/main/docs/verdict.md)</sub>
+[How priskinator rates a PR](https://github.com/zendern/priskinator/blob/main/docs/verdict.md)
 
 </details>

@@ -40,7 +40,16 @@ func markdown(v verdict.Verdict) string {
 	}
 	// Only who must review and which rules fired stay in view; everything
 	// else waits in one collapsed section.
-	fmt.Fprintf(&b, "**Reviewers:** %s · **Policy rules:** %s\n\n<details>\n<summary>Details</summary>\n\n", codes(v.RequiredReviewers), rules(v))
+	fmt.Fprintf(&b, "**Reviewers:** %s\n\n**Policy rules:**", codes(v.RequiredReviewers))
+	if len(v.Triggers) == 0 {
+		b.WriteString(" none\n")
+	} else {
+		b.WriteString("\n")
+		for _, id := range v.Triggers {
+			fmt.Fprintf(&b, "- %s\n", rule(v, id))
+		}
+	}
+	b.WriteString("\n<details>\n<summary>Details</summary>\n\n")
 	if sc := v.Score; sc != nil {
 		writeBreakdown(&b, v.Risk, sc)
 	}
@@ -66,32 +75,16 @@ func markdown(v verdict.Verdict) string {
 			fmt.Fprintf(&b, "| %s | %s | %s |\n", rule, file, text(r.Detail))
 		}
 	}
-	fmt.Fprintf(&b, "\n<sub>Factors that added no points are hidden. [How priskinator rates a PR](%s)</sub>\n\n</details>\n", docsURL)
+	fmt.Fprintf(&b, "\n[How priskinator rates a PR](%s)\n\n</details>\n", docsURL)
 	return b.String()
 }
 
-// rules lists the fired rules with what each is for, or "none".
-func rules(v verdict.Verdict) string {
-	if len(v.Triggers) == 0 {
-		return "none"
+// rule names a fired rule with what it is for.
+func rule(v verdict.Verdict, id string) string {
+	if d := v.Descriptions[id]; d != "" {
+		return code(id) + " " + text(d)
 	}
-	out := make([]string, len(v.Triggers))
-	for i, id := range v.Triggers {
-		out[i] = code(id)
-		if d := v.Descriptions[id]; d != "" {
-			out[i] += " (" + text(d) + ")"
-		}
-	}
-	return strings.Join(out, ", ")
-}
-
-// scoreCell shows the points and, when known, the thresholds they are read
-// against.
-func scoreCell(s *scoring.Result) string {
-	if th := s.Thresholds; th != nil {
-		return fmt.Sprintf("%d (medium from %d, high from %d)", s.Points, th.Medium, th.High)
-	}
-	return fmt.Sprintf("%d", s.Points)
+	return code(id)
 }
 
 // pointsTier is the tier the points alone fall in, before floors.
@@ -153,11 +146,14 @@ func writeBreakdown(b *strings.Builder, risk policy.Risk, s *scoring.Result) {
 	if th := s.Thresholds; th != nil {
 		alone = pointsTier(s.Points, *th)
 	}
-	setBy := "set by the score"
+	setBy := "which sets the level"
 	if risk != alone {
-		setBy = fmt.Sprintf("score alone: %s; raised by a policy rule", alone)
+		setBy = fmt.Sprintf("which alone is %s; raised by a policy rule", alone)
 	}
-	fmt.Fprintf(b, "**Score:** %s · %s\n", scoreCell(s), setBy)
+	fmt.Fprintf(b, "**Score:** %d, %s\n", s.Points, setBy)
+	if th := s.Thresholds; th != nil {
+		fmt.Fprintf(b, "\n<sub>Levels: low 0–%d · medium %d–%d · high %d+</sub>\n", th.Medium-1, th.Medium, th.High-1, th.High)
+	}
 	table := "\n| Factor | Points | Detail |\n|---|--:|---|\n"
 	for _, f := range s.Factors {
 		if f.Points > 0 {
@@ -168,11 +164,15 @@ func writeBreakdown(b *strings.Builder, risk policy.Risk, s *scoring.Result) {
 	for _, fl := range s.Floors {
 		fmt.Fprintf(b, "\nPolicy rule: %s raises the risk to %s for %s\n", text(fl.Description), fl.Risk, codes(fl.Paths))
 	}
-	if len(s.Excluded) > 0 {
-		fmt.Fprintf(b, "\nExcluded from scoring: %s\n", codes(s.Excluded))
-	}
 	for _, n := range s.Notes {
-		fmt.Fprintf(b, "\nNote: %s\n", text(n))
+		fmt.Fprintf(b, "\n%s\n", text(n))
+	}
+	if len(s.Excluded) > 0 {
+		fmt.Fprintf(b, "\n<details>\n<summary>Excluded from scoring (%d)</summary>\n\n", len(s.Excluded))
+		for _, path := range s.Excluded {
+			fmt.Fprintf(b, "- %s\n", code(path))
+		}
+		b.WriteString("\n</details>\n")
 	}
 }
 
