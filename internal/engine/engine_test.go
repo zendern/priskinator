@@ -15,6 +15,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/zendern/priskinator/internal/changeset"
 	"github.com/zendern/priskinator/internal/policy"
 	"github.com/zendern/priskinator/internal/scoring"
 	"github.com/zendern/priskinator/internal/testgit"
@@ -194,8 +195,12 @@ func TestEvaluateReturnsTheVerdict(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := v.Inputs; got != (verdict.Inputs{ToolVersion: "v1.2.3", Base: base, Head: head, PolicySHA256: want}) {
-		t.Errorf("Inputs = %+v, want the tool version, both commits and the defaults' hash %s", got, want)
+	cs, err := changeset.FromGit(context.Background(), r.Dir, base, head, changeset.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := v.Inputs; got != (verdict.Inputs{ToolVersion: "v1.2.3", Base: base, Head: head, PolicySHA256: want, DiffSHA256: cs.DiffSHA256}) {
+		t.Errorf("Inputs = %+v, want the tool version, both commits, the diff's hash and the defaults' hash %s", got, want)
 	}
 	if again := Evaluate(context.Background(), Request{Repo: r.Dir, Base: "HEAD~1", Head: "HEAD", ToolVersion: "v1.2.3"}); !reflect.DeepEqual(again, v) {
 		t.Errorf("same change by other revision names = %+v, want %+v", again, v)
@@ -210,6 +215,10 @@ func TestEvaluateRecordsKnownInputsOnFailure(t *testing.T) {
 	r.Write(".priskinator/policy.yaml", "version: 1\n")
 	head := r.Commit("head")
 	badOrg := writeFile(t, "version: 99\n")
+	cs, err := changeset.FromGit(context.Background(), r.Dir, base, head, changeset.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	tests := []struct {
 		name string
@@ -218,7 +227,7 @@ func TestEvaluateRecordsKnownInputsOnFailure(t *testing.T) {
 	}{
 		{"bad base", Request{Base: "nope", Head: head}, verdict.Inputs{ToolVersion: "t"}},
 		{"bad head", Request{Base: base, Head: "nope"}, verdict.Inputs{ToolVersion: "t", Base: base}},
-		{"bad org baseline", Request{Base: base, Head: head, OrgPolicyPath: badOrg}, verdict.Inputs{ToolVersion: "t", Base: base, Head: head, OrgPolicySHA256: fileHash([]byte("version: 99\n"), true)}},
+		{"bad org baseline", Request{Base: base, Head: head, OrgPolicyPath: badOrg}, verdict.Inputs{ToolVersion: "t", Base: base, Head: head, OrgPolicySHA256: fileHash([]byte("version: 99\n"), true), DiffSHA256: cs.DiffSHA256}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
