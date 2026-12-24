@@ -1,0 +1,27 @@
+name: content findings route like path rules
+description: >-
+  A suppression and a test skip on added lines, found by the content rules and
+  passed in as data, fire their G9 rules and route to platform (ADR 0026).
+change:
+  files:
+    - path: internal/pay/charge.go
+      status: modified
+      hunks:
+        - added:
+            - "	err := charge(ctx) //nolint:errcheck"
+    - path: internal/pay/charge_test.go
+      status: modified
+      hunks:
+        - added:
+            - "	t.Skip(\"flaky\")"
+content:
+  covered: [G9.suppressions, G9.test-skips]
+  findings:
+    - {rule: G9.suppressions, path: internal/pay/charge.go, line: 12, detail: "nolint suppression (go-nolint)"}
+    - {rule: G9.test-skips, path: internal/pay/charge_test.go, line: 30, detail: "test skipped (go-t-skip)"}
+expect:
+  risk: medium
+  human_review: required
+  triggers: [G9.suppressions, G9.test-skips]
+  triggers_absent: [content-unavailable]
+  reviewers: [platform]

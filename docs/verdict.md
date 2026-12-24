@@ -25,7 +25,8 @@ decided it.
 
 The rules that match paths and the G10 rules run on every change:
 G1 to G6, `G7.security-paths`, `G8.registry-config` and all of G10. The rules
-that need to read the changed code don't run yet:
+that read the changed code run through a pinned ast-grep (ADR 0026), but no
+rule packs ship for them yet:
 
 - `G7.security-content`
 - `G8.new-dependency`, `G8.install-hooks` and `G8.base-image`
@@ -34,6 +35,10 @@ that need to read the changed code don't run yet:
 Until they do, every verdict lists them under "Not checked yet" (in JSON,
 `not_evaluated`). They never fire, so a reviewer should look for what they
 cover. A rule your own policy adds without paths is listed the same way.
+
+If the content rules can't run, for example because ast-grep is missing or is
+another version, the verdict fires `content-unavailable`, rates the change
+high and says why. The rules it couldn't run stay listed as not checked.
 
 ## Score
 
