@@ -356,16 +356,16 @@ func fieldCases() []fieldCase {
 			field: "scoring.exclude_paths", dir: weaken, name: "exclude more paths",
 			repo: "version: 1\nscoring:\n  exclude_paths: [\"**/vendor/**\", \"src/**\"]\n", paths: []string{"/scoring/exclude_paths"},
 			check: func(t *testing.T, got *Policy) {
-				if slices.Contains(got.Scoring.ExcludePaths, "src/**") || !slices.Contains(got.Scoring.ExcludePaths, "**/vendor/**") {
+				if slices.Contains(got.Scoring.ExcludePaths, "src/**") || !slices.Equal(got.Scoring.ExcludePaths, Defaults().Scoring.ExcludePaths) {
 					t.Errorf("exclude_paths = %v", got.Scoring.ExcludePaths)
 				}
 			},
 		},
 		{
-			field: "scoring.exclude_paths", dir: tighten, name: "exclude fewer paths",
+			field: "scoring.exclude_paths", dir: tighten, name: "list only baseline paths, keeping the rest",
 			repo: "version: 1\nscoring:\n  exclude_paths: [\"**/vendor/**\"]\n",
 			check: func(t *testing.T, got *Policy) {
-				if !slices.Equal(got.Scoring.ExcludePaths, []string{"**/vendor/**"}) {
+				if !slices.Equal(got.Scoring.ExcludePaths, Defaults().Scoring.ExcludePaths) {
 					t.Errorf("exclude_paths = %v", got.Scoring.ExcludePaths)
 				}
 			},
@@ -927,8 +927,11 @@ func TestResolveEveryWeakening(t *testing.T) {
 			if len(res.Triggers) != 0 {
 				t.Errorf("triggers = %v", res.Triggers)
 			}
-			if want := Overlay(Defaults(), mustParse(t, tc.repo)); !reflect.DeepEqual(res.Policy, want) {
-				t.Errorf("policy differs from the repo laid over the defaults:\n%+v\nwant\n%+v", res.Policy, want)
+			wantP := Overlay(Defaults(), mustParse(t, tc.repo))
+			// The org may replace the default exclusions; a repo only adds.
+			wantP.Scoring.ExcludePaths = union(Defaults().Scoring.ExcludePaths, mustParse(t, tc.repo).Scoring.ExcludePaths)
+			if !reflect.DeepEqual(res.Policy, wantP) {
+				t.Errorf("policy differs from the repo laid over the defaults:\n%+v\nwant\n%+v", res.Policy, wantP)
 			}
 		})
 	}

@@ -2,7 +2,8 @@
 #
 # This repo hosts the gate, so engine code decides every future verdict. The
 # defaults only see a change's size, and rated policy-layer changes low in the
-# first dogfooding run. These rules only tighten the defaults.
+# first dogfooding run. These rules tighten the defaults, except that scoring
+# also leaves out the generated verdict card images.
 version: 1
 
 triggers:
@@ -12,6 +13,10 @@ triggers:
       - "internal/policy/*.schema.json"
 
 scoring:
+  # Added to the default exclusions: the verdict card images, which
+  # scripts/verdict-cards.go generates.
+  exclude_paths:
+    - "assets/verdict/**"
   floors:
     - description: the policy layer decides what the gate enforces
       paths:
