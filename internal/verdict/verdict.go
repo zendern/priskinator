@@ -42,32 +42,55 @@ const (
 	HumanReviewOptional = "optional"
 )
 
-// Verdict is the outcome of one evaluation, in the shape of ADR 0003.
+// Verdict is the outcome of one evaluation, in the shape of ADR 0003. It is
+// the engine's internal result: the published JSON format is internal/report's
+// versioned output types, mapped from it field by field, so a refactor here
+// cannot change what readers of the JSON see.
 type Verdict struct {
-	Risk        policy.Risk `json:"risk"`
-	HumanReview string      `json:"human_review"`
+	// Inputs identifies what the verdict was computed from.
+	Inputs      Inputs
+	Risk        policy.Risk
+	HumanReview string
 	// BotEligible and ChangeClass are computed and recorded but never acted on
 	// under ADR 0004 option A.
-	BotEligible       bool     `json:"bot_eligible"`
-	ChangeClass       string   `json:"change_class,omitempty"`
-	Triggers          []string `json:"triggers"`
-	RequiredReviewers []string `json:"required_reviewers"`
+	BotEligible       bool
+	ChangeClass       string
+	Triggers          []string
+	RequiredReviewers []string
 	// Descriptions give the policy's description of each fired rule that
 	// has one, so a report can say what the rule is for.
-	Descriptions map[string]string `json:"descriptions,omitempty"`
-	Reasons      []Reason          `json:"reasons"`
-	Evaluation   Evaluation        `json:"evaluation"`
+	Descriptions map[string]string
+	Reasons      []Reason
+	Evaluation   Evaluation
 	// Score is the scoring breakdown, nil when evaluation failed.
-	Score *scoring.Result `json:"score,omitempty"`
+	Score *scoring.Result
 	// Error says why evaluation failed or was degraded.
-	Error string `json:"error,omitempty"`
+	Error string
+}
+
+// Inputs identifies what a verdict was computed from, so a stored verdict can
+// be tied to its commits, policy and tool (ADR 0003 reproducibility, ADR 0009).
+// A field is empty when evaluation failed before it was known.
+type Inputs struct {
+	// ToolVersion is the priskinator version that computed the verdict.
+	ToolVersion string
+	// Base and Head are the full commit IDs compared.
+	Base, Head string
+	// PolicySHA256 is the hex SHA-256 of the effective policy (see
+	// internal/engine).
+	PolicySHA256 string
+	// OrgPolicySHA256 and RepoPolicySHA256 are the hex SHA-256 of the org
+	// baseline and the base commit's repo policy as read, empty when there is
+	// none. The effective policy alone doesn't fix the verdict: which layer set
+	// a value decides whether a loosening is applied or refused (ADR 0020).
+	OrgPolicySHA256, RepoPolicySHA256 string
 }
 
 // Reason is one thing that contributed to the verdict, with its evidence.
 type Reason struct {
-	Rule   string `json:"rule"`
-	File   string `json:"file,omitempty"`
-	Detail string `json:"detail"`
+	Rule   string
+	File   string
+	Detail string
 }
 
 // AI is the optional AI assessment as data (ADR 0008). Runs holds every
@@ -222,7 +245,13 @@ type builder struct {
 	v *Verdict
 }
 
+// raise lifts the verdict's risk to r. A risk the verdict can't name, such
+// as a custom rule that sets none, counts as high, so the verdict always
+// carries low, medium or high (ADR 0003, fail closed).
 func (b builder) raise(r policy.Risk) {
+	if r != policy.RiskLow && r != policy.RiskMedium {
+		r = policy.RiskHigh
+	}
 	b.v.Risk = policy.MaxRisk(b.v.Risk, r)
 }
 

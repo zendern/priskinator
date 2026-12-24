@@ -31,7 +31,7 @@ Flags:
 // and writes the verdict. The evaluation itself lives in internal/engine and
 // the output formats in internal/report (ADR 0022).
 func runEvaluate(args []string, stdout, stderr io.Writer) int {
-	req := engine.Request{}
+	req := engine.Request{ToolVersion: version}
 	var format string
 	fs := flag.NewFlagSet("evaluate", flag.ContinueOnError)
 	fs.SetOutput(stderr)

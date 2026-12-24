@@ -1,4 +1,14 @@
 {
+  "schema": "priskinator.verdict/v1",
+  "tool": {
+    "name": "priskinator",
+    "version": "dev"
+  },
+  "base_sha": "a3e0e209471ce8987f78a40a6b163efe01e6c338",
+  "head_sha": "9613a01ca174bd20506394b3c8598ce22e2d5266",
+  "policy": {
+    "sha256": "95a3f9f69b5837fa5294c7152ed6f23b303b19199a9566d6b1bbc64bfc29a1fc"
+  },
   "risk": "low",
   "human_review": "required",
   "bot_eligible": false,

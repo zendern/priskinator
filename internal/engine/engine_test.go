@@ -2,12 +2,17 @@ package engine
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v3"
 
 	"github.com/zendern/priskinator/internal/policy"
 	"github.com/zendern/priskinator/internal/testgit"
@@ -48,7 +53,7 @@ func TestEvaluateFailsClosed(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if _, err := evaluate(context.Background(), tt.req); err == nil || !strings.Contains(err.Error(), tt.want) {
+			if _, err := evaluate(context.Background(), tt.req, &verdict.Inputs{}); err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("error = %v, want %q", err, tt.want)
 			}
 		})
@@ -80,7 +85,7 @@ func TestEvaluateRejectsNonRegularFiles(t *testing.T) {
 			}
 			r.Write("a.txt", "a\n")
 			head := r.Commit("head")
-			_, err := evaluate(context.Background(), Request{Repo: r.Dir, Base: base, Head: head})
+			_, err := evaluate(context.Background(), Request{Repo: r.Dir, Base: base, Head: head}, &verdict.Inputs{})
 			if err == nil || !strings.Contains(err.Error(), "not a regular file") {
 				t.Errorf("error = %v, want a not-regular error", err)
 			}
@@ -133,9 +138,95 @@ func TestEvaluateReturnsTheVerdict(t *testing.T) {
 	r.Write("README.md", "# readme\n\nMore words.\n")
 	head := r.Commit("head")
 
-	v := Evaluate(context.Background(), Request{Repo: r.Dir, Base: base, Head: head})
+	v := Evaluate(context.Background(), Request{Repo: r.Dir, Base: base, Head: head, ToolVersion: "v1.2.3"})
 	if v.EvaluationFailed() || v.Score == nil || v.Error != "" {
 		t.Errorf("Evaluate = %+v, want a computed verdict", v)
+	}
+	want, err := policyHash(policy.Defaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := v.Inputs; got != (verdict.Inputs{ToolVersion: "v1.2.3", Base: base, Head: head, PolicySHA256: want}) {
+		t.Errorf("Inputs = %+v, want the tool version, both commits and the defaults' hash %s", got, want)
+	}
+	if again := Evaluate(context.Background(), Request{Repo: r.Dir, Base: "HEAD~1", Head: "HEAD", ToolVersion: "v1.2.3"}); !reflect.DeepEqual(again, v) {
+		t.Errorf("same change by other revision names = %+v, want %+v", again, v)
+	}
+}
+
+// TestEvaluateRecordsKnownInputsOnFailure checks that a failed verdict still
+// names what was known when evaluation stopped.
+func TestEvaluateRecordsKnownInputsOnFailure(t *testing.T) {
+	r := testgit.New(t)
+	base := r.Commit("base")
+	r.Write(".priskinator/policy.yaml", "version: 1\n")
+	head := r.Commit("head")
+	badOrg := writeFile(t, "version: 99\n")
+
+	tests := []struct {
+		name string
+		req  Request
+		want verdict.Inputs
+	}{
+		{"bad base", Request{Base: "nope", Head: head}, verdict.Inputs{ToolVersion: "t"}},
+		{"bad head", Request{Base: base, Head: "nope"}, verdict.Inputs{ToolVersion: "t", Base: base}},
+		{"bad org baseline", Request{Base: base, Head: head, OrgPolicyPath: badOrg}, verdict.Inputs{ToolVersion: "t", Base: base, Head: head, OrgPolicySHA256: fileHash([]byte("version: 99\n"))}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.req.Repo, tt.req.ToolVersion = r.Dir, "t"
+			v := Evaluate(context.Background(), tt.req)
+			if !v.EvaluationFailed() || v.Inputs != tt.want {
+				t.Errorf("Evaluate = %+v, want a failed verdict with inputs %+v", v, tt.want)
+			}
+		})
+	}
+}
+
+func TestEvaluateHashesTheEffectivePolicy(t *testing.T) {
+	r := testgit.New(t)
+	r.Write(".priskinator/policy.yaml", "version: 1\nlimits:\n  max_changed_files: 7\n")
+	base := r.Commit("base")
+	head := r.Commit("head")
+	v := Evaluate(context.Background(), Request{Repo: r.Dir, Base: base, Head: head})
+	defaults, err := policyHash(policy.Defaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.EvaluationFailed() || len(v.Inputs.PolicySHA256) != 64 || v.Inputs.PolicySHA256 == defaults {
+		t.Errorf("PolicySHA256 = %q, want a hash that differs from the defaults' %s", v.Inputs.PolicySHA256, defaults)
+	}
+}
+
+func TestPolicyHash(t *testing.T) {
+	a, err := policyHash(policy.Defaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := policyHash(policy.Defaults()); a != b {
+		t.Errorf("hash changed between calls: %s, %s", a, b)
+	}
+	data, err := yaml.Marshal(policy.Defaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(data)
+	if want := hex.EncodeToString(sum[:]); a != want {
+		t.Errorf("policyHash = %s, want the SHA-256 of the YAML encoding, %s", a, want)
+	}
+
+	boom := errors.New("boom")
+	orig := marshalPolicy
+	t.Cleanup(func() { marshalPolicy = orig })
+	marshalPolicy = func(*policy.Policy) ([]byte, error) { return nil, boom }
+	if got, err := policyHash(policy.Defaults()); !errors.Is(err, boom) || got != "" || !strings.Contains(err.Error(), "hash effective policy") {
+		t.Errorf("policyHash with a failing encoder = %q, %v", got, err)
+	}
+
+	r := testgit.New(t)
+	base := r.Commit("base")
+	if v := Evaluate(context.Background(), Request{Repo: r.Dir, Base: base, Head: base}); !v.EvaluationFailed() || !strings.Contains(v.Error, "boom") {
+		t.Errorf("Evaluate with a failing encoder = %+v, want it failed closed", v)
 	}
 }
 
@@ -164,5 +255,41 @@ func TestReadOrgPolicy(t *testing.T) {
 	big := writeFile(t, strings.Repeat("#", policy.MaxPolicyBytes+1))
 	if _, err := readOrgPolicy(big); !errors.Is(err, errOversizePolicy) {
 		t.Errorf("oversize org baseline = %v, want errOversizePolicy", err)
+	}
+}
+
+// TestEvaluateHashesThePolicyFiles checks that two evaluations with the same
+// effective policy but different layers record different inputs: which layer
+// set a value decides whether a loosening is applied or refused.
+func TestEvaluateHashesThePolicyFiles(t *testing.T) {
+	r := testgit.New(t)
+	repoPolicy := "version: 1\nlimits:\n  max_changed_lines: 9000\n"
+	r.Write(PolicyPath, repoPolicy)
+	base := r.Commit("base")
+	head := r.Commit("head")
+	orgPolicy := "version: 1\nlimits:\n  max_changed_lines: 9000\n"
+	org := writeFile(t, orgPolicy)
+
+	alone := Evaluate(context.Background(), Request{Repo: r.Dir, Base: base, Head: head})
+	withOrg := Evaluate(context.Background(), Request{Repo: r.Dir, Base: base, Head: head, OrgPolicyPath: org})
+	if alone.EvaluationFailed() || withOrg.EvaluationFailed() {
+		t.Fatalf("evaluations failed: %+v, %+v", alone, withOrg)
+	}
+	if alone.Inputs.PolicySHA256 != withOrg.Inputs.PolicySHA256 {
+		t.Fatalf("effective policies differ; the test needs them equal")
+	}
+	if alone.Inputs.OrgPolicySHA256 != "" || withOrg.Inputs.OrgPolicySHA256 != fileHash([]byte(orgPolicy)) {
+		t.Errorf("org hashes = %q, %q", alone.Inputs.OrgPolicySHA256, withOrg.Inputs.OrgPolicySHA256)
+	}
+	for _, v := range []verdict.Verdict{alone, withOrg} {
+		if v.Inputs.RepoPolicySHA256 != fileHash([]byte(repoPolicy)) {
+			t.Errorf("repo hash = %q", v.Inputs.RepoPolicySHA256)
+		}
+	}
+	if got := fileHash(nil); got != "" {
+		t.Errorf("fileHash(nil) = %q, want none", got)
+	}
+	if got := fileHash([]byte{}); got != "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" {
+		t.Errorf("fileHash(empty file) = %q, want the empty SHA-256", got)
 	}
 }

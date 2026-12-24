@@ -58,7 +58,7 @@ func TestWrite(t *testing.T) {
 	}{
 		{Human, HumanText(v)},
 		{Markdown, MarkdownText(withEmptyLists(v))},
-		{JSON, "{\n  \"risk\": \"high\",\n"},
+		{JSON, "{\n  \"schema\": \"priskinator.verdict/v1\",\n"},
 	} {
 		var b bytes.Buffer
 		if err := Write(&b, tc.f, v); err != nil {

@@ -14,6 +14,15 @@ import (
 // fullVerdict has every section a report can show.
 func fullVerdict() verdict.Verdict {
 	return verdict.Verdict{
+		Inputs: verdict.Inputs{
+			ToolVersion:  "1.2.3",
+			Base:         strings.Repeat("a", 40),
+			Head:         strings.Repeat("b", 40),
+			PolicySHA256: strings.Repeat("c", 64),
+			// The org and repo files' hashes.
+			OrgPolicySHA256:  strings.Repeat("d", 64),
+			RepoPolicySHA256: strings.Repeat("e", 64),
+		},
 		Risk:              policy.RiskMedium,
 		HumanReview:       "required",
 		Triggers:          []string{"G7.security-paths"},

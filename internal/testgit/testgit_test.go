@@ -44,6 +44,36 @@ func TestRepo(t *testing.T) {
 	}
 }
 
+// TestCommitIDsRepeat checks that two repositories built the same way get the
+// same commit IDs, so golden files can hold them.
+func TestCommitIDsRepeat(t *testing.T) {
+	build := func() string {
+		r := New(t)
+		r.Write("a.txt", "a\n")
+		return r.Commit("a")
+	}
+	want := build()
+	if again := build(); again != want {
+		t.Errorf("commit IDs differ between runs: %s, %s", want, again)
+	}
+	// An identity or date in the environment would override the fixed ones.
+	for _, k := range []string{"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_AUTHOR_DATE", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "GIT_COMMITTER_DATE"} {
+		t.Run(k, func(t *testing.T) {
+			v := "Other"
+			if strings.HasSuffix(k, "_DATE") {
+				v = "2030-06-01T12:00:00Z"
+			}
+			if strings.HasSuffix(k, "_EMAIL") {
+				v = "other@example.com"
+			}
+			t.Setenv(k, v)
+			if got := build(); got != want {
+				t.Errorf("with %s=%s the commit ID is %s, want %s", k, v, got, want)
+			}
+		})
+	}
+}
+
 // TestIgnoresUserConfig checks that a global config, a system config and hooks
 // cannot reach the repository.
 func TestIgnoresUserConfig(t *testing.T) {

@@ -23,8 +23,16 @@ var config = []string{
 	"-c", "core.hooksPath=/dev/null", "-c", "init.defaultBranch=main",
 }
 
-// env keeps git from reading the user's global or system configuration.
-var env = []string{"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1"}
+// env keeps git from reading the user's global or system configuration, and
+// fixes the author and committer names, emails and dates, which would
+// otherwise override user.name and user.email when set in the environment.
+// The same commands then give the same commit IDs on every machine, and golden
+// files can hold them.
+var env = []string{
+	"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
+	"GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.com", "GIT_AUTHOR_DATE=2026-01-01T00:00:00Z",
+	"GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=test@example.com", "GIT_COMMITTER_DATE=2026-01-01T00:00:00Z",
+}
 
 // Repo is a scratch git repository in a temporary directory that the test
 // removes when it ends.
@@ -81,7 +89,8 @@ func (r *Repo) Symlink(target, path string) {
 }
 
 // Commit stages every change and commits it, even when nothing changed, and
-// returns the new commit's full ID.
+// returns the new commit's full ID. The same commits made in the same order
+// get the same IDs on every run.
 func (r *Repo) Commit(msg string) string {
 	r.t.Helper()
 	r.Git("add", "-A")

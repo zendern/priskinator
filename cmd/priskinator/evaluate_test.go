@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"flag"
 	"os"
@@ -10,6 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/santhosh-tekuri/jsonschema/v6"
+
+	"github.com/zendern/priskinator/internal/report"
 	"github.com/zendern/priskinator/internal/testgit"
 )
 
@@ -91,11 +93,57 @@ func TestEvaluateGolden(t *testing.T) {
 			if code != tt.code {
 				t.Errorf("exit code = %d, want %d (stderr: %q)", code, tt.code, stderr)
 			}
-			if strings.HasSuffix(tt.name, ".json") && !json.Valid([]byte(stdout)) {
-				t.Errorf("output is not JSON: %s", stdout)
+			if strings.HasSuffix(tt.name, ".json") {
+				checkJSON(t, stdout)
+			}
+			if again, _, _ := runCLI(append([]string{"evaluate"}, tt.args...)...); again != stdout {
+				t.Errorf("a second run printed different output:\n%s\n---\n%s", stdout, again)
 			}
 			golden(t, tt.name, stdout)
 		})
+	}
+}
+
+// checkJSON fails the test unless out is a JSON verdict that matches the
+// published schema.
+func checkJSON(t *testing.T, out string) {
+	t.Helper()
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(report.SchemaJSON()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := jsonschema.NewCompiler()
+	if err := c.AddResource("verdict.json", doc); err != nil {
+		t.Fatal(err)
+	}
+	schema, err := c.Compile("verdict.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	inst, err := jsonschema.UnmarshalJSON(strings.NewReader(out))
+	if err != nil {
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
+	}
+	if err := schema.Validate(inst); err != nil {
+		t.Errorf("output does not match the verdict schema: %v\n%s", err, out)
+	}
+}
+
+// TestEvaluateRuleWithoutRisk checks that a custom rule with no risk still
+// gives a verdict that rates high and matches the schema.
+func TestEvaluateRuleWithoutRisk(t *testing.T) {
+	r := testgit.New(t)
+	r.Write(".priskinator/policy.yaml", "version: 1\ntriggers:\n  repo.docs:\n    paths: [\"docs/**\"]\n")
+	base := r.Commit("base")
+	r.Write("docs/a.md", "a\n")
+	head := r.Commit("head")
+	stdout, stderr, code := runCLI("evaluate", "--repo", r.Dir, "--base", base, "--head", head, "--format", "json")
+	if code != exitOK {
+		t.Fatalf("exit %d, stderr %q", code, stderr)
+	}
+	checkJSON(t, stdout)
+	if !strings.Contains(stdout, `"risk": "high"`) || !strings.Contains(stdout, `"repo.docs"`) {
+		t.Errorf("output = %s, want repo.docs fired at high risk", stdout)
 	}
 }
 
