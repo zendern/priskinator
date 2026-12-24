@@ -138,6 +138,9 @@ func TestCardName(t *testing.T) {
 	if got, _ := cardName(policy.RiskLow, &scoring.Result{Points: 3, Thresholds: &policy.Thresholds{}}, true); got != "low-low-4-review" {
 		t.Errorf("zero thresholds: %s", got)
 	}
+	if got, _ := cardName(policy.RiskHigh, &scoring.Result{Points: 3, Thresholds: &policy.Thresholds{}}, false); got != "high-high-0-noreview" {
+		t.Errorf("zero thresholds, high risk: %s", got)
+	}
 }
 
 // Every card the renderer can name must exist, or the comment shows a broken
@@ -184,5 +187,24 @@ func TestMarkdownFloorReason(t *testing.T) {
 	got := MarkdownText(verdict.Verdict{Risk: policy.RiskMedium, Evaluation: verdict.EvaluationOK, Reasons: []verdict.Reason{{Rule: "floor", File: "a.go", Detail: "medium floor: core code"}}})
 	if !strings.Contains(got, "| policy rule | ` a.go ` | raises to medium: core code |\n") {
 		t.Errorf("markdown = %q", got)
+	}
+}
+
+func TestMarkdownFloorTextOnlyForFloors(t *testing.T) {
+	got := MarkdownText(verdict.Verdict{Risk: policy.RiskMedium, Evaluation: verdict.EvaluationOK, Reasons: []verdict.Reason{
+		{Rule: "G1.ci", File: "a.yml", Detail: "a floor: b"},
+		{Rule: "floor", File: "b.go", Detail: "no separator"},
+	}})
+	for _, want := range []string{"| ` G1.ci ` | ` a.yml ` | a floor: b |\n", "| ` floor ` | ` b.go ` | no separator |\n"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("markdown = %q, want %q", got, want)
+		}
+	}
+}
+
+func TestMarkdownNoExclusionsSection(t *testing.T) {
+	got := MarkdownText(verdict.Verdict{Risk: policy.RiskLow, Evaluation: verdict.EvaluationOK, Score: &scoring.Result{Points: 1}})
+	if strings.Contains(got, "Excluded from scoring") {
+		t.Errorf("markdown = %q, want no exclusions section", got)
 	}
 }

@@ -127,3 +127,31 @@ func TestWithEmptyListsKeepsValues(t *testing.T) {
 		t.Errorf("withEmptyLists = %+v", got)
 	}
 }
+
+func TestHumanOrderAndEmptySections(t *testing.T) {
+	v := verdict.Verdict{
+		Score: &scoring.Result{Factors: []scoring.Factor{
+			{Name: "complexity_delta", Detail: "not measured"},
+			{Name: "size", Measured: true, Value: 3, Points: 1, Band: "0-50", Detail: "3 lines"},
+		}},
+		Reasons: []verdict.Reason{
+			{Rule: "score.size", Detail: "3 lines"},
+			{Rule: "G1.ci", File: ".github/x.yml", Detail: "ci"},
+		},
+	}
+	got := HumanText(v)
+	for _, want := range []string{
+		"  complexity_delta -  not measured\n  size             +1 (3, band 0-50)  3 lines\n",
+		"  score.size: 3 lines\n  G1.ci: .github/x.yml: ci\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("HumanText() = %q, want %q", got, want)
+		}
+	}
+	if strings.Contains(got, "excluded:") {
+		t.Errorf("HumanText() = %q, want no excluded line without exclusions", got)
+	}
+	if bare := HumanText(verdict.Verdict{}); strings.Contains(bare, "reasons:") {
+		t.Errorf("HumanText() = %q, want no reasons header without reasons", bare)
+	}
+}
