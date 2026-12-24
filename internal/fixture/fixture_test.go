@@ -1,8 +1,6 @@
 package fixture
 
 import (
-	"errors"
-	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -217,84 +215,10 @@ func TestCompare(t *testing.T) {
 	})
 }
 
-func TestRunEvaluatesEveryFixture(t *testing.T) {
-	var seen []string
-
-	Run(t, "testdata/valid", func(f Fixture) (Result, error) {
-		seen = append(seen, f.Name)
-		return Result{Risk: "high", HumanReview: "required", Triggers: []string{"G1.ci-workflows"}, Reviewers: []string{"platform"}}, nil
-	})
-
-	if !slices.Equal(seen, []string{"workflow change requires human review"}) {
-		t.Fatalf("evaluated %q", seen)
-	}
-}
-
 func expectEqual(a, b Expect) bool {
 	return a.Risk == b.Risk && a.HumanReview == b.HumanReview &&
 		slices.Equal(a.Triggers, b.Triggers) && slices.Equal(a.TriggersAbsent, b.TriggersAbsent) &&
 		slices.Equal(a.Reviewers, b.Reviewers) && maps.Equal(a.Points, b.Points)
-}
-
-// recorder is a testing.TB that records failures. Fatalf stops the calling
-// function the way testing.T does, through a panic that try recovers.
-type recorder struct {
-	testing.TB
-	errors []string
-	fatal  string
-}
-
-type stopped struct{}
-
-func (r *recorder) Helper() {}
-
-func (r *recorder) Errorf(format string, args ...any) {
-	r.errors = append(r.errors, fmt.Sprintf(format, args...))
-}
-
-func (r *recorder) Fatalf(format string, args ...any) {
-	r.fatal = fmt.Sprintf(format, args...)
-	panic(stopped{})
-}
-
-func (r *recorder) try(fn func()) {
-	defer func() {
-		if v := recover(); v != nil {
-			if _, ok := v.(stopped); !ok {
-				panic(v)
-			}
-		}
-	}()
-	fn()
-}
-
-func TestMustLoadFailsOnAMissingDir(t *testing.T) {
-	r := &recorder{TB: t}
-	r.try(func() { mustLoad(r, filepath.Join(t.TempDir(), "missing")) })
-	if !strings.HasPrefix(r.fatal, "load fixtures: read fixture dir:") {
-		t.Errorf("fatal = %q", r.fatal)
-	}
-}
-
-func TestCheckReportsEvaluateErrors(t *testing.T) {
-	r := &recorder{TB: t}
-	f := Fixture{Path: "x.yaml", Expect: Expect{Risk: "low"}}
-	r.try(func() { check(r, f, func(Fixture) (Result, error) { return Result{}, errors.New("boom") }) })
-	if r.fatal != "x.yaml: evaluate: boom" || len(r.errors) != 0 {
-		t.Errorf("fatal = %q, errors = %q", r.fatal, r.errors)
-	}
-}
-
-func TestCheckReportsEveryDifference(t *testing.T) {
-	r := &recorder{TB: t}
-	f := Fixture{Path: "x.yaml", Expect: Expect{Risk: "high", HumanReview: "required"}}
-	r.try(func() {
-		check(r, f, func(Fixture) (Result, error) { return Result{Risk: "low", HumanReview: "optional"}, nil })
-	})
-	want := []string{`x.yaml: risk: got "low", want "high"`, `x.yaml: human_review: got "optional", want "required"`}
-	if r.fatal != "" || !slices.Equal(r.errors, want) {
-		t.Errorf("fatal = %q, errors = %q, want %q", r.fatal, r.errors, want)
-	}
 }
 
 func TestLoadReportsUnreadableFiles(t *testing.T) {
@@ -320,5 +244,11 @@ func TestValidateAcceptsAnySingleExpectation(t *testing.T) {
 		if err := validate(Fixture{Name: name, Expect: e}); err != nil {
 			t.Errorf("validate with only %s: %v", name, err)
 		}
+	}
+}
+
+func TestLoadReportsAMissingDir(t *testing.T) {
+	if _, err := Load(filepath.Join(t.TempDir(), "missing")); err == nil || !strings.HasPrefix(err.Error(), "read fixture dir:") {
+		t.Errorf("err = %v, want a read error", err)
 	}
 }

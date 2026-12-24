@@ -47,12 +47,14 @@ var allowed = map[string][]string{
 	"internal/fetch":        {},
 	"internal/forge/github": {"internal/changeset", "internal/policy", "internal/report", "internal/verdict"},
 
-	// Test harness and this package. internal/testgit is imported only by
-	// tests, so no entry lists it and depguard's testgit rule checks the files.
-	"internal/fixture":         {},
-	"internal/testgit":         {},
-	"internal/fixture/changes": {"internal/changeset", "internal/fixture"},
-	"internal/arch":            {},
+	// Test harness and this package. internal/testgit and
+	// internal/fixture/fixturetest are imported only by tests, so no entry lists
+	// them and depguard's test-helpers rule checks the files.
+	"internal/fixture":             {},
+	"internal/testgit":             {},
+	"internal/fixture/changes":     {"internal/changeset", "internal/fixture"},
+	"internal/fixture/fixturetest": {"internal/fixture"},
+	"internal/arch":                {},
 }
 
 // offline are the packages that must not reach the network or the adapters,
@@ -145,6 +147,9 @@ func check(pkgs []pkg) []string {
 				out = append(out, fmt.Sprintf("%s imports %s, outside its layer (ADR 0022)", name, dep))
 			}
 		}
+		if strings.HasPrefix(name, "cmd/") && slices.Contains(p.Deps, "testing") {
+			out = append(out, fmt.Sprintf("%s depends on testing, which must stay out of the binary: run fixtures through internal/fixture, not a test helper (ADR 0010)", name))
+		}
 		if !slices.Contains(offline, name) {
 			continue
 		}
@@ -168,7 +173,8 @@ func forbidden(dep string) bool {
 
 func TestCheckFindsViolations(t *testing.T) {
 	pkgs := []pkg{
-		{ImportPath: module + "cmd/priskinator", Imports: []string{"fmt", module + "internal/engine", module + "internal/changeset"}},
+		{ImportPath: module + "cmd/priskinator", Imports: []string{"fmt", module + "internal/engine", module + "internal/changeset"}, Deps: []string{"flag", "testing"}},
+		{ImportPath: module + "internal/fixture/fixturetest", Deps: []string{"testing"}},
 		{ImportPath: module + "internal/report", Imports: []string{module + "internal/verdict"}, Deps: []string{"io", "net/http/httptrace"}},
 		{ImportPath: module + "internal/policy", Deps: []string{"net/netip", "net/url", "github.com/google/go-github/v70/github"}},
 		{ImportPath: module + "internal/engine", Deps: []string{module + "internal/evidence", "net"}},
@@ -178,6 +184,7 @@ func TestCheckFindsViolations(t *testing.T) {
 	}
 	want := []string{
 		"cmd/priskinator imports internal/changeset, outside its layer (ADR 0022)",
+		"cmd/priskinator depends on testing, which must stay out of the binary: run fixtures through internal/fixture, not a test helper (ADR 0010)",
 		"internal/report depends on net/http/httptrace, but it must stay offline and adapter-free (ADR 0011, ADR 0022)",
 		"internal/policy depends on github.com/google/go-github/v70/github, but it must stay offline and adapter-free (ADR 0011, ADR 0022)",
 		"internal/engine depends on " + module + "internal/evidence, but it must stay offline and adapter-free (ADR 0011, ADR 0022)",
