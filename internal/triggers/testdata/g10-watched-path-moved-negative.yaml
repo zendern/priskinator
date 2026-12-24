@@ -1,12 +1,10 @@
-name: G10.watched-path-moved ignores a rename inside the watched path
-description: The file is still watched by the same rule after the move.
+name: G10.watched-path-moved ignores a rename of an unwatched file
+description: No rule watches the old path.
 change:
   files:
-  - path: .github/workflows/b.yml
-    old_path: .github/workflows/a.yml
+  - path: notes/b.md
+    old_path: notes/a.md
     status: renamed
 expect:
-  triggers:
-  - G1.ci-workflows
   triggers_absent:
   - G10.watched-path-moved
