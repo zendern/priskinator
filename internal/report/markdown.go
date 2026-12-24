@@ -1,4 +1,4 @@
-package main
+package report
 
 import (
 	"fmt"
@@ -21,10 +21,10 @@ const cardsURL = "https://raw.githubusercontent.com/zendern/priskinator/main/ass
 // docsURL explains how to read a verdict.
 const docsURL = "https://github.com/zendern/priskinator/blob/main/docs/verdict.md"
 
-// markdown renders a verdict as GitHub-flavoured Markdown for a PR comment.
+// MarkdownText renders a verdict as GitHub-flavoured Markdown for a PR comment.
 // Paths and details come from the change under review, so every one of them is
 // escaped: a crafted file name can't add formatting, links or @mentions.
-func markdown(v verdict.Verdict) string {
+func MarkdownText(v verdict.Verdict) string {
 	var b strings.Builder
 	// The card shows the risk level, with alt text for when it doesn't load, so
 	// only a failed evaluation or a score with no thresholds, which have no

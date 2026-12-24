@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -11,15 +10,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/zendern/priskinator/internal/policy"
-	"github.com/zendern/priskinator/internal/scoring"
-	"github.com/zendern/priskinator/internal/verdict"
 )
 
 var update = flag.Bool("update", false, "rewrite golden files")
 
-// repo is a scratch git repository for evaluate tests.
+// repo is a scratch git repository for the CLI tests.
 type repo struct {
 	t   *testing.T
 	dir string
@@ -55,13 +50,6 @@ func (r *repo) write(path, content string) {
 		r.t.Fatal(err)
 	}
 	if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
-		r.t.Fatal(err)
-	}
-}
-
-func (r *repo) symlink(target, path string) {
-	r.t.Helper()
-	if err := os.Symlink(target, filepath.Join(r.dir, path)); err != nil {
 		r.t.Fatal(err)
 	}
 }
@@ -173,93 +161,6 @@ func TestEvaluateUsage(t *testing.T) {
 	}
 }
 
-func TestEvaluateFailsClosed(t *testing.T) {
-	r := newRepo(t)
-	r.write("a.txt", "a\n")
-	base := r.commit("base")
-	r.write("a.txt", "b\n")
-	head := r.commit("head")
-
-	bigOrg := writeFile(t, strings.Repeat("#", policy.MaxPolicyBytes+1))
-
-	tests := []struct {
-		name string
-		opts evaluateOptions
-		want string
-	}{
-		{"bad base", evaluateOptions{repo: r.dir, base: "nope", head: head}, "resolve nope"},
-		{"bad head", evaluateOptions{repo: r.dir, base: base, head: "nope"}, "resolve nope"},
-		{"missing git", evaluateOptions{repo: r.dir, base: base, head: head, git: filepath.Join(t.TempDir(), "git")}, ""},
-		{"missing org", evaluateOptions{repo: r.dir, base: base, head: head, orgPolicy: filepath.Join(t.TempDir(), "nope.yaml")}, "org baseline"},
-		{"org is a directory", evaluateOptions{repo: r.dir, base: base, head: head, orgPolicy: t.TempDir()}, "org baseline"},
-		{"oversize org", evaluateOptions{repo: r.dir, base: base, head: head, orgPolicy: bigOrg}, "over the policy size limit"},
-		{"diff fails", evaluateOptions{repo: r.dir, base: base, head: head, git: fakeGit(t, "--raw")}, "list changes"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if _, err := evaluate(context.Background(), tt.opts); err == nil || !strings.Contains(err.Error(), tt.want) {
-				t.Errorf("error = %v, want %q", err, tt.want)
-			}
-		})
-	}
-}
-
-func TestEvaluateRejectsNonRegularFiles(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		path string
-		head bool
-	}{
-		{"base policy", policyPath, false},
-		{"base attributes", attributesPath, false},
-		{"head policy", policyPath, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			r := newRepo(t)
-			r.write("target", "version: 1\n")
-			if err := os.MkdirAll(filepath.Join(r.dir, ".priskinator"), 0o755); err != nil {
-				t.Fatal(err)
-			}
-			if !tc.head {
-				r.symlink(filepath.Join("..", "target"), tc.path)
-			}
-			base := r.commit("base")
-			if tc.head {
-				r.symlink(filepath.Join("..", "target"), tc.path)
-			}
-			r.write("a.txt", "a\n")
-			head := r.commit("head")
-			_, err := evaluate(context.Background(), evaluateOptions{repo: r.dir, base: base, head: head})
-			if err == nil || !strings.Contains(err.Error(), "not a regular file") {
-				t.Errorf("error = %v, want a not-regular error", err)
-			}
-		})
-	}
-}
-
-func TestProposedWeakenings(t *testing.T) {
-	loose := []byte("version: 1\nlimits:\n  max_changed_lines: 9000\n")
-	head := func(b []byte) func() ([]byte, error) { return func() ([]byte, error) { return b, nil } }
-
-	got, err := proposedWeakenings(nil, nil, head(loose))
-	if err != nil || len(got) != 1 || got[0].Path != "/limits/max_changed_lines" {
-		t.Errorf("new loosening = %+v, %v", got, err)
-	}
-	if got, err := proposedWeakenings(nil, loose, head(loose)); err != nil || got != nil {
-		t.Errorf("unchanged policy = %+v, %v; want none", got, err)
-	}
-	if got, err := proposedWeakenings(nil, loose, head(nil)); err != nil || got != nil {
-		t.Errorf("deleted policy = %+v, %v; want none", got, err)
-	}
-	if _, err := proposedWeakenings([]byte("version: 99\n"), nil, head(loose)); err == nil {
-		t.Error("an invalid org baseline was accepted")
-	}
-	boom := errors.New("boom")
-	if _, err := proposedWeakenings(nil, nil, func() ([]byte, error) { return nil, boom }); !errors.Is(err, boom) {
-		t.Errorf("read error = %v, want boom", err)
-	}
-}
-
 type failingWriter struct{}
 
 func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("disk full") }
@@ -274,33 +175,4 @@ func TestEvaluateWriteFailure(t *testing.T) {
 			t.Errorf("%s: exit %d, stderr %q", format, code, stderr.String())
 		}
 	}
-}
-
-func TestHumanShowsNotes(t *testing.T) {
-	v := verdict.Verdict{Score: &scoring.Result{Notes: []string{"policy sets no scoring thresholds"}}}
-	if got := human(v); !strings.Contains(got, "  note: policy sets no scoring thresholds\n") {
-		t.Errorf("human() = %q, want the note", got)
-	}
-}
-
-func TestWithEmptyListsKeepsValues(t *testing.T) {
-	v := verdict.Verdict{Triggers: []string{"a"}}
-	if got := withEmptyLists(v); len(got.Triggers) != 1 || got.Score != nil || got.Reasons == nil {
-		t.Errorf("withEmptyLists = %+v", got)
-	}
-}
-
-// fakeGit returns a git wrapper that fails any call whose arguments include match.
-func fakeGit(t *testing.T, match string) string {
-	t.Helper()
-	real, err := exec.LookPath("git")
-	if err != nil {
-		t.Fatal(err)
-	}
-	script := filepath.Join(t.TempDir(), "git")
-	body := "#!/bin/sh\ncase \" $* \" in *\" " + match + " \"*) echo injected failure >&2; exit 1;; esac\nexec " + real + " \"$@\"\n"
-	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	return script
 }

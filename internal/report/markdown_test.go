@@ -1,4 +1,4 @@
-package main
+package report
 
 import (
 	"errors"
@@ -11,8 +11,9 @@ import (
 	"github.com/zendern/priskinator/internal/verdict"
 )
 
-func TestMarkdownCoversEverySection(t *testing.T) {
-	v := verdict.Verdict{
+// fullVerdict has every section a report can show.
+func fullVerdict() verdict.Verdict {
+	return verdict.Verdict{
 		Risk:              policy.RiskMedium,
 		HumanReview:       "required",
 		Triggers:          []string{"G7.security-paths"},
@@ -36,19 +37,22 @@ func TestMarkdownCoversEverySection(t *testing.T) {
 			Notes:    []string{"a note"},
 		},
 	}
-	golden(t, "markdown-all.md", markdown(v))
+}
+
+func TestMarkdownCoversEverySection(t *testing.T) {
+	golden(t, "markdown-all.md", MarkdownText(fullVerdict()))
 }
 
 func TestMarkdownEvaluationError(t *testing.T) {
-	golden(t, "markdown-error.md", markdown(withEmptyLists(verdict.Failed(errors.New("git failed")))))
+	golden(t, "markdown-error.md", MarkdownText(withEmptyLists(verdict.Failed(errors.New("git failed")))))
 }
 
 func TestMarkdownHeading(t *testing.T) {
-	ok := markdown(verdict.Verdict{Risk: policy.RiskLow, HumanReview: "not required", Evaluation: verdict.EvaluationOK, Score: &scoring.Result{Points: 1, Thresholds: &policy.Thresholds{Medium: 20, High: 50}}})
+	ok := MarkdownText(verdict.Verdict{Risk: policy.RiskLow, HumanReview: "not required", Evaluation: verdict.EvaluationOK, Score: &scoring.Result{Points: 1, Thresholds: &policy.Thresholds{Medium: 20, High: 50}}})
 	if !strings.HasPrefix(ok, "<picture>") || !strings.Contains(ok, "**Reviewers:** none\n") {
 		t.Errorf("ok verdict = %q", ok)
 	}
-	failed := markdown(verdict.Verdict{Risk: policy.RiskHigh, HumanReview: "required", Evaluation: verdict.EvaluationError})
+	failed := MarkdownText(verdict.Verdict{Risk: policy.RiskHigh, HumanReview: "required", Evaluation: verdict.EvaluationError})
 	if !strings.HasPrefix(failed, "### ⚠️ high risk · human review required\n") {
 		t.Errorf("failed verdict = %q", failed)
 	}
@@ -98,7 +102,7 @@ func TestCodesNone(t *testing.T) {
 }
 
 func TestMarkdownScoreWithoutThresholds(t *testing.T) {
-	got := markdown(verdict.Verdict{Risk: policy.RiskHigh, Evaluation: verdict.EvaluationOK, Score: &scoring.Result{Points: 7, Risk: policy.RiskHigh}})
+	got := MarkdownText(verdict.Verdict{Risk: policy.RiskHigh, Evaluation: verdict.EvaluationOK, Score: &scoring.Result{Points: 7, Risk: policy.RiskHigh}})
 	if !strings.Contains(got, "**Score:** 7, which sets the level\n") {
 		t.Errorf("markdown = %q", got)
 	}
@@ -169,7 +173,7 @@ func TestMarkdownCard(t *testing.T) {
 		{verdict.Verdict{Risk: policy.RiskHigh, Evaluation: verdict.EvaluationError, Score: sc}, false},
 		{verdict.Verdict{Risk: "unknown", Evaluation: verdict.EvaluationOK, Score: sc}, false},
 	} {
-		got := strings.Contains(markdown(c.v), "<picture>")
+		got := strings.Contains(MarkdownText(c.v), "<picture>")
 		if got != c.want {
 			t.Errorf("risk %q evaluation %q: card shown = %v, want %v", c.v.Risk, c.v.Evaluation, got, c.want)
 		}
@@ -177,7 +181,7 @@ func TestMarkdownCard(t *testing.T) {
 }
 
 func TestMarkdownFloorReason(t *testing.T) {
-	got := markdown(verdict.Verdict{Risk: policy.RiskMedium, Evaluation: verdict.EvaluationOK, Reasons: []verdict.Reason{{Rule: "floor", File: "a.go", Detail: "medium floor: core code"}}})
+	got := MarkdownText(verdict.Verdict{Risk: policy.RiskMedium, Evaluation: verdict.EvaluationOK, Reasons: []verdict.Reason{{Rule: "floor", File: "a.go", Detail: "medium floor: core code"}}})
 	if !strings.Contains(got, "| policy rule | ` a.go ` | raises to medium: core code |\n") {
 		t.Errorf("markdown = %q", got)
 	}
