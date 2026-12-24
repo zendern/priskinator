@@ -33,7 +33,8 @@ Imports go in one direction only.
 
 | Layer | Packages | May import |
 |---|---|---|
-| Entry points | `cmd/priskinator` | `internal/engine`, `internal/report` (and the gate package below, when it exists) |
+| Entry points | `cmd/priskinator` | `internal/engine`, `internal/report`, `internal/gate` |
+| Gate | `internal/gate` | `internal/engine`, `internal/report`, `internal/forge/github`, and `internal/verdict` as data |
 | Orchestration | `internal/engine` | the core |
 | Rendering | `internal/report` | `internal/verdict` and the types it holds (`policy`, `scoring`) |
 | Core | `changeset`, `content`, `policy`, `scoring`, `triggers`, `verdict` | other core packages only |
@@ -42,7 +43,7 @@ Imports go in one direction only.
 - `internal/engine` takes a request (repository, base, head, org baseline) and always returns a verdict, failed closed on any error (ADR 0003). It is core under ADR 0011: no network, no adapters. It is the only package outside `changeset` that calls `changeset.FromGit`, `ResolveCommit` or `ReadFile`.
 - `internal/report` only formats the verdict it is given. It reads no files, git or network, and imports no adapters.
 - `cmd/priskinator` parses flags, builds the request, calls the engine, writes the report and picks the exit code.
-- The gate's orchestration (engine, AI, evidence, forge, report) will live in its own package, `internal/gate`, run by a `priskinator gate` subcommand in the same binary. It is placed in the layer table when it is added.
+- The gate's orchestration (engine, AI, evidence, forge, report) lives in its own package, `internal/gate`, run by a `priskinator gate` subcommand in the same binary (added in #154). It evaluates only through `internal/engine`. The one adapter it imports so far is `internal/forge/github`; `ai` and `evidence` join its row when it uses them.
 
 ### Consequences
 
@@ -53,7 +54,7 @@ Imports go in one direction only.
 
 ### Confirmation
 
-- depguard rules in `.golangci.yml` (`core`, `core-layers`, `engine`, `report`, `cli`) check each file's direct imports.
+- depguard rules in `.golangci.yml` (`core`, `core-layers`, `engine`, `report`, `cli`, `gate`) check each file's direct imports.
 - A ruleguard rule in `tools/lint/rules.go` keeps the git-reading calls in `internal/engine`.
 - `internal/arch`'s test reads `go list` and fails when any package imports outside its layer, when a package has no layer, or when an offline package (the core, the engine or report) reaches the network or an adapter through a dependency. It runs in `mise run all-tests`.
 
