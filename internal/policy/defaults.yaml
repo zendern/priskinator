@@ -148,8 +148,18 @@ triggers:
       - "**/.justfile"
       - "**/Taskfile.y*ml"
       - "**/Taskfile.dist.y*ml"
+      # Every file mise reads tasks or tool pins from. A mise.local.toml or
+      # mise.<env>.toml overrides mise.toml, and mise.lock names the binaries.
       - "**/mise.toml"
+      - "**/mise.*.toml"
       - "**/.mise.toml"
+      - "**/.mise.*.toml"
+      - "**/mise.lock"
+      - "**/.mise.lock"
+      - "**/mise/**"
+      - "**/.mise/**"
+      - "**/mise-tasks/**"
+      - "**/.mise-tasks/**"
       - "**/package.json"
       - "scripts/ci/**"
     reviewers: [platform]
