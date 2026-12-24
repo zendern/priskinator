@@ -3,7 +3,7 @@
 // verdict-cards writes the rating images the verdict comment links to. Each
 // card shows the merge risk, whether a human must review, and a low/medium/high
 // track with a dot for where the score alone falls: which tier, and how far
-// into it in five steps. When a policy rule raised the risk above the score, an
+// into it in five steps. When a rule or the AI raised the risk above the score, an
 // arrow runs from the dot to the final tier.
 //
 // The comment links them from this public repo, so repos that use priskinator,
@@ -84,7 +84,7 @@ func card(risk string, tier, step int, review bool, t theme) string {
 		to := segX(ri) + segW/2
 		fmt.Fprintf(&b, `<defs><marker id="head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="%s"/></marker></defs>`, colours[risk])
 		fmt.Fprintf(&b, `<path d="M%d 53 Q%d 34 %d 54" fill="none" stroke="%s" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#head)"/>`, dot, (dot+to)/2, to, colours[risk])
-		fmt.Fprintf(&b, `<text x="%d" y="98" fill="%s" %s font-size="10" font-weight="600" text-anchor="end">raised by a policy rule</text>`, segX(2)+segW, colours[risk], font)
+		fmt.Fprintf(&b, `<text x="%d" y="98" fill="%s" %s font-size="10" font-weight="600" text-anchor="end">raised by a rule</text>`, segX(2)+segW, colours[risk], font)
 	}
 	b.WriteString("</svg>\n")
 	return b.String()

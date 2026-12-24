@@ -48,7 +48,8 @@ func markdown(v verdict.Verdict) string {
 	// The score table already shows each factor's detail.
 	var reasons []verdict.Reason
 	for _, r := range v.Reasons {
-		if !strings.HasPrefix(r.Rule, "score.") {
+		// The warning above already states the evaluation error.
+		if !strings.HasPrefix(r.Rule, "score.") && r.Rule != verdict.TriggerEvaluationError && r.Rule != verdict.TriggerAIUnavailable {
 			reasons = append(reasons, r)
 		}
 	}
@@ -149,7 +150,7 @@ func writeBreakdown(b *strings.Builder, risk policy.Risk, s *scoring.Result) {
 	}
 	setBy := "which sets the level"
 	if risk != alone {
-		setBy = fmt.Sprintf("which alone is %s; raised by a policy rule", alone)
+		setBy = fmt.Sprintf("which alone is %s; raised by a rule", alone)
 	}
 	fmt.Fprintf(b, "**Score:** %d, %s\n", s.Points, setBy)
 	if th := s.Thresholds; th != nil {
