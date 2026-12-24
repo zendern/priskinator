@@ -8,6 +8,8 @@ workflows:
         - 'zendern/gha-shared@v4.0.0'
     '.github/workflows/mutation.yml':
         - 'zendern/gha-shared@v4.0.0'
+    '.github/workflows/priskinator.yml':
+        - 'zendern/gha-shared@v4.0.0'
 dependencies:
     'actions/cache@v6.1.0':
         ref: 'v6.1.0'

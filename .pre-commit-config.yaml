@@ -200,8 +200,9 @@ repos:
       - id: require-gate-job
         priority: checks
         args: [--job=workflow-summary]
-        # Mutation testing is advisory, so it is not behind the gate.
-        exclude: ^\.github/workflows/mutation\.yml$
+        # None is behind the gate: mutation and the priskinator verdict are
+        # advisory, merged runs after.
+        exclude: ^\.github/workflows/(mutation|merged|priskinator)\.yml$
       - id: workflow-defaults
         priority: checks
         args: [--empty-permissions, --concurrency, --pr-types=ready_for_review]
