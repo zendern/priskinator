@@ -42,6 +42,7 @@ var allowed = map[string][]string{
 
 	// Adapters take the core's types as data (ADR 0011).
 	"internal/ai":           {"internal/changeset", "internal/policy"},
+	"internal/broker":       {},
 	"internal/evidence":     {"internal/policy", "internal/verdict"},
 	"internal/forge/github": {"internal/changeset", "internal/policy", "internal/report", "internal/verdict"},
 
@@ -67,6 +68,7 @@ var forbiddenOffline = []string{
 	"net", "net/http/", "net/http", "net/rpc", "net/smtp", "crypto/tls",
 	"github.com/google/go-github/",
 	module + "internal/forge", module + "internal/forge/",
+	module + "internal/broker", module + "internal/broker/",
 	module + "internal/ai", module + "internal/ai/",
 	module + "internal/evidence", module + "internal/evidence/",
 }
@@ -201,6 +203,7 @@ func TestForbidden(t *testing.T) {
 		module + "internal/ai":         true,
 		module + "internal/ai/x":       true,
 		module + "internal/evidence":   true,
+		module + "internal/broker":     true,
 		"github.com/google/go-github/": true,
 	} {
 		if got := forbidden(dep); got != want {

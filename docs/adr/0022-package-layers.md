@@ -38,7 +38,7 @@ Imports go in one direction only.
 | Orchestration | `internal/engine` | the core |
 | Rendering | `internal/report` | `internal/verdict` and the types it holds (`policy`, `scoring`) |
 | Core | `changeset`, `content`, `policy`, `scoring`, `triggers`, `verdict` | other core packages only |
-| Adapters | `forge/*`, `ai`, `evidence` | the core's types, as data |
+| Adapters | `forge/*`, `broker` (tokens, ADR 0017), `ai`, `evidence` | the core's types, as data |
 
 - `internal/engine` takes a request (repository, base, head, org baseline) and always returns a verdict, failed closed on any error (ADR 0003). It is core under ADR 0011: no network, no adapters. It is the only package outside `changeset` that calls `changeset.FromGit`, `ResolveCommit` or `ReadFile`.
 - `internal/report` only formats the verdict it is given. It reads no files, git or network, and imports no adapters.
