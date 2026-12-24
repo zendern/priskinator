@@ -56,6 +56,7 @@ func withEmptyLists(v verdict.Verdict) verdict.Verdict {
 	v.Triggers = orEmpty(v.Triggers)
 	v.RequiredReviewers = orEmpty(v.RequiredReviewers)
 	v.Reasons = orEmpty(v.Reasons)
+	v.NotEvaluated = orEmpty(v.NotEvaluated)
 	if v.Score != nil {
 		s := *v.Score
 		s.Factors = orEmpty(s.Factors)
@@ -83,6 +84,9 @@ func HumanText(v verdict.Verdict) string {
 	}
 	fmt.Fprintf(&b, "triggers: %s\n", list(v.Triggers))
 	fmt.Fprintf(&b, "required reviewers: %s\n", list(v.RequiredReviewers))
+	if len(v.NotEvaluated) > 0 {
+		fmt.Fprintf(&b, "not checked yet: %s\n", list(v.NotEvaluated))
+	}
 	if s := v.Score; s != nil {
 		fmt.Fprintf(&b, "\nscore: %d points, %s tier, %s risk after floors\n", s.Points, s.Tier, s.Risk)
 		for _, f := range s.Factors {

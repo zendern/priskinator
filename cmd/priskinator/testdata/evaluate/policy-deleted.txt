@@ -1,0 +1,20 @@
+risk: high
+human review: required
+evaluation: ok
+triggers: G10.watched-path-moved, G2.gate-governance, policy-loosening
+required reviewers: platform
+not checked yet: G7.security-content, G8.base-image, G8.install-hooks, G8.new-dependency, G9.ci-escape-hatches, G9.snapshot-only, G9.suppressions, G9.test-deletion, G9.test-skips
+
+score: 0 points, low tier, low risk after floors
+  size             +0 (7, band 0-50)  0 added and 7 removed lines in 1 file
+  files            +0 (1, band 0-10)  1 file changed
+  diffusion        +0 (1, band 0-2)  1 directory; change entropy 0.00
+  complexity_delta -  not measured: complexity analysis is not available yet
+  test_signal      +0 (0, band 0-20)  no source lines changed
+
+reasons:
+  G10.watched-path-moved: .priskinator/policy.yaml: deleted from G2.gate-governance
+  G2.gate-governance: .priskinator/policy.yaml: matches ".priskinator/**"
+  policy-loosening: .priskinator/policy.yaml: deletes the repo policy; the repo rules below stop applying
+  policy-loosening: /limits/max_changed_lines: raises 4000 to 5000
+  policy-loosening: /triggers/repo.payments: removes the rule

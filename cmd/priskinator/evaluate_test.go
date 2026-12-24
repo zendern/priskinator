@@ -70,6 +70,14 @@ func TestEvaluateGolden(t *testing.T) {
 	loose.Write(".priskinator/policy.yaml", "version: 1\nlimits:\n  max_changed_lines: 9000\n")
 	looseHead := loose.Commit("loosen")
 
+	gone := testgit.New(t)
+	gone.Write(".priskinator/policy.yaml", "version: 1\nlimits:\n  max_changed_lines: 4000\ntriggers:\n  repo.payments:\n    paths: [\"payments/**\"]\n    risk: high\n")
+	goneBase := gone.Commit("base")
+	gone.Git("rm", "-q", ".priskinator/policy.yaml")
+	goneHead := gone.Commit("delete policy")
+	gone.Write(".priskinator/policy.yaml", "version: 1\nlimits:\n  max_changed_lines: four thousand\n")
+	brokenHead := gone.Commit("break policy")
+
 	org := writeFile(t, "version: 99\n")
 
 	tests := []struct {
@@ -85,6 +93,8 @@ func TestEvaluateGolden(t *testing.T) {
 		{"org-invalid.json", []string{"--repo", docs.Dir, "--base", docsBase, "--head", docsHead, "--org-policy", org, "--format", "json"}, exitError},
 		{"docs.md", []string{"--repo", docs.Dir, "--base", docsBase, "--head", docsHead, "--format", "markdown"}, exitOK},
 		{"loosening.md", []string{"--repo", loose.Dir, "--base", looseBase, "--head", looseHead, "--format", "markdown"}, exitOK},
+		{"policy-deleted.txt", []string{"--repo", gone.Dir, "--base", goneBase, "--head", goneHead}, exitOK},
+		{"policy-invalid.txt", []string{"--repo", gone.Dir, "--base", goneBase, "--head", brokenHead}, exitOK},
 		{"org-invalid.md", []string{"--repo", docs.Dir, "--base", docsBase, "--head", docsHead, "--org-policy", org, "--format", "markdown"}, exitError},
 	}
 	for _, tt := range tests {

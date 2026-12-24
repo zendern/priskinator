@@ -23,6 +23,26 @@ const (
 	RuleWatchedPathMove = "G10.watched-path-moved"
 )
 
+// shapeRules are the G10 rules matchShape evaluates.
+var shapeRules = []string{
+	RuleSubmodule, RuleSymlink, RuleExecutableMode, RuleBinary, RuleLFS, RuleOversizeFile, RuleWatchedPathMove,
+}
+
+// Unevaluated returns, sorted, every enabled rule in p that no engine
+// evaluates: a rule with no paths that is not a G10 shape rule. Until the
+// content rules land (G7.security-content, most of G8, every G9 rule), the
+// verdict lists these so nobody reads them as covered (ADR 0003, ADR 0006).
+func Unevaluated(p *policy.Policy) []string {
+	var out []string
+	for id, t := range p.Triggers {
+		if t.IsEnabled() && len(t.Paths) == 0 && !slices.Contains(shapeRules, id) {
+			out = append(out, id)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
 // Hit is one rule that fired, with its routing from policy and the files that
 // fired it.
 type Hit struct {

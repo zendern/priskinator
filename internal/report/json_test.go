@@ -154,7 +154,7 @@ func TestJSONFields(t *testing.T) {
     "name": "priskinator",
     "version": "v9"
   },`,
-		`"triggers": []`, `"required_reviewers": []`, `"reasons": []`,
+		`"triggers": []`, `"required_reviewers": []`, `"reasons": []`, `"not_evaluated": []`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("JSON = %s\nwant %q", got, want)

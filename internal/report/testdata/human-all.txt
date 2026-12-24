@@ -4,6 +4,7 @@ evaluation: degraded
 error: AI assessment unavailable
 triggers: G7.security-paths
 required reviewers: security
+not checked yet: G7.security-content, G9.test-skips
 
 score: 5 points, low tier, medium risk after floors
   size             +5 (60, band 51-200)  60 lines

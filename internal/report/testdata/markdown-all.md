@@ -23,6 +23,16 @@ a note
 | ` G7.security-paths ` Security \*paths\* | ` auth/login.go ` | matches "auth/\*\*" |
 
 <details>
+<summary>Not checked yet (2)</summary>
+
+These rules are on, but priskinator can't check them yet, so a human reviewer should:
+
+- ` G7.security-content `
+- ` G9.test-skips `
+
+</details>
+
+<details>
 <summary>Excluded from scoring (1)</summary>
 
 - ` go.sum `

@@ -21,6 +21,20 @@ decided it.
 | G9 | Suppressions, skipped or deleted tests, CI escape hatches | medium | platform |
 | G10 | Submodules, symlinks, newly executable files | medium | platform |
 
+### What runs today
+
+The rules that match paths and the G10 rules run on every change:
+G1 to G6, `G7.security-paths`, `G8.registry-config` and all of G10. The rules
+that need to read the changed code don't run yet:
+
+- `G7.security-content`
+- `G8.new-dependency`, `G8.install-hooks` and `G8.base-image`
+- every G9 rule
+
+Until they do, every verdict lists them under "Not checked yet" (in JSON,
+`not_evaluated`). They never fire, so a reviewer should look for what they
+cover. A rule your own policy adds without paths is listed the same way.
+
 ## Score
 
 Five factors each add points. The comment shows only the factors that added
@@ -44,7 +58,9 @@ raise the risk for particular paths, and the comment names any that applied.
 These are the built-in defaults from `internal/policy/defaults.yaml`. A
 repository's `.priskinator/policy.yaml` can change them. Any change that
 weakens a default fires the `policy-loosening` trigger, so it needs human
-review before it takes effect (ADR 0010). The JSON output
+review before it takes effect (ADR 0010). So does a change that deletes the
+policy file, listing each of its rules that would stop applying, or one that
+makes it invalid, since every later change would ignore it. The JSON output
 (`priskinator evaluate --format json`) shows the exact values used for a
 verdict.
 

@@ -41,6 +41,7 @@ type jsonVerdict struct {
 	RequiredReviewers []string          `json:"required_reviewers"`
 	Descriptions      map[string]string `json:"descriptions,omitempty"`
 	Reasons           []jsonReason      `json:"reasons"`
+	NotEvaluated      []string          `json:"not_evaluated"`
 	Evaluation        string            `json:"evaluation"`
 	Score             *jsonScore        `json:"score,omitempty"`
 	Error             string            `json:"error,omitempty"`
@@ -117,6 +118,7 @@ func toJSON(v verdict.Verdict) jsonVerdict {
 		RequiredReviewers: v.RequiredReviewers,
 		Descriptions:      v.Descriptions,
 		Reasons:           make([]jsonReason, 0, len(v.Reasons)),
+		NotEvaluated:      v.NotEvaluated,
 		Evaluation:        string(v.Evaluation),
 		Error:             v.Error,
 	}

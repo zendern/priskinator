@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -93,26 +94,72 @@ func TestEvaluateRejectsNonRegularFiles(t *testing.T) {
 	}
 }
 
-func TestProposedWeakenings(t *testing.T) {
+func TestHeadChanges(t *testing.T) {
 	loose := []byte("version: 1\nlimits:\n  max_changed_lines: 9000\n")
-	head := func(b []byte) func() ([]byte, error) { return func() ([]byte, error) { return b, nil } }
+	tight := []byte("version: 1\nlimits:\n  max_changed_lines: 4000\n")
+	file := func(b []byte) policyFile { return policyFile{data: b, exists: true} }
+	none := policyFile{}
+	tightEff, err := policy.Resolve(nil, tight)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaults := policy.Defaults()
 
-	got, err := proposedWeakenings(nil, nil, head(loose))
-	if err != nil || len(got) != 1 || got[0].Path != "/limits/max_changed_lines" {
-		t.Errorf("new loosening = %+v, %v", got, err)
+	hp, got := headChanges(nil, defaults, none, file(loose))
+	if len(got) != 1 || got[0].Path != "/limits/max_changed_lines" || hp.Deleted || hp.Err != nil || hp.Path != PolicyPath {
+		t.Errorf("new loosening = %+v, %+v", hp, got)
 	}
-	if got, err := proposedWeakenings(nil, loose, head(loose)); err != nil || got != nil {
-		t.Errorf("unchanged policy = %+v, %v; want none", got, err)
+	if hp, got := headChanges(nil, defaults, file(loose), file(loose)); got != nil || hp.Deleted || hp.Err != nil {
+		t.Errorf("unchanged policy = %+v, %+v; want nothing", hp, got)
 	}
-	if got, err := proposedWeakenings(nil, loose, head(nil)); err != nil || got != nil {
-		t.Errorf("deleted policy = %+v, %v; want none", got, err)
+	if hp, got := headChanges(nil, defaults, none, none); got != nil || hp.Deleted {
+		t.Errorf("no policy on either side = %+v, %+v; want nothing", hp, got)
 	}
-	if _, err := proposedWeakenings([]byte("version: 99\n"), nil, head(loose)); err == nil {
-		t.Error("an invalid org baseline was accepted")
+
+	hp, got = headChanges(nil, tightEff.Policy, file(tight), none)
+	if !hp.Deleted || hp.Err != nil || len(got) != 1 || got[0].Message != "raises 4000 to 5000" {
+		t.Errorf("deleted tight policy = %+v, %+v; want the lost limit", hp, got)
 	}
-	boom := errors.New("boom")
-	if _, err := proposedWeakenings(nil, nil, func() ([]byte, error) { return nil, boom }); !errors.Is(err, boom) {
-		t.Errorf("read error = %v, want boom", err)
+	hp, got = headChanges(nil, defaults, file(loose), none)
+	if !hp.Deleted || len(got) != 0 {
+		t.Errorf("deleted loose policy = %+v, %+v; want deleted and nothing lost", hp, got)
+	}
+
+	for name, data := range map[string][]byte{"invalid": []byte("version: 99\n"), "empty file": {}} {
+		hp, got = headChanges(nil, tightEff.Policy, file(tight), file(data))
+		if hp.Err == nil || hp.Deleted || len(got) != 1 || got[0].Message != "raises 4000 to 5000" {
+			t.Errorf("%s head policy = %+v, %+v; want its error and the lost limit", name, hp, got)
+		}
+	}
+	// An empty file is not the same as no file.
+	if hp, _ := headChanges(nil, defaults, none, file([]byte{})); hp.Err == nil {
+		t.Errorf("empty head policy over none = %+v; want its error", hp)
+	}
+
+	if hp, got := headChanges([]byte("version: 99\n"), defaults, none, file(loose)); hp.Err == nil || got != nil {
+		t.Errorf("invalid org baseline = %+v, %+v; want it reported as an invalid head policy", hp, got)
+	}
+}
+
+func TestEvaluateHeadPolicyChanges(t *testing.T) {
+	r := testgit.New(t)
+	r.Write(PolicyPath, "version: 1\ntriggers:\n  repo.payments:\n    paths: [\"payments/**\"]\n    risk: high\n")
+	base := r.Commit("base")
+	r.Git("rm", "-q", PolicyPath)
+	deleted := r.Commit("delete")
+	r.Git("checkout", "-q", base)
+	r.Write(PolicyPath, "version: 1\nbogus: true\n")
+	broken := r.Commit("break")
+
+	v := Evaluate(context.Background(), Request{Repo: r.Dir, Base: base, Head: deleted})
+	if !slices.Contains(v.Reasons, verdict.Reason{Rule: verdict.TriggerPolicyLoosening, File: "/triggers/repo.payments", Detail: "removes the rule"}) {
+		t.Errorf("deleted policy: reasons %+v, want the removed rule", v.Reasons)
+	}
+	v = Evaluate(context.Background(), Request{Repo: r.Dir, Base: base, Head: broken})
+	if len(v.Reasons) == 0 || !slices.ContainsFunc(v.Reasons, func(r verdict.Reason) bool {
+		return r.File == PolicyPath && strings.Contains(r.Detail, "makes the repo policy invalid") && strings.Contains(r.Detail, "bogus")
+	}) {
+		t.Errorf("invalid policy: reasons %+v, want its config error", v.Reasons)
 	}
 }
 
@@ -170,7 +217,7 @@ func TestEvaluateRecordsKnownInputsOnFailure(t *testing.T) {
 	}{
 		{"bad base", Request{Base: "nope", Head: head}, verdict.Inputs{ToolVersion: "t"}},
 		{"bad head", Request{Base: base, Head: "nope"}, verdict.Inputs{ToolVersion: "t", Base: base}},
-		{"bad org baseline", Request{Base: base, Head: head, OrgPolicyPath: badOrg}, verdict.Inputs{ToolVersion: "t", Base: base, Head: head, OrgPolicySHA256: fileHash([]byte("version: 99\n"))}},
+		{"bad org baseline", Request{Base: base, Head: head, OrgPolicyPath: badOrg}, verdict.Inputs{ToolVersion: "t", Base: base, Head: head, OrgPolicySHA256: fileHash([]byte("version: 99\n"), true)}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -278,18 +325,18 @@ func TestEvaluateHashesThePolicyFiles(t *testing.T) {
 	if alone.Inputs.PolicySHA256 != withOrg.Inputs.PolicySHA256 {
 		t.Fatalf("effective policies differ; the test needs them equal")
 	}
-	if alone.Inputs.OrgPolicySHA256 != "" || withOrg.Inputs.OrgPolicySHA256 != fileHash([]byte(orgPolicy)) {
+	if alone.Inputs.OrgPolicySHA256 != "" || withOrg.Inputs.OrgPolicySHA256 != fileHash([]byte(orgPolicy), true) {
 		t.Errorf("org hashes = %q, %q", alone.Inputs.OrgPolicySHA256, withOrg.Inputs.OrgPolicySHA256)
 	}
 	for _, v := range []verdict.Verdict{alone, withOrg} {
-		if v.Inputs.RepoPolicySHA256 != fileHash([]byte(repoPolicy)) {
+		if v.Inputs.RepoPolicySHA256 != fileHash([]byte(repoPolicy), true) {
 			t.Errorf("repo hash = %q", v.Inputs.RepoPolicySHA256)
 		}
 	}
-	if got := fileHash(nil); got != "" {
-		t.Errorf("fileHash(nil) = %q, want none", got)
+	if got := fileHash([]byte("x"), false); got != "" {
+		t.Errorf("fileHash of no file = %q, want none", got)
 	}
-	if got := fileHash([]byte{}); got != "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" {
+	if got := fileHash(nil, true); got != "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" {
 		t.Errorf("fileHash(empty file) = %q, want the empty SHA-256", got)
 	}
 }
