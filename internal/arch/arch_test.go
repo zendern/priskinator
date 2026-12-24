@@ -27,8 +27,11 @@ const module = "github.com/zendern/priskinator/"
 var allowed = map[string][]string{
 	"cmd/priskinator": {"internal/engine", "internal/report"},
 
-	"internal/engine": {"internal/changeset", "internal/content", "internal/policy", "internal/scoring", "internal/triggers", "internal/verdict"},
-	"internal/report": {"internal/policy", "internal/scoring", "internal/verdict"},
+	"internal/engine": {"internal/calibration", "internal/changeset", "internal/content", "internal/policy", "internal/scoring", "internal/triggers", "internal/verdict"},
+	"internal/report": {"internal/calibration", "internal/policy", "internal/scoring", "internal/verdict"},
+
+	// Data and arithmetic over verdicts, shared by engine and report (ADR 0032).
+	"internal/calibration": {"internal/policy", "internal/scoring", "internal/verdict"},
 
 	"internal/verdict":   {"internal/changeset", "internal/policy", "internal/scoring", "internal/triggers"},
 	"internal/scoring":   {"internal/changeset", "internal/policy"},
@@ -54,7 +57,7 @@ var allowed = map[string][]string{
 // even through a dependency: the evaluation core (ADR 0011) and the renderer
 // (ADR 0022).
 var offline = []string{
-	"internal/changeset", "internal/content", "internal/engine", "internal/policy",
+	"internal/calibration", "internal/changeset", "internal/content", "internal/engine", "internal/policy",
 	"internal/report", "internal/scoring", "internal/triggers", "internal/verdict",
 }
 

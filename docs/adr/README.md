@@ -33,6 +33,7 @@ Decisions for priskinator, recorded per [ADR 0001](0001-record-architecture-deci
 | [0025](0025-org-allowlist-for-ai-providers.md) | Only the org baseline approves where AI assessment sends source code and which models run | accepted |
 | [0026](0026-run-content-rules-outside-the-verdict.md) | Run content rules with a pinned ast-grep, outside the verdict | accepted |
 | [0029](0029-allow-the-gate-trigger-and-match-new-subjects.md) | Allow the gate's trigger with an Actions policy, and match GitHub's new OIDC subjects | proposed |
+| [0032](0032-simulate-reads-merged-prs-from-git.md) | Simulate reads merged PRs from the git history | accepted |
 
 ## Open decisions
 
