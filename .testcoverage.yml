@@ -1,4 +1,4 @@
-# Coverage gate for `task cover` (https://github.com/vladopajic/go-test-coverage).
+# Coverage gate for `mise run cover` (https://github.com/vladopajic/go-test-coverage).
 # Thresholds are 95% everywhere (set 2026-10-15 at a 98.7% total; the lowest
 # file, internal/policy/policy.go at 95.2%, misses only a panic on embedded
 # defaults), so a change that adds untested code fails instead of slowly lowering

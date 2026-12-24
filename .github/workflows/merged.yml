@@ -9,16 +9,23 @@ name: merged
 # attached here later, after the test job. Branch protection isn't available on
 # this plan, so a direct push to main gets neither tests nor this workflow.
 on:
-  pull_request:
+  pull_request: # workflow-defaults: allow
     types: [closed]
     branches: [main]
 
 permissions: {}
 
+# A PR merges once, so this only covers a re-run. The suffix keeps the group
+# apart from the one ci.yml builds when this workflow calls it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}-caller
+  cancel-in-progress: true
+
 jobs:
   tree-check:
     if: ${{ github.event.pull_request.merged }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 5
     permissions:
       contents: read
       checks: read
