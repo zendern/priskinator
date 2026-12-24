@@ -3,8 +3,8 @@
 # The G1-G10 baseline comes from ADR 0006. Rules without paths are content or
 # change-shape rules evaluated in code; policy sets their reviewers and risk.
 # Reviewer slugs are placeholders that an org baseline replaces with its own
-# teams. Scoring numbers are conservative starting points until the backtest
-# (ADR 0013) calibrates them.
+# teams. Scoring numbers are conservative starting points until calibration
+# on past PRs (ADR 0013, ADR 0023) tunes them.
 version: 1
 
 match:

@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted; amended by 0023
 date: 2026-10-13
 decision-makers: Nathan Zender
 ---
@@ -28,6 +28,8 @@ The initial target is GitHub, but organizations also run GitLab. The tool must r
 Chosen option: "A forge-agnostic core with thin adapters", because the deterministic engine can then be tested in isolation, run locally, and reused across forges, while delivery can follow the enforcement choice in ADR 0005.
 
 ### Components
+
+Amended by ADR 0023: "backtesting" in the Delivery row is now called calibration on past PRs. The original text is kept below for history.
 
 | Component | Responsibility |
 |---|---|

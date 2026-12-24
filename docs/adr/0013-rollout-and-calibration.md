@@ -1,10 +1,12 @@
 ---
-status: accepted
+status: accepted; amended by 0023
 date: 2026-10-13
 decision-makers: Nathan Zender
 ---
 
 # Rollout and calibration: backtest, shadow, advise, enforce
+
+Amended by ADR 0023: the title's "backtest" is now called calibration on past PRs. The original text is kept below for history.
 
 ## Context and Problem Statement
 
@@ -28,6 +30,8 @@ Chosen option: "Phased rollout with measured exit criteria", because it produces
 
 ### Phases
 
+Amended by ADR 0023: phase 0 is now called "Calibrate on past PRs", and proxy labels are now called risky-PR labels. The original text is kept below for history.
+
 | Phase | Behavior | Exit criteria (initial proposal) |
 |---|---|---|
 | 0. Backtest | Run `simulate` over the last 6–12 months of merged PRs. With no incident data, use proxy labels (see "Data we do not have yet"). | Proxy-labeled risky PRs are mostly medium or higher, and each exception has a written explanation. Weekly trigger volume is recorded as the first estimate of reviewer load. |
@@ -41,6 +45,8 @@ Ruleset "evaluate" mode is used where available to stage the forge-side settings
 Phases 0 to 2 need no branch protection or rulesets, so they run on any repository, including private repositories on a free plan. Only phase 3 needs a plan that supports required status checks.
 
 ### Data we do not have yet
+
+Amended by ADR 0023: "proxy risk labels for the backtest" are now called risky-PR labels for calibration on past PRs. The original text is kept below for history.
 
 There is no incident data linked to PRs and no agreed numeric targets. Exit criteria therefore start as placeholders, and the numbers come from the data the earlier phases produce:
 
