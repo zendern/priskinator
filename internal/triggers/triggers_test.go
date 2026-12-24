@@ -174,11 +174,11 @@ func TestShapeEvidence(t *testing.T) {
 		{"lfs", changeset.File{Path: "w", LFS: true}, RuleLFS, "Git LFS pointer"},
 		{"oversize", changeset.File{Path: "big", Size: 11}, RuleOversizeFile, "11 bytes, over the 10-byte limit"},
 		{"deleted", changeset.File{Path: ".github/workflows/ci.yml", Status: changeset.StatusDeleted}, RuleWatchedPathMove, "deleted from G1.ci-workflows"},
-		{"moved", changeset.File{Path: "docs/Makefile.txt", OldPath: "Makefile", Status: changeset.StatusRenamed}, RuleWatchedPathMove, "moved out of G6.build-scripts"},
+		{"moved", changeset.File{Path: "docs/Makefile.txt", OldPath: "Makefile", Status: changeset.StatusRenamed}, RuleWatchedPathMove, "moved from G6.build-scripts"},
 		{
-			"moved out of several",
+			"moved from several",
 			changeset.File{Path: "docs/x", OldPath: ".github/workflows/Makefile", Status: changeset.StatusRenamed},
-			RuleWatchedPathMove, "moved out of G1.ci-workflows, G6.build-scripts",
+			RuleWatchedPathMove, "moved from G1.ci-workflows, G6.build-scripts",
 		},
 	}
 	for _, tt := range tests {
@@ -210,7 +210,6 @@ func TestShapeRulesStayQuietOnPlainFiles(t *testing.T) {
 		{Path: "gone", Status: changeset.StatusDeleted, OldMode: changeset.ModeSymlink},
 		{Path: "docs/old.md", Status: changeset.StatusDeleted},
 		{Path: "docs/ci.yml", OldPath: ".github/workflows/ci.yml", Status: changeset.StatusCopied},
-		{Path: ".github/workflows/b.yml", OldPath: ".github/workflows/a.yml", Status: changeset.StatusRenamed},
 	}
 	for _, f := range files {
 		hits := Evaluate(p, changeset.ChangeSet{Files: []changeset.File{f}})
@@ -239,7 +238,7 @@ func TestEvaluateFiresOncePerFileWhenBothPathsMatch(t *testing.T) {
 	}
 }
 
-func TestMoveChecksEveryRuleAfterOneStillMatches(t *testing.T) {
+func TestMoveNamesEveryRuleThatWatchedTheOldPath(t *testing.T) {
 	p := &policy.Policy{Triggers: map[string]*policy.Trigger{
 		"a.everything":      {Paths: []string{"**"}},
 		"b.old":             {Paths: []string{"old/**"}},
@@ -248,7 +247,7 @@ func TestMoveChecksEveryRuleAfterOneStillMatches(t *testing.T) {
 	cs := changeset.ChangeSet{Files: []changeset.File{{Path: "new/x", OldPath: "old/x", Status: changeset.StatusRenamed}}}
 	hits := Evaluate(p, cs)
 	i := slices.IndexFunc(hits, func(h Hit) bool { return h.Rule == RuleWatchedPathMove })
-	if i < 0 || hits[i].Files[0].Reason != "moved out of b.old" {
-		t.Errorf("Evaluate = %+v, want a move out of b.old", hits)
+	if i < 0 || hits[i].Files[0].Reason != "moved from a.everything, b.old" {
+		t.Errorf("Evaluate = %+v, want a move from a.everything and b.old", hits)
 	}
 }
