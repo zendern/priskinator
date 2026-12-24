@@ -2,8 +2,6 @@
 
 **Reviewers:** none
 
-**Policy rules:** none
-
 <details>
 <summary>Details</summary>
 

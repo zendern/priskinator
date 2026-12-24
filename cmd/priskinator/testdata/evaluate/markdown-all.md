@@ -5,9 +5,6 @@
 
 **Reviewers:** ` security `
 
-**Policy rules:**
-- ` G7.security-paths ` Security \*paths\*
-
 <details>
 <summary>Details</summary>
 
@@ -18,8 +15,6 @@
 | Factor | Points | Detail |
 |---|--:|---|
 | size | +5 | 60 lines |
-
-Policy rule: auth code raises the risk to medium for ` auth/login.go `
 
 a note
 
@@ -32,7 +27,7 @@ a note
 
 | Rule | File | Detail |
 |---|---|---|
-| ` G7.security-paths ` | ` auth/login.go ` | matches "auth/\*\*" |
+| ` G7.security-paths ` Security \*paths\* | ` auth/login.go ` | matches "auth/\*\*" |
 
 [How priskinator rates a PR](https://github.com/zendern/priskinator/blob/main/docs/verdict.md)
 

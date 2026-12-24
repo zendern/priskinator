@@ -40,15 +40,7 @@ func markdown(v verdict.Verdict) string {
 	}
 	// Only who must review and which rules fired stay in view; everything
 	// else waits in one collapsed section.
-	fmt.Fprintf(&b, "**Reviewers:** %s\n\n**Policy rules:**", codes(v.RequiredReviewers))
-	if len(v.Triggers) == 0 {
-		b.WriteString(" none\n")
-	} else {
-		b.WriteString("\n")
-		for _, id := range v.Triggers {
-			fmt.Fprintf(&b, "- %s\n", rule(v, id))
-		}
-	}
+	fmt.Fprintf(&b, "**Reviewers:** %s\n", codes(v.RequiredReviewers))
 	b.WriteString("\n<details>\n<summary>Details</summary>\n\n")
 	if sc := v.Score; sc != nil {
 		writeBreakdown(&b, v.Risk, sc)
@@ -67,12 +59,13 @@ func markdown(v verdict.Verdict) string {
 			if r.File != "" {
 				file = code(r.File)
 			}
-			rule := code(r.Rule)
-			// A floor is a policy rule too; its description is in the detail.
-			if r.Rule == "floor" {
-				rule = "policy rule"
+			rule, detail := rule(v, r.Rule), r.Detail
+			// A floor is a policy rule too: "medium floor: auth code" reads
+			// as "raises to medium: auth code".
+			if risk, desc, ok := strings.Cut(detail, " floor: "); ok && r.Rule == "floor" {
+				rule, detail = "policy rule", "raises to "+risk+": "+desc
 			}
-			fmt.Fprintf(&b, "| %s | %s | %s |\n", rule, file, text(r.Detail))
+			fmt.Fprintf(&b, "| %s | %s | %s |\n", rule, file, text(detail))
 		}
 	}
 	fmt.Fprintf(&b, "\n[How priskinator rates a PR](%s)\n\n</details>\n", docsURL)
@@ -160,9 +153,6 @@ func writeBreakdown(b *strings.Builder, risk policy.Risk, s *scoring.Result) {
 			fmt.Fprintf(b, "%s| %s | +%d | %s |\n", table, f.Name, f.Points, text(f.Detail))
 			table = ""
 		}
-	}
-	for _, fl := range s.Floors {
-		fmt.Fprintf(b, "\nPolicy rule: %s raises the risk to %s for %s\n", text(fl.Description), fl.Risk, codes(fl.Paths))
 	}
 	for _, n := range s.Notes {
 		fmt.Fprintf(b, "\n%s\n", text(n))

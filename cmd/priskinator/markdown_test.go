@@ -45,7 +45,7 @@ func TestMarkdownEvaluationError(t *testing.T) {
 
 func TestMarkdownHeading(t *testing.T) {
 	ok := markdown(verdict.Verdict{Risk: policy.RiskLow, HumanReview: "not required", Evaluation: verdict.EvaluationOK, Score: &scoring.Result{Points: 1, Thresholds: &policy.Thresholds{Medium: 20, High: 50}}})
-	if !strings.HasPrefix(ok, "<picture>") || !strings.Contains(ok, "**Reviewers:** none\n\n**Policy rules:** none\n") {
+	if !strings.HasPrefix(ok, "<picture>") || !strings.Contains(ok, "**Reviewers:** none\n") {
 		t.Errorf("ok verdict = %q", ok)
 	}
 	failed := markdown(verdict.Verdict{Risk: policy.RiskHigh, HumanReview: "required", Evaluation: verdict.EvaluationError})
@@ -173,5 +173,12 @@ func TestMarkdownCard(t *testing.T) {
 		if got != c.want {
 			t.Errorf("risk %q evaluation %q: card shown = %v, want %v", c.v.Risk, c.v.Evaluation, got, c.want)
 		}
+	}
+}
+
+func TestMarkdownFloorReason(t *testing.T) {
+	got := markdown(verdict.Verdict{Risk: policy.RiskMedium, Evaluation: verdict.EvaluationOK, Reasons: []verdict.Reason{{Rule: "floor", File: "a.go", Detail: "medium floor: core code"}}})
+	if !strings.Contains(got, "| policy rule | ` a.go ` | raises to medium: core code |\n") {
+		t.Errorf("markdown = %q", got)
 	}
 }

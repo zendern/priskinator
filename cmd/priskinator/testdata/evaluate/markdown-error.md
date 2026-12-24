@@ -5,9 +5,6 @@
 
 **Reviewers:** none
 
-**Policy rules:**
-- ` evaluation-error `
-
 <details>
 <summary>Details</summary>
 
