@@ -326,6 +326,13 @@ func TestContentHitsFailClosedOnAnUnknownRule(t *testing.T) {
 	}
 }
 
+func TestContentHitsNameRemovedLines(t *testing.T) {
+	got := ContentHits(&policy.Policy{}, []Finding{{Rule: "G7.security-content", Path: "a.py", Line: 4, Detail: "auth guard removed (r)", Base: true}})
+	if len(got) != 1 || got[0].Files[0].Reason != "removed line 4: auth guard removed (r)" {
+		t.Fatalf("ContentHits = %+v, want the removed line named", got)
+	}
+}
+
 func TestCommentOnlyFilesLowerAPathRule(t *testing.T) {
 	p := &policy.Policy{
 		CommentOnly: policy.CommentOnly{Risk: policy.RiskLow},

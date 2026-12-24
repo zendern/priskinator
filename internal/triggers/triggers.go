@@ -71,10 +71,13 @@ type Finding struct {
 	// Rule is the policy rule the match fires, such as G9.suppressions.
 	Rule string
 	Path string
-	// Line is the head-side line number of the added line that matched.
+	// Line is the head-side line number of the added line that matched, or
+	// for Base, the base-side number of the removed line.
 	Line int
 	// Detail says what matched, such as the content rule's message and ID.
 	Detail string
+	// Base marks a match on a removed line, such as a removed auth guard.
+	Base bool
 }
 
 // ContentHits groups findings into one Hit per rule, routed by p like the path
@@ -89,7 +92,11 @@ func ContentHits(p *policy.Policy, findings []Finding) []Hit {
 		if t := p.Triggers[f.Rule]; t != nil && !t.IsEnabled() {
 			continue
 		}
-		files[f.Rule] = append(files[f.Rule], Evidence{Path: f.Path, Reason: fmt.Sprintf("line %d: %s", f.Line, f.Detail)})
+		where := "line"
+		if f.Base {
+			where = "removed line"
+		}
+		files[f.Rule] = append(files[f.Rule], Evidence{Path: f.Path, Reason: fmt.Sprintf("%s %d: %s", where, f.Line, f.Detail)})
 	}
 	ids := make([]string, 0, len(files))
 	for id := range files {

@@ -10,7 +10,7 @@ Amends ADR 0006 (Decision Outcome: G7).
 
 ## Context and Problem Statement
 
-ADR 0006 makes security-sensitive logic a mandatory trigger wherever it appears, not only under the security paths: removed auth guards, disabled TLS verification, JWT verification without an algorithm allow list, wildcard CORS with credentials, cookie security flags turned off, hardcoded credentials and new raw SQL construction. ADR 0026 runs content rules through a pinned ast-grep, and ADR 0034 shipped the first pack for G9. Which G7 patterns can be found reliably from added lines, and how are false positives kept down while `G7.security-content` sends every hit to security at high risk?
+ADR 0006 makes security-sensitive logic a mandatory trigger wherever it appears, not only under the security paths: removed auth guards, disabled TLS verification, JWT verification without an algorithm allow list, wildcard CORS with credentials, cookie security flags turned off, hardcoded credentials and new raw SQL construction. ADR 0026 runs content rules through a pinned ast-grep, and ADR 0034 shipped the first pack for G9. How can each G7 pattern be found, including a guard that a change takes away, and how are false positives kept down while `G7.security-content` sends every hit to security at high risk?
 
 ## Decision Drivers
 
@@ -21,13 +21,13 @@ ADR 0006 makes security-sensitive logic a mandatory trigger wherever it appears,
 
 ## Considered Options
 
-1. All seven patterns at once, including removed guards
-2. The six patterns visible in added lines now; removed guards next, with a base-side scan
+1. All seven patterns as ast-grep rules, with removed guards found by scanning the base's copy of removed lines and netting them against the head
+2. Removed guards by text: a removed line that mentions auth
 3. Path rules only
 
 ## Decision Outcome
 
-Chosen option: "The six patterns visible in added lines now; removed guards next, with a base-side scan", because those six are plain syntax in the head, while removed guards need the engine to scan the base's copy of removed lines, which is a change of its own.
+Chosen option: "All seven patterns as ast-grep rules, with removed guards found by scanning the base's copy of removed lines and netting them against the head", because a guard is syntax on both sides, and netting the two sides keeps a moved or edited guard from reading as a removed one.
 
 The pack `internal/content/rules/g7.yml` fires `G7.security-content` for Go, Python, JavaScript, TypeScript and TSX:
 
@@ -38,15 +38,18 @@ The pack `internal/content/rules/g7.yml` fires `G7.security-content` for Go, Pyt
 - **Credentials in the source:** string literals with a known token shape (AWS access key IDs, GitHub and Slack tokens, `sk_live_` keys, private key headers), everywhere. Named credentials (a variable, constant, field, key or keyword argument named like a password, secret, API key, access or private key, auth token or client secret, set to a literal of at least four characters) everywhere except test files, `testdata/` and `fixtures/`, where fake passwords are normal.
 - **SQL built from strings:** a string that starts like a statement (`SELECT ... FROM`, `INSERT INTO`, `UPDATE ... SET`, `DELETE FROM`) joined with `+`, Go `fmt.Sprintf` with a verb, Python f-strings, `%` and `.format`, and JS/TS template literals with substitutions. Parameterised queries don't fire.
 
+- **Removed auth guards** (rules with `metadata.fires_on: removal`): Python decorators such as `@login_required`, `@permission_required`, `@jwt_required` and `@user_passes_test`, and FastAPI `Depends(...)` on a user or token; Express and router calls that pass auth middleware (`requireAuth`, `isAuthenticated`, `passport.authenticate(...)`), NestJS `@UseGuards`, Angular `canActivate`; Go `Use`, `With`, `Group`, route and `Handle` calls that pass auth middleware. The engine runs these rules over the base's copy of each file with removed lines (under the file's head path, so a rename pairs up) and over the head's added lines. Per file and rule, an added match cancels a removed one with the same text, then any left over cancel by count, so a guard that moves or is reworded doesn't fire. Each removed match left fires on its base line, shown as "removed line N". A deleted file is not scanned, since deleting the code a guard protects is not removing the guard.
+
 The JavaScript, TypeScript and TSX rules are one rule written for each grammar, and a test keeps the three copies identical.
 
 ### Consequences
 
 - Good, because `G7.security-content` now runs on every change, with file and line evidence for each hit.
 - Good, because each rule has positive and negative fixtures in `internal/content/testdata/g7`.
-- Bad, because removed auth decorators, guards and middleware are not detected yet; #26 stays open for them.
+- Bad, because a change that removes a guard from one route and adds the same guard to another in the same file nets to nothing.
+- Neutral, because the removal scan is a second ast-grep run per side, only for files with removed lines.
 - Bad, because a pattern list can't be complete: other JWT, CORS and SQL libraries go unseen until a rule names them, and named-credential matching will flag some harmless literals. Shadow mode (ADR 0013) and calibration on past PRs are how the rules get tuned.
 
 ### Confirmation
 
-`internal/content/g7_test.go` scans the fixtures, lists every expected match, checks that every rule has a positive case and that the JavaScript, TypeScript and TSX copies match.
+`internal/content/g7_test.go` scans the fixtures, lists every expected match, checks that every rule has a positive case and that the JavaScript, TypeScript and TSX copies match. `TestG7GuardRemovals` diffs before-and-after fixtures in `testdata/g7-removed` and checks that only the guards taken away fire.

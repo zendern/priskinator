@@ -1,6 +1,7 @@
 package content
 
 import (
+	"context"
 	"reflect"
 	"strings"
 	"testing"
@@ -87,7 +88,7 @@ func TestG7Rules(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("G7 matches:\n%v\nwant\n%v", got, want)
 	}
-	for _, r := range g7.Rules {
+	for _, r := range g7.Additions().Rules {
 		covered := false
 		for _, h := range want {
 			covered = covered || h.rule == r.ID
@@ -132,5 +133,95 @@ func TestG7RulesMatchAcrossGrammars(t *testing.T) {
 		if len(byLang) != 3 || !reflect.DeepEqual(byLang["javascript"], byLang["typescript"]) || !reflect.DeepEqual(byLang["javascript"], byLang["tsx"]) {
 			t.Errorf("rule %s differs across javascript, typescript and tsx: %v", name, byLang)
 		}
+	}
+}
+
+// lineDiff returns the lines removed from base and added in head, 1-based,
+// by a longest common subsequence of whole lines.
+func lineDiff(base, head []string) (removed, added []int) {
+	n, m := len(base), len(head)
+	lcs := make([][]int, n+1)
+	for i := range lcs {
+		lcs[i] = make([]int, m+1)
+	}
+	for i := n - 1; i >= 0; i-- {
+		for j := m - 1; j >= 0; j-- {
+			if base[i] == head[j] {
+				lcs[i][j] = lcs[i+1][j+1] + 1
+			} else {
+				lcs[i][j] = max(lcs[i+1][j], lcs[i][j+1])
+			}
+		}
+	}
+	i, j := 0, 0
+	for i < n || j < m {
+		switch {
+		case i < n && j < m && base[i] == head[j]:
+			i, j = i+1, j+1
+		case j < m && (i == n || lcs[i][j+1] >= lcs[i+1][j]):
+			added = append(added, j+1)
+			j++
+		default:
+			removed = append(removed, i+1)
+			i++
+		}
+	}
+	return removed, added
+}
+
+// TestG7GuardRemovals checks the removal rules against testdata/g7-removed:
+// each guard a change takes away fires on its removed line, and a guard that
+// is only moved or edited, or that a change leaves alone, does not (#26).
+func TestG7GuardRemovals(t *testing.T) {
+	pack, err := Default()
+	if err != nil {
+		t.Fatal(err)
+	}
+	g7 := pack.Select(func(trigger string) bool { return strings.HasPrefix(trigger, "G7.") })
+	before := loadFixtures(t, "testdata/g7-removed/base")
+	after := loadFixtures(t, "testdata/g7-removed/head")
+	var base, head []File
+	for i, b := range before {
+		h := after[i]
+		if b.Path != h.Path {
+			t.Fatalf("fixtures out of step: %s and %s", b.Path, h.Path)
+		}
+		b.Added, h.Added = lineDiff(strings.Split(string(b.Content), "\n"), strings.Split(string(h.Content), "\n"))
+		base, head = append(base, b), append(head, h)
+	}
+	found, err := ScanRemovals(context.Background(), g7, base, head, Options{Binary: astGrep(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []hit
+	for _, f := range found {
+		if !f.Removed || f.Message != "auth guard removed" {
+			t.Errorf("finding %+v, want a removed auth guard", f)
+		}
+		got = append(got, hit{f.Path, f.Rule, f.Line})
+	}
+	want := []hit{
+		{"app.js", "javascript-auth-guard-removed", 1},
+		{"app.ts", "typescript-auth-guard-removed", 1},
+		{"app.ts", "typescript-auth-guard-removed", 3},
+		{"app.tsx", "tsx-auth-guard-removed", 1},
+		{"routes.go", "go-auth-guard-removed", 4},
+		{"views.py", "python-auth-guard-removed", 4},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("removed guards:\n%v\nwant\n%v", got, want)
+	}
+	for _, r := range g7.Removals().Rules {
+		covered := false
+		for _, h := range want {
+			covered = covered || h.rule == r.ID
+		}
+		if !covered {
+			t.Errorf("rule %s has no positive case in testdata/g7-removed", r.ID)
+		}
+	}
+	// Scan leaves removal rules out, so adding a guard never fires.
+	if added, err := Scan(context.Background(), g7.Removals(), head, Options{Binary: astGrep(t)}); err != nil || added != nil {
+		t.Errorf("Scan with removal rules = %v, %v; want nothing", added, err)
 	}
 }

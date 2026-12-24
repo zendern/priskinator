@@ -26,8 +26,9 @@ decided it.
 The rules that match paths, the G10 rules, `G9.test-deletion` and
 `G9.snapshot-only` run on every change: G1 to G6, `G7.security-paths`,
 `G8.registry-config` and all of G10. The rules that read the changed code run
-through a pinned ast-grep (ADR 0026), on added lines only, so the same text
-inside a string or a plain comment never fires:
+through a pinned ast-grep (ADR 0026), on added lines (removed lines for
+removed guards), so the same text inside a string or a plain comment never
+fires:
 
 - `G9.suppressions`: `//nolint`, `# noqa`, `# type: ignore`, `eslint-disable`,
   `@ts-ignore`, `istanbul ignore` and the like in Go, Python, JavaScript and
@@ -42,7 +43,10 @@ inside a string or a plain comment never fires:
   credentials, cookie `Secure` or `HttpOnly` turned off, credentials in the
   source and SQL built from strings, in Go, Python, JavaScript and TypeScript
   (ADR 0035). Named credentials such as `password = "..."` don't count in test
-  files, `testdata/` or `fixtures/`. Removed auth guards aren't detected yet.
+  files, `testdata/` or `fixtures/`. It also fires when a change removes an
+  auth guard, such as `@login_required`, auth middleware in a route or
+  `@UseGuards`, and names the removed line; a guard that only moves or is
+  reworded doesn't count.
 
 `G9.test-deletion` fires when a test file is deleted or loses more assertion
 lines than it gains, and `G9.snapshot-only` when snapshot or golden files
