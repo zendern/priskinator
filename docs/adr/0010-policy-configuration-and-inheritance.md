@@ -1,5 +1,5 @@
 ---
-status: accepted; amended by 0019, 0020, 0025, 0028
+status: accepted; amended by 0019, 0020, 0025, 0028, 0031
 date: 2026-10-13
 decision-makers: Nathan Zender
 ---
@@ -78,6 +78,8 @@ ai:
 ```
 
 ### Testing and impact analysis
+
+Amended by ADR 0031: says which policy a fixture runs against, and that a policy with no fixtures or an invalid policy file is an error. The original text is kept below for history.
 
 - `priskinator test` runs policy fixtures in `.priskinator/tests/`. Each fixture describes a synthetic change (file list, diff hunks, PR metadata) and the expected verdict. The central policy repo's CI runs all fixtures.
 - `priskinator explain --pr <n>` prints the effective merged policy and every rule that fired, with evidence.
