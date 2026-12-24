@@ -1,25 +1,29 @@
 # priskinator
 
+[![merged](https://github.com/zendern/priskinator/actions/workflows/merged.yml/badge.svg)](https://github.com/zendern/priskinator/actions/workflows/merged.yml)
+[![prek](https://img.shields.io/badge/prek-enabled-DE611A?logo=precommit&logoColor=white)](https://github.com/j178/prek)
+
 priskinator runs in CI against pull requests. It decides, deterministically, when a human must review a change: changes to CI, linters, hooks, tests, auth, or the gate itself always require review, and everything else is tiered by a transparent risk score. An optional AI pass can raise the risk level but never lower it. Every decision is recorded as evidence for SOC 2 and ISO 27001.
 
 Design decisions live in [`docs/adr/`](docs/adr/README.md).
 
 ## Development
 
-Requirements: Go (see `go.mod`), [Task](https://taskfile.dev), [prek](https://prek.j178.dev), and [zizmor](https://docs.zizmor.sh). See [CONTRIBUTING](CONTRIBUTING.md) for versions and setup. Linters and other Go tools are installed at pinned versions into `./bin` on first use.
+Requirements: [mise](https://mise.jdx.dev). `mise run setup` installs Go, the linters and every other tool at the versions pinned in `mise.toml`, plus the git hooks. See [CONTRIBUTING](CONTRIBUTING.md).
 
 ```sh
-task test       # go test with the race detector
-task lint       # golangci-lint
-task fmt        # gofumpt
-task check      # fmt-check, lint, test with coverage thresholds
-task cover      # tests with the coverage gate (.testcoverage.yml)
-task imports    # import boundary rules only (also part of lint)
-task mutate     # mutation testing with gremlins (slow; mutate-diff BASE=<ref> for changed packages)
-task vuln       # govulncheck
-task licenses   # dependency license check
-task build      # ./bin/priskinator
-task ci-local   # every CI job, plus a provenance record in .local-ci/
+mise run setup      # install the pinned tools and the git hooks (once per clone)
+mise run test       # go test with the race detector
+mise run lint       # golangci-lint
+mise run fmt        # gofumpt and goimports
+mise run check      # fmt-check, lint, all-tests
+mise run cover      # tests with the coverage gate (.testcoverage.yml)
+mise run all-tests  # every test suite (the pre-push hook and CI)
+mise run imports    # import boundary rules only (also part of lint)
+mise run mutate     # mutation testing with gremlins (slow; BASE=<ref> mise run mutate-diff for changed packages)
+mise run vuln       # govulncheck
+mise run licenses   # dependency license check
+mise run build      # ./bin/priskinator
 ```
 
 Layout:
