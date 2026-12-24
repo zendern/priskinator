@@ -182,7 +182,8 @@ func TestAtDatesLaterCommits(t *testing.T) {
 	r := New(t)
 	r.At("2026-03-04T05:06:07Z")
 	r.Commit("dated")
-	if got, want := r.Git("log", "--format=%aI %cI"), "2026-03-04T05:06:07+00:00 2026-03-04T05:06:07+00:00\n2026-01-01T00:00:00+00:00 2026-01-01T00:00:00+00:00"; got != want {
+	// Unix times, because git versions differ in how they print UTC.
+	if got, want := r.Git("log", "--format=%at %ct"), "1772600767 1772600767\n1767225600 1767225600"; got != want {
 		t.Errorf("dates\n%s\nwant\n%s", got, want)
 	}
 }
