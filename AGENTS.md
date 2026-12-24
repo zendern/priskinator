@@ -15,7 +15,7 @@ Everything runs through [mise](https://mise.jdx.dev). `mise run setup` installs 
 ```sh
 mise run check                                      # what to run before calling work done: format check, lint, tests with the coverage gate
 mise run test                                       # tests with the race detector, listing each one
-go test -race -count=1 -run TestMergeMixed ./internal/policy/   # a single test
+mise x -- go test -race -count=1 -run TestMergeMixed ./internal/policy/   # a single test
 mise run lint                                       # golangci-lint, including the import boundaries and the ruleguard rule
 mise run fmt                                        # gofumpt and goimports
 mise run cover                                      # tests with the 95% coverage gate
