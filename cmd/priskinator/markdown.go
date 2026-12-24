@@ -16,6 +16,12 @@ var riskMarks = map[policy.Risk]string{
 	policy.RiskHigh:   "🔴",
 }
 
+// cardsURL is where the rating images live: priskinator's own public repo, so
+// every repo's comment can show them without hosting or uploading anything.
+// scripts/verdict-cards.go writes them; the version folder keeps old comments
+// pointing at the card they were posted with.
+const cardsURL = "https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/"
+
 // docsURL explains how to read a verdict.
 const docsURL = "https://github.com/zendern/priskinator/blob/main/docs/verdict.md"
 
@@ -29,6 +35,9 @@ func markdown(v verdict.Verdict) string {
 		mark = "⚠️"
 	}
 	fmt.Fprintf(&b, "### %s %s risk · human review %s\n\n", mark, v.Risk, v.HumanReview)
+	if _, ok := riskMarks[v.Risk]; ok && v.Evaluation != verdict.EvaluationError {
+		fmt.Fprintf(&b, "<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"%[1]s%[2]s-dark.svg\"><img src=\"%[1]s%[2]s-light.svg\" alt=\"%[2]s risk\" height=\"64\"></picture>\n\n", cardsURL, v.Risk)
+	}
 	if v.Evaluation != verdict.EvaluationOK {
 		fmt.Fprintf(&b, "> [!WARNING]\n> Evaluation %s: %s\n\n", v.Evaluation, text(v.Error))
 	}

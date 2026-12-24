@@ -1,5 +1,7 @@
 ### 🟢 low risk · human review required
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/low-dark.svg"><img src="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/low-light.svg" alt="low risk" height="64"></picture>
+
 | | |
 |---|---|
 | **Set by** | the score |

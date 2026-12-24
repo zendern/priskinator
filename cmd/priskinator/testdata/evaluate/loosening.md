@@ -1,5 +1,7 @@
 ### 🔴 high risk · human review required
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/high-dark.svg"><img src="https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/high-light.svg" alt="high risk" height="64"></picture>
+
 | | |
 |---|---|
 | **Set by** | a trigger (the score alone is low risk) |

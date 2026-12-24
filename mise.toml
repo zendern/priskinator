@@ -144,3 +144,7 @@ run = "mise install"
 [tasks.clean]
 description = "Remove ./bin"
 run = "rm -rf bin"
+
+[tasks.verdict-cards]
+description = "Regenerate the rating images the verdict comment links to (assets/verdict)"
+run = "go run scripts/verdict-cards.go"

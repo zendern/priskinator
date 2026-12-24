@@ -120,3 +120,19 @@ func TestMeter(t *testing.T) {
 		}
 	}
 }
+
+func TestMarkdownCard(t *testing.T) {
+	for _, c := range []struct {
+		v    verdict.Verdict
+		want bool
+	}{
+		{verdict.Verdict{Risk: policy.RiskHigh, Evaluation: verdict.EvaluationOK}, true},
+		{verdict.Verdict{Risk: policy.RiskHigh, Evaluation: verdict.EvaluationError}, false},
+		{verdict.Verdict{Risk: "unknown", Evaluation: verdict.EvaluationOK}, false},
+	} {
+		got := strings.Contains(markdown(c.v), cardsURL+string(c.v.Risk)+"-light.svg")
+		if got != c.want {
+			t.Errorf("risk %q evaluation %q: card shown = %v, want %v", c.v.Risk, c.v.Evaluation, got, c.want)
+		}
+	}
+}
