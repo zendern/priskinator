@@ -38,23 +38,11 @@ func markdown(v verdict.Verdict) string {
 	if v.Evaluation != verdict.EvaluationOK {
 		fmt.Fprintf(&b, "> [!WARNING]\n> Evaluation %s: %s\n\n", v.Evaluation, text(v.Error))
 	}
-	fmt.Fprintf(&b, "| Human review | %s |\n|:--|:--|\n", v.HumanReview)
+	// Only who must review and which rules fired stay in view; everything
+	// else waits in one collapsed section.
+	fmt.Fprintf(&b, "**Reviewers:** %s · **Policy rules:** %s\n\n<details>\n<summary>Details</summary>\n\n", codes(v.RequiredReviewers), rules(v))
 	if sc := v.Score; sc != nil {
-		// Floors and triggers are both policy rules to a reader; the rule
-		// itself is named under Triggers or in the breakdown.
-		setBy := "the score"
-		alone := sc.Risk
-		if th := sc.Thresholds; th != nil {
-			alone = pointsTier(sc.Points, *th)
-		}
-		if v.Risk != alone {
-			setBy = fmt.Sprintf("a policy rule (score: %s)", alone)
-		}
-		fmt.Fprintf(&b, "| **Set by** | %s |\n| **Score** | %s |\n", setBy, scoreCell(sc))
-	}
-	fmt.Fprintf(&b, "| **Triggers** | %s |\n| **Reviewers** | %s |\n", rules(v), codes(v.RequiredReviewers))
-	if sc := v.Score; sc != nil {
-		writeBreakdown(&b, sc)
+		writeBreakdown(&b, v.Risk, sc)
 	}
 	// The score table already shows each factor's detail.
 	var reasons []verdict.Reason
@@ -64,16 +52,21 @@ func markdown(v verdict.Verdict) string {
 		}
 	}
 	if len(reasons) > 0 {
-		fmt.Fprintf(&b, "\n<details>\n<summary>Reasons (%d)</summary>\n\n| Rule | File | Detail |\n|---|---|---|\n", len(reasons))
+		b.WriteString("\n| Rule | File | Detail |\n|---|---|---|\n")
 		for _, r := range reasons {
 			file := ""
 			if r.File != "" {
 				file = code(r.File)
 			}
-			fmt.Fprintf(&b, "| %s | %s | %s |\n", code(r.Rule), file, text(r.Detail))
+			rule := code(r.Rule)
+			// A floor is a policy rule too; its description is in the detail.
+			if r.Rule == "floor" {
+				rule = "policy rule"
+			}
+			fmt.Fprintf(&b, "| %s | %s | %s |\n", rule, file, text(r.Detail))
 		}
-		b.WriteString("\n</details>\n")
 	}
+	fmt.Fprintf(&b, "\n<sub>Factors that added no points are hidden. [How priskinator rates a PR](%s)</sub>\n\n</details>\n", docsURL)
 	return b.String()
 }
 
@@ -151,11 +144,20 @@ func cardName(risk policy.Risk, s *scoring.Result, review bool) (string, bool) {
 	return fmt.Sprintf("%s-%s-%d-%s", risk, tier, step, r), true
 }
 
-// writeBreakdown puts the detail behind the score in a collapsed section: only
-// the factors that added points, then floors, exclusions and notes. The bands
-// behind each factor are policy detail that the JSON keeps.
-func writeBreakdown(b *strings.Builder, s *scoring.Result) {
-	b.WriteString("\n<details>\n<summary>Score breakdown</summary>\n\n")
+// writeBreakdown states the score and what set the risk, then lists the
+// factors that added points, the policy rules that raised the risk,
+// exclusions and notes. The bands behind each factor are policy detail that
+// the JSON keeps.
+func writeBreakdown(b *strings.Builder, risk policy.Risk, s *scoring.Result) {
+	alone := s.Risk
+	if th := s.Thresholds; th != nil {
+		alone = pointsTier(s.Points, *th)
+	}
+	setBy := "set by the score"
+	if risk != alone {
+		setBy = fmt.Sprintf("score alone: %s; raised by a policy rule", alone)
+	}
+	fmt.Fprintf(b, "**Score:** %s · %s\n", scoreCell(s), setBy)
 	table := "\n| Factor | Points | Detail |\n|---|--:|---|\n"
 	for _, f := range s.Factors {
 		if f.Points > 0 {
@@ -164,7 +166,7 @@ func writeBreakdown(b *strings.Builder, s *scoring.Result) {
 		}
 	}
 	for _, fl := range s.Floors {
-		fmt.Fprintf(b, "\nFloor: %s raises the risk to %s for %s\n", text(fl.Description), fl.Risk, codes(fl.Paths))
+		fmt.Fprintf(b, "\nPolicy rule: %s raises the risk to %s for %s\n", text(fl.Description), fl.Risk, codes(fl.Paths))
 	}
 	if len(s.Excluded) > 0 {
 		fmt.Fprintf(b, "\nExcluded from scoring: %s\n", codes(s.Excluded))
@@ -172,7 +174,6 @@ func writeBreakdown(b *strings.Builder, s *scoring.Result) {
 	for _, n := range s.Notes {
 		fmt.Fprintf(b, "\nNote: %s\n", text(n))
 	}
-	fmt.Fprintf(b, "\n<sub>Factors that added no points are hidden. [How priskinator scores a PR](%s)</sub>\n\n</details>\n", docsURL)
 }
 
 // codes renders a list as inline code spans, or "none".

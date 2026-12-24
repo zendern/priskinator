@@ -45,7 +45,7 @@ func TestMarkdownEvaluationError(t *testing.T) {
 
 func TestMarkdownHeading(t *testing.T) {
 	ok := markdown(verdict.Verdict{Risk: policy.RiskLow, HumanReview: "not required", Evaluation: verdict.EvaluationOK, Score: &scoring.Result{Points: 1, Thresholds: &policy.Thresholds{Medium: 20, High: 50}}})
-	if !strings.HasPrefix(ok, "<picture>") || !strings.Contains(ok, "| Human review | not required |\n") {
+	if !strings.HasPrefix(ok, "<picture>") || !strings.Contains(ok, "**Reviewers:** none · **Policy rules:** none\n") {
 		t.Errorf("ok verdict = %q", ok)
 	}
 	failed := markdown(verdict.Verdict{Risk: policy.RiskHigh, HumanReview: "required", Evaluation: verdict.EvaluationError})
@@ -99,7 +99,7 @@ func TestCodesNone(t *testing.T) {
 
 func TestMarkdownScoreWithoutThresholds(t *testing.T) {
 	got := markdown(verdict.Verdict{Risk: policy.RiskHigh, Evaluation: verdict.EvaluationOK, Score: &scoring.Result{Points: 7, Risk: policy.RiskHigh}})
-	if !strings.Contains(got, "| **Score** | 7 |\n") || !strings.Contains(got, "| **Set by** | the score |\n") {
+	if !strings.Contains(got, "**Score:** 7 · set by the score\n") {
 		t.Errorf("markdown = %q", got)
 	}
 }
