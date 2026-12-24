@@ -861,7 +861,7 @@ func TestResolveEveryWeakening(t *testing.T) {
 }
 
 func TestSetByCoversEveryReportedPath(t *testing.T) {
-	org := mustParse(t, `
+	org := mustDecode(t, `
 version: 1
 match: {case_sensitive: true}
 limits: {max_file_bytes: 1, max_changed_files: 1, max_changed_lines: 1}
@@ -879,26 +879,44 @@ scoring:
   exclude_paths: []
 ai: {enabled: true, required: true, provider: bedrock, model: m, endpoint: "https://e.example", max_input_tokens: 1, timeout_seconds: 1}
 `)
-	got := setBy(org)
-	var paths []string
-	for p := range got {
-		paths = append(paths, p)
+	locked := setBy(org)
+	// TestEveryFieldHasBothCases gives every setting a weakening case, so
+	// this fails for a setting whose reported path the org file can't lock.
+	for _, tc := range fieldCases() {
+		if tc.dir != weaken {
+			continue
+		}
+		for _, p := range tc.paths {
+			if rest, ok := strings.CutPrefix(p, "/triggers/"); ok {
+				_, field, _ := strings.Cut(rest, "/")
+				p = "/triggers/G1.ci-workflows/" + field
+			}
+			if !locked(p) {
+				t.Errorf("%s/%s: an org that sets everything leaves %s open", tc.field, tc.name, p)
+			}
+		}
 	}
-	sort.Strings(paths)
-	want := []string{
-		"/ai/enabled", "/ai/endpoint", "/ai/max_input_tokens", "/ai/model", "/ai/provider", "/ai/required", "/ai/timeout_seconds",
-		"/limits/max_changed_files", "/limits/max_changed_lines", "/limits/max_file_bytes",
-		"/match/case_sensitive",
-		"/scoring/exclude_paths",
-		"/scoring/factors/complexity_delta", "/scoring/factors/diffusion", "/scoring/factors/files", "/scoring/factors/size", "/scoring/factors/test_signal",
-		"/scoring/thresholds/high", "/scoring/thresholds/medium",
-		"/triggers/G1.ci-workflows/enabled", "/triggers/G1.ci-workflows/paths", "/triggers/G1.ci-workflows/reviewers", "/triggers/G1.ci-workflows/risk",
-		"/triggers/G2.gate-governance/enabled", "/triggers/G2.gate-governance/paths",
+	for _, p := range []string{"/triggers/G2.gate-governance/enabled", "/triggers/G2.gate-governance/paths"} {
+		if !locked(p) {
+			t.Errorf("add_paths leaves %s open", p)
+		}
 	}
-	if !slices.Equal(paths, want) {
-		t.Errorf("setBy =\n%v\nwant\n%v", paths, want)
+	only := setBy(mustDecode(t, "version: 1\ntriggers:\n  G3.lint-config: {description: x}\nscoring: {thresholds: {medium: 1, high: 2}}\n"))
+	for _, p := range []string{"/triggers/G3.lint-config/enabled", "/triggers/G3.lint-config/paths", "/ai/model", "/scoring/exclude_paths"} {
+		if only(p) {
+			t.Errorf("%s is locked by an org that doesn't set it", p)
+		}
 	}
-	if len(setBy(mustParse(t, "version: 1\ntriggers:\n  G3.lint-config: {description: x}\n"))) != 0 {
-		t.Error("a description alone locks a field")
+	if !only("/scoring/thresholds/high") {
+		t.Error("thresholds set by the org are open")
 	}
+}
+
+func mustDecode(t *testing.T, s string) map[string]any {
+	t.Helper()
+	doc, err := decodeYAML([]byte(s))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return doc.(map[string]any)
 }

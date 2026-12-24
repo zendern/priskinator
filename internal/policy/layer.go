@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // Weakening is one field a repo policy loosens. A repo may loosen what only
@@ -48,8 +49,10 @@ func Resolve(org, repo []byte) (*Result, error) {
 		if problems := check(base); len(problems) > 0 {
 			return nil, fmt.Errorf("org baseline: %w", &Error{Problems: problems})
 		}
-		set := setBy(o)
-		locked = func(path string) bool { return set[path] }
+		// Parse has already decoded org, so this can't fail.
+		doc, _ := decodeYAML(org)
+		obj, _ := doc.(map[string]any)
+		locked = setBy(obj)
 	}
 	res := &Result{Policy: base}
 	if repo == nil {
@@ -68,43 +71,50 @@ func Resolve(org, repo []byte) (*Result, error) {
 	return res, nil
 }
 
-// setBy returns the JSON pointer of every field p sets, in the form Merge
-// reports weakenings. A rule's paths count as set when p sets paths or
-// add_paths.
-func setBy(p *Policy) map[string]bool {
+// setBy returns a check for whether the org baseline doc sets the field at
+// a JSON pointer, in the form Merge reports weakenings. It is built from the
+// keys the org file actually holds, so a new setting is locked as soon as an
+// org sets it, with no list to keep in step. A path is set when the file
+// holds it or a value above it that is not an object (a whole list or a
+// scalar). Two cases are not plain keys: a rule the org configures with
+// anything but a description can't be switched off by a repo, and add_paths
+// counts as setting paths.
+func setBy(doc map[string]any) func(path string) bool {
 	set := map[string]bool{}
-	mark := func(path string, ok bool) {
-		if ok {
-			set[path] = true
+	var walk func(at string, v any)
+	walk = func(at string, v any) {
+		obj, ok := v.(map[string]any)
+		if !ok || len(obj) == 0 {
+			set[at] = true
+			return
+		}
+		for k, child := range obj {
+			walk(at+"/"+k, child)
 		}
 	}
-	mark("/match/case_sensitive", p.Match.CaseSensitive != nil)
-	mark("/limits/max_file_bytes", p.Limits.MaxFileBytes != nil)
-	mark("/limits/max_changed_files", p.Limits.MaxChangedFiles != nil)
-	mark("/limits/max_changed_lines", p.Limits.MaxChangedLines != nil)
-	for id, t := range p.Triggers {
-		at := "/triggers/" + id
-		// A rule the org configures can't be switched off by a repo.
-		mark(at+"/enabled", t.Enabled != nil || t.Paths != nil || len(t.AddPaths) > 0 || t.Reviewers != nil || t.Risk != "")
-		mark(at+"/paths", t.Paths != nil || len(t.AddPaths) > 0)
-		mark(at+"/reviewers", t.Reviewers != nil)
-		mark(at+"/risk", t.Risk != "")
+	walk("", doc)
+	if triggers, ok := doc["triggers"].(map[string]any); ok {
+		for id, v := range triggers {
+			at := "/triggers/" + id
+			t, _ := v.(map[string]any)
+			if _, ok := t["add_paths"]; ok {
+				set[at+"/paths"] = true
+			}
+			for k := range t {
+				if k != "description" {
+					set[at+"/enabled"] = true
+				}
+			}
+		}
 	}
-	mark("/scoring/thresholds/medium", p.Scoring.Thresholds != nil)
-	mark("/scoring/thresholds/high", p.Scoring.Thresholds != nil)
-	names := []string{"size", "files", "diffusion", "complexity_delta", "test_signal"}
-	for i, f := range factorsOf(&Factors{}, &p.Scoring.Factors) {
-		mark("/scoring/factors/"+names[i], len(f.over) > 0)
+	return func(path string) bool {
+		for p := path; p != ""; p = p[:strings.LastIndex(p, "/")] {
+			if set[p] {
+				return true
+			}
+		}
+		return false
 	}
-	mark("/scoring/exclude_paths", p.Scoring.ExcludePaths != nil)
-	mark("/ai/enabled", p.AI.Enabled != nil)
-	mark("/ai/required", p.AI.Required != nil)
-	mark("/ai/provider", p.AI.Provider != "")
-	mark("/ai/model", p.AI.Model != "")
-	mark("/ai/endpoint", p.AI.Endpoint != "")
-	mark("/ai/max_input_tokens", p.AI.MaxInputTokens != 0)
-	mark("/ai/timeout_seconds", p.AI.TimeoutSeconds != 0)
-	return set
 }
 
 // Overlay applies a trusted layer (the org baseline) over base. The org may
