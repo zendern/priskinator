@@ -68,19 +68,33 @@ type Request struct {
 // the error's message (ADR 0003). The verdict's inputs name the tool version
 // and whatever commits and policy were known before the failure.
 func Evaluate(ctx context.Context, req Request) verdict.Verdict {
-	in := verdict.Inputs{ToolVersion: req.ToolVersion}
-	v, err := evaluate(ctx, req, &in)
-	if err != nil {
-		v = verdict.Failed(err)
-	}
-	v.Inputs = in
+	v, _ := Explain(ctx, req)
 	return v
 }
 
+// Explain is Evaluate, and also returns the effective policy the verdict was
+// computed with. The policy is nil when evaluation failed before it was known.
+func Explain(ctx context.Context, req Request) (verdict.Verdict, *policy.Policy) {
+	k := known{inputs: verdict.Inputs{ToolVersion: req.ToolVersion}}
+	v, err := evaluate(ctx, req, &k)
+	if err != nil {
+		v = verdict.Failed(err)
+	}
+	v.Inputs = k.inputs
+	return v, k.policy
+}
+
+// known is what one evaluation has learned so far. It outlives an error.
+type known struct {
+	inputs verdict.Inputs
+	policy *policy.Policy
+}
+
 // evaluate reads everything one evaluation needs from the repository and
-// returns its verdict, or the first error. It fills in as each input is
+// returns its verdict, or the first error. It fills in k as each input is
 // known.
-func evaluate(ctx context.Context, req Request, in *verdict.Inputs) (verdict.Verdict, error) {
+func evaluate(ctx context.Context, req Request, k *known) (verdict.Verdict, error) {
+	in := &k.inputs
 	gopts := changeset.Options{Git: req.Git}
 	base, err := changeset.ResolveCommit(ctx, req.Repo, req.Base, gopts)
 	if err != nil {
@@ -140,6 +154,7 @@ func evaluate(ctx context.Context, req Request, in *verdict.Inputs) (verdict.Ver
 	marks := scoring.ParseAttributes(attrs)
 	guard := func(r *policy.Result) scoring.Generated { return scoring.Guard(r, marks, tracked) }
 	gen := guard(res)
+	k.policy = res.Policy
 	if in.PolicySHA256, err = policyHash(res.Policy); err != nil {
 		return verdict.Verdict{}, err
 	}

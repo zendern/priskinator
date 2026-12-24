@@ -1,0 +1,10 @@
+risk: high
+human review: required
+evaluation: error
+
+rules that fired: 1
+
+  evaluation-error
+    - git failed
+
+effective policy: not known, evaluation failed first
