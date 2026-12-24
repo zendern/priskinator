@@ -22,7 +22,7 @@ Decisions for priskinator, recorded per [ADR 0001](0001-record-architecture-deci
 | [0014](0014-github-app-hosting-and-tenancy.md) | GitHub App hosting and tenancy: self-hosted per org, long-running container | superseded by 0017 |
 | [0015](0015-responsible-user-for-automated-prs.md) | Responsible user for automated PRs: forge rules in v1, close the gap in v2 | accepted (v1), v2 deferred |
 | [0016](0016-license.md) | License: Apache-2.0 | accepted |
-| [0017](0017-actions-gate-with-oidc-token-broker.md) | Run the gate in GitHub Actions with a pinned reusable workflow and an OIDC token broker | accepted; confirmation by spike S4 pending |
+| [0017](0017-actions-gate-with-oidc-token-broker.md) | Run the gate in GitHub Actions with a pinned reusable workflow and an OIDC token broker | accepted; amended by 0029 (proposed) |
 | [0018](0018-amend-accepted-adrs.md) | Amend part of an accepted ADR with an `amended by NNNN` status | accepted |
 | [0019](0019-reject-policy-weakenings-per-field.md) | Reject policy weakenings per field, not per rule | accepted |
 | [0020](0020-repos-may-loosen-the-defaults.md) | Repos may loosen the built-in defaults; the org baseline stays a floor | accepted; amended by 0025 |
@@ -32,6 +32,7 @@ Decisions for priskinator, recorded per [ADR 0001](0001-record-architecture-deci
 | [0024](0024-version-the-verdict-json.md) | Version the verdict JSON and tie it to its inputs | accepted |
 | [0025](0025-org-allowlist-for-ai-providers.md) | Only the org baseline approves where AI assessment sends source code and which models run | accepted |
 | [0026](0026-run-content-rules-outside-the-verdict.md) | Run content rules with a pinned ast-grep, outside the verdict | accepted |
+| [0029](0029-allow-the-gate-trigger-and-match-new-subjects.md) | Allow the gate's trigger with an Actions policy, and match GitHub's new OIDC subjects | proposed |
 
 ## Open decisions
 
@@ -48,7 +49,7 @@ None.
 | S1 | Does a GitHub App's approval count toward required approvals? | Done: yes ([report](../spikes/s1-app-approval-counts.md)) |
 | S2 | How to measure complexity change: ast-grep decision points, or lizard? | Open |
 | S3 | How to sign evidence attestations | Deferred to v2. v1 relies on write-once storage, a gate-only write identity, and the store's audit log ([0009](0009-compliance-evidence-and-segregation-of-duties.md)) |
-| S4 | Actions gate with octo-sts: attacker jobs and `pull_request` runs denied, fork PRs and the review relay work | Next. Confirms [0017](0017-actions-gate-with-oidc-token-broker.md) |
+| S4 | Actions gate with octo-sts: attacker jobs and `pull_request` runs denied, fork PRs and the review relay work | Done: yes, with an Actions policy and a new subject pattern ([report](../spikes/s4-actions-gate.md), [0029](0029-allow-the-gate-trigger-and-match-new-subjects.md)) |
 
 ## GitHub behavior checks (2026-10-13)
 
