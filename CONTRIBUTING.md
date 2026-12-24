@@ -15,7 +15,7 @@
    - pre-commit: file hygiene checks built into prek, then secret scanning, `golangci-lint` (lint and format), `go mod tidy`, `govulncheck`, `go-licenses`, `arbitre` and the shared [pre-commit-hooks](https://github.com/zendern/pre-commit-hooks) on workflows, and shell checks
    - commit-msg: Conventional Commits check
    - pre-push: rejects unsigned commits and pushes to `main`, then `mise run all-tests` (every test suite: today, tests plus the coverage gate)
-3. Run `mise run check` while you work. `mise tasks ls` shows every task.
+3. Run `mise run check` (every pre-commit hook, on every file) and `mise run all-tests` while you work. `mise tasks ls` shows every task.
 
 The Go tools are built with the pinned Go, so they can analyze this module. `mise.toml` sets `locked = true`, so a tool missing from `mise.lock` fails instead of installing unchecked: after changing a pin, run `mise lock` and commit `mise.lock` too. Renovate does both. Keep the `go` pin at or above the `go` line in `go.mod`, because Go won't download a newer toolchain on its own here.
 
