@@ -317,6 +317,11 @@ func TestSplitBlocksErrors(t *testing.T) {
 		// Found by FuzzSplitBlocks: line 0 with lines in the range.
 		{"range from line 0", "diff --git a/x b/x\n@@ -0 +0 @@\n-\n \n", `range "0" starts at line 0`},
 		{"new range from line 0", "diff --git a/x b/x\n@@ -1,0 +0,2 @@\n+a\n+b\n", `range "0,2" starts at line 0`},
+		// Found by FuzzSplitBlocks: a line past its side's count was numbered.
+		{"removed line past the old count", "diff --git a/x b/x\n@@ -0,0 +1 @@\n-\n+a\n", `unexpected hunk line "-"`},
+		{"added line past the new count", "diff --git a/x b/x\n@@ -1,2 +1 @@\n+b\n+c\n-a\n-d\n", `unexpected hunk line "+c"`},
+		{"context line past the old count", "diff --git a/x b/x\n@@ -1 +1,2 @@\n-a\n \n+b\n", `unexpected hunk line " "`},
+		{"context line past the new count", "diff --git a/x b/x\n@@ -1,2 +1 @@\n+b\n \n-a\n", `unexpected hunk line " "`},
 		{"range past the largest int", "diff --git a/x b/x\n@@ -9223372036854775807,1 +1 @@\n-a\n+b\n", "is too large"},
 	}
 	for _, tt := range tests {

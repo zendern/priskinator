@@ -102,17 +102,20 @@ func splitBlocks(patch []byte) ([]block, error) {
 				if strings.HasPrefix(l, `\`) {
 					continue // "\ No newline at end of file"
 				}
-				if strings.HasPrefix(l, "-") {
+				// Each line must fit the side it counts against, so a line past a
+				// side's count (such as "-" in "@@ -0,0 +1 @@") is never numbered.
+				oldLeft, newLeft := oldLine < r.oldStart+r.oldLines, newLine < r.newStart+r.newLines
+				if strings.HasPrefix(l, "-") && oldLeft {
 					h.Removed = append(h.Removed, Line{Line: oldLine, Text: l[1:]})
 					oldLine++
 					continue
 				}
-				if strings.HasPrefix(l, "+") {
+				if strings.HasPrefix(l, "+") && newLeft {
 					h.Added = append(h.Added, Line{Line: newLine, Text: l[1:]})
 					newLine++
 					continue
 				}
-				if !strings.HasPrefix(l, " ") {
+				if !strings.HasPrefix(l, " ") || !oldLeft || !newLeft {
 					return nil, fmt.Errorf("unexpected hunk line %q in %q", l, b.header)
 				}
 				oldLine++

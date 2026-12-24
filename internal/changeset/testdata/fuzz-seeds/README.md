@@ -35,6 +35,7 @@ Each file is the patch exactly as git prints it.
 | `quoted-path.diff` | A C-quoted path in the header |
 | `type-change.diff` | A type change as git prints it: a deletion block, then a creation block |
 | `truncated-hunk.diff` | A hunk with fewer lines than its header says (error) |
+| `line-past-side-count.diff` | A removed line in a hunk whose old side has no lines (error) |
 | `range-overflow.diff` | A range whose start plus count overflows (error) |
 | `line-zero-range.diff` | A one-line range starting at line 0 (error); found the line-0 bug |
 | `line-zero-type-change.diff` | The same bug inside a type change (error) |
