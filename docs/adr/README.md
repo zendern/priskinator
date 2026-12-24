@@ -26,6 +26,7 @@ Decisions for priskinator, recorded per [ADR 0001](0001-record-architecture-deci
 | [0018](0018-amend-accepted-adrs.md) | Amend part of an accepted ADR with an `amended by NNNN` status | accepted |
 | [0019](0019-reject-policy-weakenings-per-field.md) | Reject policy weakenings per field, not per rule | accepted |
 | [0020](0020-repos-may-loosen-the-defaults.md) | Repos may loosen the built-in defaults; the org baseline stays a floor | accepted |
+| [0022](0022-package-layers.md) | Package layers: a thin CLI over a shared engine and report | accepted |
 ## Open decisions
 
 None.

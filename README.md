@@ -40,7 +40,9 @@ Layout:
 
 | Path | Purpose |
 |---|---|
-| `cmd/priskinator` | CLI entry point |
+| `cmd/priskinator` | CLI entry point: flags, wiring, exit codes |
+| `internal/engine` | One evaluation end to end, from a request to a verdict |
+| `internal/report` | Human, JSON and Markdown rendering of a verdict |
 | `internal/changeset` | Change set from git, read as data |
 | `internal/policy` | Policy schema, validation, layering |
 | `internal/triggers` | Mandatory human-review rules (G1-G10) |
@@ -51,6 +53,7 @@ Layout:
 | `internal/forge/github` | GitHub adapter |
 | `internal/ai` | Optional AI assessment |
 | `internal/fixture` | Golden-fixture test harness |
+| `internal/arch` | Test that checks the package layers (ADR 0022) |
 
 ## License
 
