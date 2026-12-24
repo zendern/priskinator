@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/zendern/priskinator/internal/testgit"
 )
 
 func TestKind(t *testing.T) {
@@ -375,11 +377,11 @@ func TestAttachPatchesErrors(t *testing.T) {
 }
 
 func TestFromGitErrors(t *testing.T) {
-	r := newRepo(t)
-	base := r.commit("base")
+	r := testgit.New(t)
+	base := r.Commit("base")
 	ctx := context.Background()
 
-	if _, err := FromGit(ctx, r.dir, base, base, Options{Git: "/nonexistent/git"}); err == nil || !strings.Contains(err.Error(), "compute empty tree") {
+	if _, err := FromGit(ctx, r.Dir, base, base, Options{Git: "/nonexistent/git"}); err == nil || !strings.Contains(err.Error(), "compute empty tree") {
 		t.Errorf("missing git binary: error = %v", err)
 	}
 	if _, err := FromGit(ctx, t.TempDir(), base, base, Options{}); err == nil || !strings.Contains(err.Error(), "revision") {
@@ -387,7 +389,7 @@ func TestFromGitErrors(t *testing.T) {
 	}
 	canceled, cancel := context.WithCancel(ctx)
 	cancel()
-	if _, err := FromGit(canceled, r.dir, base, base, Options{}); err == nil {
+	if _, err := FromGit(canceled, r.Dir, base, base, Options{}); err == nil {
 		t.Error("canceled context: want an error")
 	}
 }
@@ -411,11 +413,11 @@ func fakeGit(t *testing.T, match, action string) string {
 const injectFailure = "echo injected failure >&2; exit 1"
 
 func TestFromGitStepFailures(t *testing.T) {
-	r := newRepo(t)
-	r.write("a.txt", "one\n")
-	base := r.commit("base")
-	r.write("a.txt", "two\n")
-	head := r.commit("head")
+	r := testgit.New(t)
+	r.Write("a.txt", "one\n")
+	base := r.Commit("base")
+	r.Write("a.txt", "two\n")
+	head := r.Commit("head")
 
 	tests := []struct{ match, want string }{
 		{"cat-file -t", "revision"},
@@ -425,7 +427,7 @@ func TestFromGitStepFailures(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.match, func(t *testing.T) {
-			_, err := FromGit(context.Background(), r.dir, base, head, Options{Git: fakeGit(t, tt.match, injectFailure)})
+			_, err := FromGit(context.Background(), r.Dir, base, head, Options{Git: fakeGit(t, tt.match, injectFailure)})
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("error = %v, want %q", err, tt.want)
 			}
@@ -434,26 +436,26 @@ func TestFromGitStepFailures(t *testing.T) {
 }
 
 func TestVerifyCommitRejectsOtherObjects(t *testing.T) {
-	r := newRepo(t)
-	r.write("a.txt", "one\n")
-	r.commit("base")
-	tree := r.git("rev-parse", "HEAD^{tree}")
-	_, err := FromGit(context.Background(), r.dir, tree, tree, Options{})
+	r := testgit.New(t)
+	r.Write("a.txt", "one\n")
+	r.Commit("base")
+	tree := r.Git("rev-parse", "HEAD^{tree}")
+	_, err := FromGit(context.Background(), r.Dir, tree, tree, Options{})
 	if err == nil || !strings.Contains(err.Error(), "is a tree, not a commit") {
 		t.Errorf("error = %v, want a not-a-commit error", err)
 	}
 }
 
 func TestReadBlobsReportsGitExitStatus(t *testing.T) {
-	r := newRepo(t)
-	r.write("a.txt", "one\n")
-	base := r.commit("base")
-	r.write("a.txt", "two\n")
-	head := r.commit("head")
+	r := testgit.New(t)
+	r.Write("a.txt", "one\n")
+	base := r.Commit("base")
+	r.Write("a.txt", "two\n")
+	head := r.Commit("head")
 
 	// The batch output is complete, but git then exits non-zero.
 	git := fakeGit(t, "--batch", `"$real" "$@"; echo injected failure >&2; exit 1`)
-	_, err := FromGit(context.Background(), r.dir, base, head, Options{Git: git})
+	_, err := FromGit(context.Background(), r.Dir, base, head, Options{Git: git})
 	if err == nil || !strings.Contains(err.Error(), "git cat-file") || !strings.Contains(err.Error(), "injected failure") {
 		t.Errorf("error = %v, want the cat-file exit status with its stderr", err)
 	}
@@ -462,16 +464,16 @@ func TestReadBlobsReportsGitExitStatus(t *testing.T) {
 // A parse error must stop cat-file, not wait on it while it blocks writing
 // output nobody reads.
 func TestReadBlobsDoesNotHangOnParseError(t *testing.T) {
-	r := newRepo(t)
-	r.write("a.txt", "one\n")
-	base := r.commit("base")
-	r.write("a.txt", "two\n")
-	head := r.commit("head")
+	r := testgit.New(t)
+	r.Write("a.txt", "one\n")
+	base := r.Commit("base")
+	r.Write("a.txt", "two\n")
+	head := r.Commit("head")
 
 	git := fakeGit(t, "--batch", `echo "`+oidA+` missing"; exec head -c 10000000 /dev/zero`)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	_, err := FromGit(ctx, r.dir, base, head, Options{Git: git})
+	_, err := FromGit(ctx, r.Dir, base, head, Options{Git: git})
 	if err == nil || !strings.Contains(err.Error(), "is missing") {
 		t.Errorf("error = %v, want the missing-object error", err)
 	}

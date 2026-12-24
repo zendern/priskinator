@@ -6,60 +6,14 @@ import (
 	"errors"
 	"flag"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/zendern/priskinator/internal/testgit"
 )
 
 var update = flag.Bool("update", false, "rewrite golden files")
-
-// repo is a scratch git repository for the CLI tests.
-type repo struct {
-	t   *testing.T
-	dir string
-}
-
-func newRepo(t *testing.T) *repo {
-	t.Helper()
-	r := &repo{t: t, dir: t.TempDir()}
-	r.git("init", "-q", "-b", "main")
-	r.git("commit", "-q", "--allow-empty", "-m", "root")
-	return r
-}
-
-func (r *repo) git(args ...string) string {
-	r.t.Helper()
-	cmd := exec.Command("git", append([]string{
-		"-c", "user.name=test", "-c", "user.email=test@example.com",
-		"-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null",
-	}, args...)...)
-	cmd.Dir = r.dir
-	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		r.t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
-	}
-	return strings.TrimSpace(string(out))
-}
-
-func (r *repo) write(path, content string) {
-	r.t.Helper()
-	full := filepath.Join(r.dir, path)
-	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
-		r.t.Fatal(err)
-	}
-	if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
-		r.t.Fatal(err)
-	}
-}
-
-func (r *repo) commit(msg string) string {
-	r.t.Helper()
-	r.git("add", "-A")
-	r.git("commit", "-q", "--allow-empty", "-m", msg)
-	return r.git("rev-parse", "HEAD")
-}
 
 func writeFile(t *testing.T, content string) string {
 	t.Helper()
@@ -99,20 +53,20 @@ func runCLI(args ...string) (string, string, int) {
 }
 
 func TestEvaluateGolden(t *testing.T) {
-	docs := newRepo(t)
-	docs.write("README.md", "# readme\n")
-	docs.write("gen/api.go", "package gen\n")
-	docs.write(".gitattributes", "gen/** linguist-generated\n")
-	docsBase := docs.commit("base")
-	docs.write("README.md", "# readme\n\nMore words.\n")
-	docs.write("gen/api.go", "package gen\n\nvar X = 1\n")
-	docsHead := docs.commit("docs")
+	docs := testgit.New(t)
+	docs.Write("README.md", "# readme\n")
+	docs.Write("gen/api.go", "package gen\n")
+	docs.Write(".gitattributes", "gen/** linguist-generated\n")
+	docsBase := docs.Commit("base")
+	docs.Write("README.md", "# readme\n\nMore words.\n")
+	docs.Write("gen/api.go", "package gen\n\nvar X = 1\n")
+	docsHead := docs.Commit("docs")
 
-	loose := newRepo(t)
-	loose.write(".priskinator/policy.yaml", "version: 1\nlimits:\n  max_changed_lines: 4000\n")
-	looseBase := loose.commit("base")
-	loose.write(".priskinator/policy.yaml", "version: 1\nlimits:\n  max_changed_lines: 9000\n")
-	looseHead := loose.commit("loosen")
+	loose := testgit.New(t)
+	loose.Write(".priskinator/policy.yaml", "version: 1\nlimits:\n  max_changed_lines: 4000\n")
+	looseBase := loose.Commit("base")
+	loose.Write(".priskinator/policy.yaml", "version: 1\nlimits:\n  max_changed_lines: 9000\n")
+	looseHead := loose.Commit("loosen")
 
 	org := writeFile(t, "version: 99\n")
 
@@ -121,15 +75,15 @@ func TestEvaluateGolden(t *testing.T) {
 		args []string
 		code int
 	}{
-		{"docs.txt", []string{"--repo", docs.dir, "--base", docsBase, "--head", docsHead}, exitOK},
-		{"docs.json", []string{"--repo", docs.dir, "--base", docsBase, "--head", docsHead, "--format", "json"}, exitOK},
-		{"loosening.txt", []string{"--repo", loose.dir, "--base", looseBase, "--head", looseHead}, exitOK},
-		{"loosening.json", []string{"--repo", loose.dir, "--base", looseBase, "--head", looseHead, "--format", "json"}, exitOK},
-		{"org-invalid.txt", []string{"--repo", docs.dir, "--base", docsBase, "--head", docsHead, "--org-policy", org}, exitError},
-		{"org-invalid.json", []string{"--repo", docs.dir, "--base", docsBase, "--head", docsHead, "--org-policy", org, "--format", "json"}, exitError},
-		{"docs.md", []string{"--repo", docs.dir, "--base", docsBase, "--head", docsHead, "--format", "markdown"}, exitOK},
-		{"loosening.md", []string{"--repo", loose.dir, "--base", looseBase, "--head", looseHead, "--format", "markdown"}, exitOK},
-		{"org-invalid.md", []string{"--repo", docs.dir, "--base", docsBase, "--head", docsHead, "--org-policy", org, "--format", "markdown"}, exitError},
+		{"docs.txt", []string{"--repo", docs.Dir, "--base", docsBase, "--head", docsHead}, exitOK},
+		{"docs.json", []string{"--repo", docs.Dir, "--base", docsBase, "--head", docsHead, "--format", "json"}, exitOK},
+		{"loosening.txt", []string{"--repo", loose.Dir, "--base", looseBase, "--head", looseHead}, exitOK},
+		{"loosening.json", []string{"--repo", loose.Dir, "--base", looseBase, "--head", looseHead, "--format", "json"}, exitOK},
+		{"org-invalid.txt", []string{"--repo", docs.Dir, "--base", docsBase, "--head", docsHead, "--org-policy", org}, exitError},
+		{"org-invalid.json", []string{"--repo", docs.Dir, "--base", docsBase, "--head", docsHead, "--org-policy", org, "--format", "json"}, exitError},
+		{"docs.md", []string{"--repo", docs.Dir, "--base", docsBase, "--head", docsHead, "--format", "markdown"}, exitOK},
+		{"loosening.md", []string{"--repo", loose.Dir, "--base", looseBase, "--head", looseHead, "--format", "markdown"}, exitOK},
+		{"org-invalid.md", []string{"--repo", docs.Dir, "--base", docsBase, "--head", docsHead, "--org-policy", org, "--format", "markdown"}, exitError},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -166,11 +120,11 @@ type failingWriter struct{}
 func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("disk full") }
 
 func TestEvaluateWriteFailure(t *testing.T) {
-	r := newRepo(t)
-	head := r.commit("head")
+	r := testgit.New(t)
+	head := r.Commit("head")
 	for _, format := range []string{"human", "json", "markdown"} {
 		var stderr bytes.Buffer
-		code := run([]string{"evaluate", "--repo", r.dir, "--base", head, "--head", head, "--format", format}, failingWriter{}, &stderr)
+		code := run([]string{"evaluate", "--repo", r.Dir, "--base", head, "--head", head, "--format", format}, failingWriter{}, &stderr)
 		if code != exitError || !strings.Contains(stderr.String(), "write verdict: disk full") {
 			t.Errorf("%s: exit %d, stderr %q", format, code, stderr.String())
 		}

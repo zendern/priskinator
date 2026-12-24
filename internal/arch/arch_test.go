@@ -42,8 +42,10 @@ var allowed = map[string][]string{
 	"internal/evidence":     {"internal/policy", "internal/verdict"},
 	"internal/forge/github": {"internal/changeset", "internal/policy", "internal/report", "internal/verdict"},
 
-	// Test harness and this package.
+	// Test harness and this package. internal/testgit is imported only by
+	// tests, so no entry lists it and depguard's testgit rule checks the files.
 	"internal/fixture":         {},
+	"internal/testgit":         {},
 	"internal/fixture/changes": {"internal/changeset", "internal/fixture"},
 	"internal/arch":            {},
 }
