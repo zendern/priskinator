@@ -34,6 +34,25 @@ type PR struct {
 	Commit   string
 	MergedAt time.Time
 	Verdict  verdict.Verdict
+	// RevertedBy is the first later commit that reverted this pull request, or
+	// nil when none has so far.
+	RevertedBy *Followup
+}
+
+// Followup is a later commit that shows a pull request was risky (ADR 0023).
+type Followup struct {
+	Commit string
+	// Number is the pull request that merged the commit, or 0 when it names none.
+	Number int
+	At     time.Time
+}
+
+// Level is the pull requests at one risk level.
+type Level struct {
+	Name string
+	PRs  int
+	// Reverted is how many of them were later reverted.
+	Reverted int
 }
 
 // Count is how many pull requests have something in common.
@@ -56,7 +75,7 @@ type Week struct {
 type Summary struct {
 	PRs int
 	// Risks counts pull requests by risk, from low to high.
-	Risks []Count
+	Risks []Level
 	// Review is how many needed human review, and Triggered how many fired at
 	// least one trigger.
 	Review, Triggered int
@@ -73,11 +92,16 @@ type Summary struct {
 // Summarize counts the pull requests in s.
 func Summarize(s Simulation) Summary {
 	out := Summary{PRs: len(s.PRs), Weeks: weeks(s.Since, s.Until)}
-	risks := map[policy.Risk]int{}
+	risks := map[policy.Risk]Level{}
 	rules := map[string]int{}
 	for _, pr := range s.PRs {
 		v := pr.Verdict
-		risks[v.Risk]++
+		level := risks[v.Risk]
+		level.PRs++
+		if pr.RevertedBy != nil {
+			level.Reverted++
+		}
+		risks[v.Risk] = level
 		week := &out.Weeks[weekIndex(s.Since, pr.MergedAt)]
 		week.PRs++
 		if v.HumanReview == verdict.HumanReviewRequired {
@@ -98,7 +122,9 @@ func Summarize(s Simulation) Summary {
 		}
 	}
 	for _, r := range []policy.Risk{policy.RiskLow, policy.RiskMedium, policy.RiskHigh} {
-		out.Risks = append(out.Risks, Count{Name: string(r), PRs: risks[r]})
+		level := risks[r]
+		level.Name = string(r)
+		out.Risks = append(out.Risks, level)
 	}
 	for _, id := range slices.Sorted(maps.Keys(rules)) {
 		out.Rules = append(out.Rules, Count{Name: id, PRs: rules[id]})

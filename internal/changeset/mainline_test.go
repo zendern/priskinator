@@ -21,7 +21,7 @@ func TestMainline(t *testing.T) {
 	r.Write("b", "1\n")
 	r.Commit("on the topic branch, not the mainline")
 	r.Git("checkout", "-q", "main")
-	r.Git("merge", "-q", "--no-ff", "-m", "Merge pull request #2 from zendern/topic\n\nThe title", "topic")
+	r.Git("merge", "-q", "--no-ff", "-m", "Merge pull request #2 from zendern/topic\n\nThe title\n\ncommit abc", "topic")
 	merge := r.Git("rev-parse", "HEAD")
 
 	got, err := Mainline(context.Background(), r.Dir, merge, Options{})
@@ -36,7 +36,7 @@ func TestMainline(t *testing.T) {
 		got[i].Committed = time.Time{}
 	}
 	want := []MainlineCommit{
-		{SHA: merge, Parent: squash, Merge: true, Subject: "Merge pull request #2 from zendern/topic"},
+		{SHA: merge, Parent: squash, Merge: true, Subject: "Merge pull request #2 from zendern/topic", Body: "The title\n\ncommit abc\n"},
 		{SHA: squash, Parent: root, Subject: "feat: a (#1)"},
 		{SHA: root, Subject: "root"},
 	}
@@ -71,10 +71,15 @@ func TestMainlineErrors(t *testing.T) {
 }
 
 func TestParseMainlineRejectsUnexpectedOutput(t *testing.T) {
+	const good = "commit abc\nabc\x00\x002026-01-01T00:00:00Z\x00s\x00b\x00\n"
+	if got, err := parseMainline([]byte(good)); err != nil || len(got) != 1 {
+		t.Fatalf("parseMainline(%q) = %v, %v", good, got, err)
+	}
 	for in, want := range map[string]string{
-		"commit abc\nnot the format\n": `unexpected history line "not the format"`,
-		"a\x00b\x00c\n":                "unexpected history line",
-		"abc\x00\x00yesterday\x00s\n":  "commit abc:",
+		"":                           "unexpected history output",
+		"not the format\n":           `unexpected history output "not the format\n"`,
+		good + "commit d\nd\x00\x00": "unexpected history output",
+		"commit abc\nabc\x00\x00yesterday\x00s\x00b\x00\n": "commit abc:",
 	} {
 		if got, err := parseMainline([]byte(in)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("parseMainline(%q) = %v, %v, want error %q", in, got, err, want)

@@ -40,13 +40,13 @@ func simulation() calibration.Simulation {
 		Until:   time.Date(2026, time.March, 19, 12, 0, 0, 0, time.UTC),
 		Skipped: 3,
 		PRs: []calibration.PR{
-			{Number: 1, Title: "=HYPERLINK(\"x\") (#1)", Commit: "aaa", MergedAt: at(2, 1), Verdict: verdict.Verdict{
+			{Number: 1, Title: "=HYPERLINK(\"x\") (#1)", Commit: "aaa", MergedAt: at(2, 1), RevertedBy: &calibration.Followup{Commit: "ddd", Number: 9, At: at(12, 12)}, Verdict: verdict.Verdict{
 				Risk: "low", HumanReview: "optional", Evaluation: "ok", Score: scored(5, 0, "low", false),
 			}},
 			{Number: 2, Title: "feat: a <b>, \"c\" (#2)", Commit: "bbb", MergedAt: at(9, 12), Verdict: verdict.Verdict{
 				Risk: "high", HumanReview: "required", Evaluation: "ok", Triggers: []string{"G1.ci", "G2.gate"}, Score: scored(40, 15, "high", true),
 			}},
-			{Number: 3, Title: "fix: b (#3)", Commit: "ccc", MergedAt: at(10, 12), Verdict: verdict.Verdict{
+			{Number: 3, Title: "fix: b (#3)", Commit: "ccc", MergedAt: at(10, 12), RevertedBy: &calibration.Followup{Commit: "eee", At: at(12, 13)}, Verdict: verdict.Verdict{
 				Risk: "high", HumanReview: "required", Evaluation: "error", Triggers: []string{"evaluation-error", "G1.ci"}, Error: "boom",
 			}},
 		},
@@ -67,10 +67,10 @@ func TestSimulationText(t *testing.T) {
 merged pull requests: 3
 commits skipped: 3 (they name no pull request)
 
-risk
-  low                1   33%
-  medium             0    0%
-  high               2   67%
+risk               PRs        later reverted
+  low                1   33%               1
+  medium             0    0%               0
+  high               2   67%               1
 
 outcome
   human review       2   67%
@@ -117,9 +117,10 @@ func TestSimulationJSON(t *testing.T) {
 		Skipped      int             `json:"skipped_commits"`
 		Summary      json.RawMessage `json:"summary"`
 		PullRequests []struct {
-			Number   int
-			MergedAt string `json:"merged_at"`
-			Verdict  json.RawMessage
+			Number     int
+			MergedAt   string          `json:"merged_at"`
+			RevertedBy json.RawMessage `json:"reverted_by"`
+			Verdict    json.RawMessage
 		} `json:"pull_requests"`
 	}
 	if err := json.Unmarshal([]byte(raw), &got); err != nil {
@@ -132,7 +133,7 @@ func TestSimulationJSON(t *testing.T) {
 	if err := json.Compact(&summary, got.Summary); err != nil {
 		t.Fatal(err)
 	}
-	const want = `{"pull_requests":3,"risks":{"high":2,"low":1,"medium":0},"human_review":2,"triggered":2,"incomplete":1,` +
+	const want = `{"pull_requests":3,"risks":{"high":2,"low":1,"medium":0},"reverted":{"high":1,"low":1,"medium":0},"human_review":2,"triggered":2,"incomplete":1,` +
 		`"triggers":{"G1.ci":2,"G2.gate":1,"evaluation-error":1},"weeks":[` +
 		`{"start":"2026-03-02","pull_requests":1,"triggered":0,"high":0},` +
 		`{"start":"2026-03-09","pull_requests":2,"triggered":2,"high":2},` +
@@ -142,6 +143,17 @@ func TestSimulationJSON(t *testing.T) {
 	}
 	if len(got.PullRequests) != 3 || got.PullRequests[1].Number != 2 || got.PullRequests[1].MergedAt != "2026-03-09T11:00:00Z" {
 		t.Errorf("pull requests = %+v", got.PullRequests)
+	}
+	for i, want := range []string{`{"commit":"ddd","number":9,"at":"2026-03-12T11:00:00Z"}`, "", `{"commit":"eee","at":"2026-03-12T12:00:00Z"}`} {
+		var by bytes.Buffer
+		if raw := got.PullRequests[i].RevertedBy; raw != nil {
+			if err := json.Compact(&by, raw); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if by.String() != want {
+			t.Errorf("pull request %d reverted_by = %s, want %s", i, by.String(), want)
+		}
 	}
 	// The same verdict format evaluate prints, with [] rather than null.
 	if v := string(got.PullRequests[0].Verdict); !strings.Contains(v, Schema) || !strings.Contains(v, `"triggers": []`) {
@@ -163,11 +175,11 @@ func TestSimulationCSV(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := [][]string{
-		{"number", "merged_at", "commit", "risk", "human_review", "evaluation", "points", "tier", "size", "diffusion", "complexity", "triggers", "title"},
+		{"number", "merged_at", "commit", "risk", "human_review", "evaluation", "points", "tier", "size", "diffusion", "complexity", "triggers", "reverted_by", "title"},
 		// The title can't run as a formula, and an unmeasured factor is blank.
-		{"1", "2026-03-02T00:00:00Z", "aaa", "low", "optional", "ok", "5", "low", "5", "0", "", "", `'=HYPERLINK("x") (#1)`},
-		{"2", "2026-03-09T11:00:00Z", "bbb", "high", "required", "ok", "55", "high", "40", "15", "7", "G1.ci G2.gate", `feat: a <b>, "c" (#2)`},
-		{"3", "2026-03-10T11:00:00Z", "ccc", "high", "required", "error", "", "", "", "", "", "evaluation-error G1.ci", "fix: b (#3)"},
+		{"1", "2026-03-02T00:00:00Z", "aaa", "low", "optional", "ok", "5", "low", "5", "0", "", "", "#9", `'=HYPERLINK("x") (#1)`},
+		{"2", "2026-03-09T11:00:00Z", "bbb", "high", "required", "ok", "55", "high", "40", "15", "7", "G1.ci G2.gate", "", `feat: a <b>, "c" (#2)`},
+		{"3", "2026-03-10T11:00:00Z", "ccc", "high", "required", "error", "", "", "", "", "", "evaluation-error G1.ci", "eee", "fix: b (#3)"},
 	}
 	if !slices.EqualFunc(got, want, slices.Equal[[]string]) {
 		t.Errorf("got\n%q\nwant\n%q", got, want)
@@ -177,7 +189,7 @@ func TestSimulationCSV(t *testing.T) {
 func TestSimulationCSVFindsFactorsPastAFailedVerdict(t *testing.T) {
 	s := simulation()
 	slices.Reverse(s.PRs)
-	if got := render(t, CSV, s); !strings.HasPrefix(got, "number,merged_at,commit,risk,human_review,evaluation,points,tier,size,diffusion,complexity,triggers,title\n") {
+	if got := render(t, CSV, s); !strings.HasPrefix(got, "number,merged_at,commit,risk,human_review,evaluation,points,tier,size,diffusion,complexity,triggers,reverted_by,title\n") {
 		t.Errorf("header is missing the factors:\n%s", got)
 	}
 }
