@@ -3,79 +3,177 @@
 default_install_hook_types: [pre-commit, commit-msg, pre-push]
 default_stages: [pre-commit]
 
-# Named tier so the shared hook block (identical across repos) can say
-# `priority: checks`; the local hooks' priority 10 is the same tier.
+# Hooks that share a priority run in parallel; a higher one waits for every
+# lower one. The fixers rewrite the same files, so each gets its own tier first.
 priorities:
+  fix-bom: 0
+  fix-line-endings: 1
+  fix-whitespace: 2
+  fix-eof: 3
+  fix-shell: 4
   checks: 10
+  # golangci-lint refuses to run twice at once, so its second hook waits.
+  lint: 20
 
 repos:
-  # Built into prek: no download, no network.
+  # Built into prek: no download, no network. Their manifests also list
+  # pre-push, which beats default_stages, so each sets `stages`.
   - repo: builtin
     hooks:
-      - id: check-merge-conflict
-      - id: check-case-conflict
-      - id: check-yaml
-      - id: check-json
-      - id: check-added-large-files
-      - id: check-executables-have-shebangs
-      - id: check-symlinks
-      - id: detect-private-key
-      - id: end-of-file-fixer
-      - id: trailing-whitespace
-        args: [--markdown-linebreak-ext=md]
+      - id: fix-byte-order-marker
+        stages: [pre-commit]
+        priority: fix-bom
       - id: mixed-line-ending
-        args: [--fix=lf]
+        stages: [pre-commit]
+        priority: fix-line-endings
+      - id: trailing-whitespace
+        stages: [pre-commit]
+        args: [--markdown-linebreak-ext=md]
+        priority: fix-whitespace
+      - id: end-of-file-fixer
+        stages: [pre-commit]
+        priority: fix-eof
+      - id: check-merge-conflict
+        stages: [pre-commit]
+        priority: checks
+      - id: check-case-conflict
+        stages: [pre-commit]
+        priority: checks
+      - id: check-added-large-files
+        stages: [pre-commit]
+        priority: checks
+      - id: detect-private-key
+        stages: [pre-commit]
+        priority: checks
+      # The rest of the base preset that require-hooks checks for below.
+      - id: check-illegal-windows-names
+        stages: [pre-commit]
+        priority: checks
+      - id: check-symlinks
+        stages: [pre-commit]
+        priority: checks
+      - id: destroyed-symlinks
+        stages: [pre-commit]
+        priority: checks
+      - id: check-executables-have-shebangs
+        stages: [pre-commit]
+        priority: checks
+      - id: check-shebang-scripts-are-executable
+        stages: [pre-commit]
+        priority: checks
+      - id: check-json
+        stages: [pre-commit]
+        priority: checks
+      - id: check-yaml
+        stages: [pre-commit]
+        priority: checks
+      - id: check-toml
+        stages: [pre-commit]
+        priority: checks
+      - id: check-xml
+        stages: [pre-commit]
+        priority: checks
+      - id: check-vcs-permalinks
+        stages: [pre-commit]
+        priority: checks
+      - id: forbid-new-submodules
+        stages: [pre-commit]
+        priority: checks
+      # Block direct pushes to main; changes land through a pull request.
+      - id: no-commit-to-branch
+        args: [--branch, main]
+        stages: [pre-push]
 
-  # Conventional Commits check on the commit message. Remote hooks are frozen to
-  # a commit SHA with the tag in a comment (`prek autoupdate --freeze`).
+  # Remote hooks are frozen to a commit SHA with the tag in a comment
+  # (`prek autoupdate --freeze`); Renovate bumps both.
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e # frozen: v8.30.1
+    hooks:
+      - id: gitleaks
+        priority: checks
+
+  # Conventional Commits check on the commit message.
   - repo: https://github.com/compilerla/conventional-pre-commit
-    rev: 91ab4bf57e58b32adf1a122681f6ebe164d081c8 # frozen: v4.4.0
+    rev: 33b50eb042bee26eac0ee96ad84aa9c1b4dccdd8 # frozen: v4.5.0
     hooks:
       - id: conventional-pre-commit
         stages: [commit-msg]
 
-  # Same commands CI runs, through the Taskfile, so tool versions stay pinned in
-  # one place. Hooks with the same priority run in parallel.
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: a6564f5d57444e123433a5c9af733e3975c77229 # frozen: v0.11.0.1-1
+    hooks:
+      - id: shellcheck
+        args: [-x, --severity=style]
+        priority: checks
+
+  - repo: https://github.com/scop/pre-commit-shfmt
+    rev: f610ff2b04f2e83e576ee003a985cff981e338fe # frozen: v3.15.0-1
+    hooks:
+      - id: shfmt
+        stages: [pre-commit]
+        priority: fix-shell
+
+  # Through mise, so tool versions stay pinned in one place (mise.toml).
   - repo: local
     hooks:
-      - id: gofumpt
-        name: gofumpt
-        entry: task fmt-check
+      # Lints the workflows: actionlint's checks and zizmor's security audits.
+      # Offline by default; CI turns on the online audits (ARBITRE_ONLINE).
+      - id: arbitre
+        name: arbitre
+        entry: arbitre
+        language: system
+        files: ^(\.github/workflows/|(.*/)?action\.ya?ml$)
+        priority: checks
+      - id: golangci-lint-fmt
+        name: golangci-lint fmt
+        entry: mise run fmt-check
         language: system
         types: [go]
         pass_filenames: false
-        priority: 10
+        priority: checks
       - id: golangci-lint
         name: golangci-lint
-        entry: task lint
+        entry: mise run lint
         language: system
-        types: [go]
+        files: (\.go|(^|/)go\.(mod|sum)|(^|/)\.golangci\.yml)$
         pass_filenames: false
-        priority: 10
-      - id: go-test
-        name: go test with coverage thresholds
-        entry: task cover
+        priority: lint
+      # Go files too: adding or dropping an import can leave go.mod untidy.
+      - id: go-mod-tidy
+        name: go mod tidy
+        entry: go mod tidy -diff
+        language: system
+        files: (\.go|(^|/)go\.(mod|sum))$
+        pass_filenames: false
+        priority: checks
+      - id: govulncheck
+        name: govulncheck
+        entry: mise run vuln
+        language: system
+        files: (\.go|(^|/)go\.(mod|sum))$
+        pass_filenames: false
+        priority: checks
+      - id: go-licenses
+        name: go-licenses
+        entry: mise run licenses
+        language: system
+        files: (^|/)go\.(mod|sum)$
+        pass_filenames: false
+        priority: checks
+      # Every test suite, on push rather than on every commit. CI's prek run is
+      # the pre-commit stage only, so CI's test job runs the same task.
+      - id: all-tests
+        name: all test suites (mise run all-tests)
+        entry: mise run all-tests
         language: system
         types: [go]
         pass_filenames: false
         stages: [pre-push]
 
-  # Audits the workflows. v1.32.0 is the first zizmor that reads the workflow
-  # lockfile (.github/workflows/actions.lock), so tag refs pass. GH_TOKEN turns
-  # on the online audits; without it zizmor runs the offline ones only.
-  - repo: https://github.com/zizmorcore/zizmor-pre-commit
-    rev: 06a39750ec31860bb44f2acf67182c40016cd1e7 # frozen: v1.32.0
-    hooks:
-      - id: zizmor
-        priority: checks
-
   # Shared hooks, same block in every repo (https://github.com/zendern/pre-commit-hooks).
   - repo: https://github.com/zendern/pre-commit-hooks
-    rev: cb3feef6aa5b1864d521e8bc84acc35391146974 # frozen: v1.3.0
+    rev: e836f78545794e539d311efb615669bee623751b # frozen: v1.11.0
     hooks:
-      - id: gh-actions-lock-verify-local
-        priority: checks
-      - id: gh-actions-lock-verify
       - id: no-latest-runners
         priority: checks
       - id: require-timeouts
@@ -83,3 +181,30 @@ repos:
       - id: require-runner-arch
         priority: checks
         args: [--arch=arm64]
+      # Offline lockfile coverage on every commit; the provenance check is
+      # manual-stage, run in CI by the checks action.
+      - id: gh-actions-lock-verify-local
+        priority: checks
+      - id: gh-actions-lock-verify
+      # Pre-push: fail a push that sends an unsigned commit.
+      - id: verify-commits
+      # workflow-summary is the one check the branch ruleset requires.
+      - id: require-gate-job
+        priority: checks
+        args: [--job=workflow-summary]
+        # Neither is behind the gate: mutation is advisory, merged runs after.
+        exclude: ^\.github/workflows/(mutation|merged)\.yml$
+      - id: workflow-defaults
+        priority: checks
+        args: [--empty-permissions, --concurrency, --pr-types=ready_for_review]
+      - id: allowed-runners
+        priority: checks
+        args: ["--allow=ubuntu-26.04-arm,ubuntu-slim"]
+      - id: consistent-action-refs
+        priority: checks
+      - id: mise-settings
+        priority: checks
+        args: [--locked, "--tasks=setup,check,all-tests,lint,actions-lock", "--forbid=Taskfile.yml,Makefile"]
+      - id: require-hooks
+        priority: checks
+        args: ["--preset=base,github-actions,go,conventional-commits,signed-commits,shell"]
