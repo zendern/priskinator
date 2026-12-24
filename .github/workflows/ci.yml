@@ -49,12 +49,14 @@ jobs:
     name: checks
     # Skip drafts, and `edited` events that did not retarget the PR.
     if: ${{ !github.event.pull_request.draft && (github.event.action != 'edited' || github.event.changes.base) }}
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     # Under a minute with warm tool caches; a cold one installs every pinned
     # tool. Well past either means the run hung.
     timeout-minutes: 15
     permissions:
       contents: read
+    env:
+      ARBITRE_ONLINE: "1"
     steps:
       # Checks out, then installs mise and the tools pinned in mise.toml (Go
       # included) with the shared caches.
@@ -65,18 +67,15 @@ jobs:
           go-version-file: go.mod
       # Every pre-commit hook, exactly as it runs locally, then the workflow
       # lockfile against GitHub (gh-actions-lock-verify). GH_TOKEN, set by the
-      # action, turns on zizmor's online audits.
+      # action, is for arbitre's online audits.
       - uses: zendern/gha-shared/checks@v4.0.0
-      # Not prek hooks: they check dependencies rather than changed files.
-      - run: mise run vuln
-      - run: mise run licenses
 
   # Stays its own job so it runs in parallel with the checks. Tests run on every
   # PR, stacked ones included.
   test:
     name: test
     if: ${{ !github.event.pull_request.draft && (github.event.action != 'edited' || github.event.changes.base) }}
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     # Under a minute today (race tests plus the coverage gate).
     timeout-minutes: 10
     permissions:

@@ -15,7 +15,7 @@ Requirements: [mise](https://mise.jdx.dev). `mise run setup` installs Go, the li
 mise run setup      # install the pinned tools and the git hooks (once per clone)
 mise run test       # go test with the race detector
 mise run lint       # golangci-lint
-mise run fmt        # gofumpt
+mise run fmt        # gofumpt and goimports
 mise run check      # fmt-check, lint, all-tests
 mise run cover      # tests with the coverage gate (.testcoverage.yml)
 mise run all-tests  # every test suite (the pre-push hook and CI)
