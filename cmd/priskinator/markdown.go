@@ -68,6 +68,14 @@ func markdown(v verdict.Verdict) string {
 			fmt.Fprintf(&b, "| %s | %s | %s |\n", rule, file, text(detail))
 		}
 	}
+	// Exclusions come last: they are the files that didn't count.
+	if v.Score != nil && len(v.Score.Excluded) > 0 {
+		fmt.Fprintf(&b, "\n<details>\n<summary>Excluded from scoring (%d)</summary>\n\n", len(v.Score.Excluded))
+		for _, path := range v.Score.Excluded {
+			fmt.Fprintf(&b, "- %s\n", code(path))
+		}
+		b.WriteString("\n</details>\n")
+	}
 	fmt.Fprintf(&b, "\n[How priskinator rates a PR](%s)\n\n</details>\n", docsURL)
 	return b.String()
 }
@@ -156,13 +164,6 @@ func writeBreakdown(b *strings.Builder, risk policy.Risk, s *scoring.Result) {
 	}
 	for _, n := range s.Notes {
 		fmt.Fprintf(b, "\n%s\n", text(n))
-	}
-	if len(s.Excluded) > 0 {
-		fmt.Fprintf(b, "\n<details>\n<summary>Excluded from scoring (%d)</summary>\n\n", len(s.Excluded))
-		for _, path := range s.Excluded {
-			fmt.Fprintf(b, "- %s\n", code(path))
-		}
-		b.WriteString("\n</details>\n")
 	}
 }
 

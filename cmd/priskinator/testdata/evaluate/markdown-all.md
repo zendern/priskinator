@@ -18,16 +18,16 @@
 
 a note
 
+| Rule | File | Detail |
+|---|---|---|
+| ` G7.security-paths ` Security \*paths\* | ` auth/login.go ` | matches "auth/\*\*" |
+
 <details>
 <summary>Excluded from scoring (1)</summary>
 
 - ` go.sum `
 
 </details>
-
-| Rule | File | Detail |
-|---|---|---|
-| ` G7.security-paths ` Security \*paths\* | ` auth/login.go ` | matches "auth/\*\*" |
 
 [How priskinator rates a PR](https://github.com/zendern/priskinator/blob/main/docs/verdict.md)
 
