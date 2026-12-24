@@ -20,6 +20,9 @@ gh = "2.106.0"
 # arbitre lints the workflows: actionlint's checks and zizmor's audits in one.
 # The GitHub backend: mise 2026.12.9 has no registry entry for it yet.
 "github:jdx/arbitre" = "3.1.0"
+# ast-grep runs the content rules (ADR 0026). internal/content's Version
+# must match this pin; a test checks it, and the content tests run it.
+"aqua:ast-grep/ast-grep" = "0.51.4"
 # The shellcheck hook runs this on the shell scripts, and arbitre on the
 # workflows' run: blocks.
 "aqua:koalaman/shellcheck" = "0.11.0"

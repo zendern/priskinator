@@ -283,3 +283,45 @@ func TestUnevaluated(t *testing.T) {
 		}
 	}
 }
+
+func TestContentHitsRouteFindingsByPolicy(t *testing.T) {
+	p := &policy.Policy{Triggers: map[string]*policy.Trigger{
+		"G9.suppressions": {Reviewers: []string{"platform"}, Risk: policy.RiskMedium},
+		"G9.test-skips":   {Reviewers: []string{"qa"}, Risk: policy.RiskLow},
+		"G9.off":          {Enabled: ptr(false), Risk: policy.RiskHigh},
+	}}
+	findings := []Finding{
+		{Rule: "G9.test-skips", Path: "a_test.go", Line: 4, Detail: "t.Skip (go-skip)"},
+		{Rule: "G9.suppressions", Path: "b.go", Line: 9, Detail: "nolint (go-nolint)"},
+		{Rule: "G9.off", Path: "c.go", Line: 1, Detail: "ignored"},
+		{Rule: "G9.suppressions", Path: "a.go", Line: 2, Detail: "nolint (go-nolint)"},
+	}
+	got := ContentHits(p, findings)
+	want := []Hit{
+		{Rule: "G9.suppressions", Risk: policy.RiskMedium, Reviewers: []string{"platform"}, Files: []Evidence{
+			{Path: "b.go", Reason: "line 9: nolint (go-nolint)"},
+			{Path: "a.go", Reason: "line 2: nolint (go-nolint)"},
+		}},
+		{Rule: "G9.test-skips", Risk: policy.RiskLow, Reviewers: []string{"qa"}, Files: []Evidence{
+			{Path: "a_test.go", Reason: "line 4: t.Skip (go-skip)"},
+		}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("ContentHits =\n%+v\nwant\n%+v", got, want)
+	}
+	got[0].Reviewers[0] = "changed"
+	if p.Triggers["G9.suppressions"].Reviewers[0] != "platform" {
+		t.Fatal("ContentHits shares the policy's reviewers slice")
+	}
+}
+
+func TestContentHitsFailClosedOnAnUnknownRule(t *testing.T) {
+	got := ContentHits(&policy.Policy{}, []Finding{{Rule: "X.custom", Path: "a.go", Line: 1, Detail: "d"}})
+	want := []Hit{{Rule: "X.custom", Risk: policy.RiskHigh, Files: []Evidence{{Path: "a.go", Reason: "line 1: d"}}}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("ContentHits = %+v, want %+v", got, want)
+	}
+	if got := ContentHits(&policy.Policy{}, nil); len(got) != 0 {
+		t.Fatalf("ContentHits(nil) = %+v, want none", got)
+	}
+}

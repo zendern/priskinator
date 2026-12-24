@@ -89,6 +89,18 @@ func TestLoadRejectsInvalidFixtures(t *testing.T) {
 			yaml:    "name: x\nchange: {files: [{path: a, removed: -1}]}\nexpect: {risk: low}\n",
 			wantErr: "change.files[0]: added and removed must not be negative",
 		},
+		"content finding without rule": {
+			yaml:    "name: x\ncontent: {findings: [{path: a, line: 1}]}\nexpect: {risk: low}\n",
+			wantErr: "content.findings[0]: rule, path and a line of at least 1 are required",
+		},
+		"content finding without path": {
+			yaml:    "name: x\ncontent: {findings: [{rule: r, line: 1}]}\nexpect: {risk: low}\n",
+			wantErr: "content.findings[0]: rule, path",
+		},
+		"content finding on line zero": {
+			yaml:    "name: x\ncontent: {findings: [{rule: r, path: a, line: 1}, {rule: r, path: a}]}\nexpect: {risk: low}\n",
+			wantErr: "content.findings[1]: rule, path",
+		},
 		"invalid risk": {
 			yaml:    "name: x\nexpect: {risk: severe}\n",
 			wantErr: `invalid expect.risk "severe"`,
@@ -118,6 +130,25 @@ func TestLoadRejectsInvalidFixtures(t *testing.T) {
 				t.Fatalf("error = %q, want it to contain %q", err, tc.wantErr)
 			}
 		})
+	}
+}
+
+func TestLoadParsesContent(t *testing.T) {
+	dir := t.TempDir()
+	data := "name: x\ncontent:\n  covered: [G9.suppressions]\n  findings:\n    - {rule: G9.suppressions, path: a.go, line: 1, detail: nolint}\nexpect: {risk: medium}\n"
+	if err := os.WriteFile(filepath.Join(dir, "case.yaml"), []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fixtures, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Content{
+		Covered:  []string{"G9.suppressions"},
+		Findings: []Finding{{Rule: "G9.suppressions", Path: "a.go", Line: 1, Detail: "nolint"}},
+	}
+	if got := fixtures[0].Content; !slices.Equal(got.Covered, want.Covered) || !slices.Equal(got.Findings, want.Findings) {
+		t.Fatalf("Content = %+v, want %+v", got, want)
 	}
 }
 
