@@ -1,0 +1,18 @@
+# Content rule packs
+
+Each `*.yml` file here is a pack of [ast-grep](https://ast-grep.github.io/)
+rules, written for the ast-grep version in `content.Version` (and pinned in
+`mise.toml`). priskinator embeds them, runs the rules whose policy rule is
+enabled over each change's added lines, and fires that policy rule for every
+match (ADR 0026).
+
+A rule is an ordinary ast-grep rule with three extra requirements:
+
+- `metadata.trigger` names the policy rule a match fires, such as
+  `G9.suppressions`.
+- `language` is one `internal/content` supports: bash, go, javascript, json,
+  python, tsx, typescript or yaml.
+- `severity`, if set, is `hint`, `info` or `warning`, never `error`.
+
+Rule IDs are unique across every pack. Each rule needs positive and negative
+cases in `internal/content`'s tests.

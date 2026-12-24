@@ -1,0 +1,33 @@
+{
+  "number": 98,
+  "state": "closed",
+  "title": "feat(policy): let repos loosen the defaults, keep the org baseline as a floor",
+  "body": "<!-- claude-projects-attribution: {\"github_login\":\"zendern\"} -->",
+  "created_at": "2026-10-15T16:34:17Z",
+  "updated_at": "2026-12-24T16:46:45Z",
+  "closed_at": "2026-12-24T16:46:40Z",
+  "merged_at": "2026-12-24T16:46:40Z",
+  "merge_commit_sha": "7769503a74ce32fcc1aac6dc5a42e9c776b59dd8",
+  "draft": false,
+  "user": {
+    "login": "zendern",
+    "id": 1099906,
+    "type": "User"
+  },
+  "labels": [],
+  "head": {
+    "ref": "claude/project-thread-8lylhd-override",
+    "sha": "53ac77372047cbd418406702b8c1204d096d662c",
+    "repo": {
+      "full_name": "zendern/priskinator"
+    }
+  },
+  "base": {
+    "ref": "main",
+    "sha": "ece62549651e06982808f4d6cc1e6811876bcc22",
+    "repo": {
+      "full_name": "zendern/priskinator"
+    }
+  },
+  "changed_files": 6
+}

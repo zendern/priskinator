@@ -1,0 +1,322 @@
+[
+  {
+    "number": 164,
+    "state": "closed",
+    "title": "test(changeset): fuzz the git diff parsers in CI",
+    "body": "## Link to Issue or Message thread",
+    "created_at": "2026-12-24T19:10:31Z",
+    "updated_at": "2026-12-24T19:26:57Z",
+    "closed_at": "2026-12-24T19:26:52Z",
+    "merged_at": "2026-12-24T19:26:52Z",
+    "merge_commit_sha": "02a512ebb6af78ed8ee9e206f94465291b22655f",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/group1-engine-hardening-v4q3un-fuzz",
+      "sha": "8fa1a5d9e96b32b190250b172f010eb1732b93ad",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "3ef779e61686c54209636fa46d27ff2c0d0acc55",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 163,
+    "state": "closed",
+    "title": "feat(policy): only the org baseline approves AI providers and models",
+    "body": "## Link to Issue or Message thread",
+    "created_at": "2026-12-24T18:52:34Z",
+    "updated_at": "2026-12-24T19:16:24Z",
+    "closed_at": "2026-12-24T19:16:16Z",
+    "merged_at": "2026-12-24T19:16:16Z",
+    "merge_commit_sha": "3ef779e61686c54209636fa46d27ff2c0d0acc55",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/group1-engine-hardening-v4q3un-ai-allowlist",
+      "sha": "8794bcb80f061f559d5605afbc564b1b37024773",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "a39e5c6b920c7eb04211ef20365290b92d53281a",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 161,
+    "state": "closed",
+    "title": "feat(verdict): list unevaluated rules and name a deleted or broken repo policy",
+    "body": "## Link to Issue or Message thread",
+    "created_at": "2026-12-24T18:47:24Z",
+    "updated_at": "2026-12-24T19:11:10Z",
+    "closed_at": "2026-12-24T19:11:03Z",
+    "merged_at": "2026-12-24T19:11:03Z",
+    "merge_commit_sha": "a39e5c6b920c7eb04211ef20365290b92d53281a",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/group1-engine-hardening-v4q3un-unevaluated-rules",
+      "sha": "1cf0c12a70e0113fb00eba2eec22eff990fabd90",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "bdc635d220f7cff0108e0c8a2c4260af8fa88568",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 159,
+    "state": "closed",
+    "title": "feat(report): version the verdict JSON and tie it to its inputs",
+    "body": "## Link to Issue or Message thread",
+    "created_at": "2026-12-24T18:38:39Z",
+    "updated_at": "2026-12-24T19:04:52Z",
+    "closed_at": "2026-12-24T19:04:46Z",
+    "merged_at": "2026-12-24T19:04:46Z",
+    "merge_commit_sha": "bdc635d220f7cff0108e0c8a2c4260af8fa88568",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/group1-engine-hardening-v4q3un-verdict-json",
+      "sha": "ff5e50a6c29029d9a6415a6df916bac0876af1fe",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "8cb887cff914fb63d1b764b7a218a65a4d36bfab",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 158,
+    "state": "closed",
+    "title": "test: share one scratch git repository helper across tests",
+    "body": "## Link to Issue or Message thread",
+    "created_at": "2026-12-24T18:33:04Z",
+    "updated_at": "2026-12-24T18:41:47Z",
+    "closed_at": "2026-12-24T18:41:40Z",
+    "merged_at": "2026-12-24T18:41:40Z",
+    "merge_commit_sha": "8cb887cff914fb63d1b764b7a218a65a4d36bfab",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/group1-engine-hardening-v4q3un",
+      "sha": "d9bc522099e6feb5cff9e82e18d3bda11c310505",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "8350c0af528332a5b2642e78b8e91dbb23fd3ca1",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 156,
+    "state": "closed",
+    "title": "docs(adr): call rollout phase 0 calibration on past PRs (ADR 0023)",
+    "body": "## Link to Issue or Message thread",
+    "created_at": "2026-12-24T18:14:41Z",
+    "updated_at": "2026-12-24T18:18:52Z",
+    "closed_at": "2026-12-24T18:18:48Z",
+    "merged_at": "2026-12-24T18:18:48Z",
+    "merge_commit_sha": "8350c0af528332a5b2642e78b8e91dbb23fd3ca1",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/project-thread-ctybz7",
+      "sha": "cf42bc8f3f4b0cfffc6412776c64d0383d136432",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "fdd5ce5827ae5e05ec9312d83c14146ec6146962",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 103,
+    "state": "closed",
+    "title": "docs(adr): propose first standard-change classes (ADR 0021)",
+    "body": "<!-- claude-projects-attribution: {\"github_login\":\"zendern\"} -->",
+    "created_at": "2026-10-15T18:10:03Z",
+    "updated_at": "2026-12-24T18:01:53Z",
+    "closed_at": "2026-12-24T18:01:48Z",
+    "merged_at": "2026-12-24T18:01:48Z",
+    "merge_commit_sha": "fdd5ce5827ae5e05ec9312d83c14146ec6146962",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/project-thread-pz7m01",
+      "sha": "f3a32daf38522b63256d1186a099a372dda9b316",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "b0087188b98a5725e473252b9b2de59a6d2e96ff",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 153,
+    "state": "closed",
+    "title": "refactor(cli): move evaluation and rendering into internal/engine and internal/report",
+    "body": "## Link to Issue or Message thread",
+    "created_at": "2026-12-24T17:28:31Z",
+    "updated_at": "2026-12-24T17:58:42Z",
+    "closed_at": "2026-12-24T17:58:35Z",
+    "merged_at": "2026-12-24T17:58:35Z",
+    "merge_commit_sha": "b0087188b98a5725e473252b9b2de59a6d2e96ff",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/cmd-engine-refactor-44a9v6",
+      "sha": "1f754a2b0d82f034f0ad8e542e4f70ab16eb50e9",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "9deda8bb50049fec80fcfa9b31b0fd58c5d25944",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 101,
+    "state": "closed",
+    "title": "feat(policy): add priskinator's own repo policy",
+    "body": "🤖 Generated with [Claude Code](https://claude.com/claude-code)",
+    "created_at": "2026-10-15T17:06:34Z",
+    "updated_at": "2026-12-24T17:42:09Z",
+    "closed_at": "2026-12-24T17:42:04Z",
+    "merged_at": "2026-12-24T17:42:04Z",
+    "merge_commit_sha": "9deda8bb50049fec80fcfa9b31b0fd58c5d25944",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/project-thread-8lylhd-policy-file",
+      "sha": "42b84c90de312274a38f42282d47454b862872ba",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "574ada53bcb1c21007ef57eb97a5b7cd01d78f79",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 100,
+    "state": "closed",
+    "title": "feat(cli): add evaluate command",
+    "body": "🤖 Generated with [Claude Code](https://claude.com/claude-code)",
+    "created_at": "2026-10-15T17:01:49Z",
+    "updated_at": "2026-12-24T17:40:09Z",
+    "closed_at": "2026-12-24T17:40:04Z",
+    "merged_at": "2026-12-24T17:40:04Z",
+    "merge_commit_sha": "574ada53bcb1c21007ef57eb97a5b7cd01d78f79",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/project-thread-8lylhd-evaluate",
+      "sha": "94a492d9a3da4b7040b16f6edf96f419e788d3ea",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "8b94ceffbba9b9398f11a1c4676ae0a301b040bf",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  }
+]

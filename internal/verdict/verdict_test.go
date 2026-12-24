@@ -12,6 +12,7 @@ import (
 	"github.com/zendern/priskinator/internal/fixture"
 	"github.com/zendern/priskinator/internal/fixture/changes"
 	"github.com/zendern/priskinator/internal/policy"
+	"github.com/zendern/priskinator/internal/triggers"
 )
 
 func TestFixtures(t *testing.T) {
@@ -20,9 +21,19 @@ func TestFixtures(t *testing.T) {
 		if err != nil {
 			return fixture.Result{}, err
 		}
-		v := Evaluate(Input{Policy: res, ChangeSet: changes.Build(f.Change)})
+		v := Evaluate(Input{Policy: res, ChangeSet: changes.Build(f.Change), Content: content(f.Content)})
 		return fixture.Result{Risk: string(v.Risk), HumanReview: v.HumanReview, Triggers: v.Triggers, Reviewers: v.RequiredReviewers}, nil
 	})
+}
+
+// content turns a fixture's content section into the verdict's input, as the
+// engine passes it.
+func content(c fixture.Content) Content {
+	out := Content{Covered: c.Covered}
+	for _, f := range c.Findings {
+		out.Findings = append(out.Findings, triggers.Finding{Rule: f.Rule, Path: f.Path, Line: f.Line, Detail: f.Detail})
+	}
+	return out
 }
 
 func resolved(t *testing.T, repo string) *policy.Result {
@@ -445,5 +456,60 @@ func TestEvaluateRuleWithoutRiskIsHigh(t *testing.T) {
 		if v.Risk != r {
 			t.Errorf("raise(%s) = %s", r, v.Risk)
 		}
+	}
+}
+
+func TestContentFindingsFireLikePathRules(t *testing.T) {
+	v := Evaluate(Input{Policy: resolved(t, ""), ChangeSet: docs(), Content: Content{
+		Covered:  []string{"G9.suppressions"},
+		Findings: []triggers.Finding{{Rule: "G9.suppressions", Path: "a.go", Line: 3, Detail: "nolint suppression (go-nolint)"}},
+	}})
+	if v.Risk != policy.RiskMedium || !slices.Contains(v.Triggers, "G9.suppressions") || !slices.Contains(v.RequiredReviewers, "platform") {
+		t.Fatalf("verdict = %+v, want G9.suppressions at medium for platform", v)
+	}
+	if !hasReason(v, Reason{Rule: "G9.suppressions", File: "a.go", Detail: "line 3: nolint suppression (go-nolint)"}) {
+		t.Fatalf("reasons = %+v", v.Reasons)
+	}
+	if v.Descriptions["G9.suppressions"] == "" {
+		t.Fatal("no description for the content rule that fired")
+	}
+	if slices.Contains(v.NotEvaluated, "G9.suppressions") || !slices.Contains(v.NotEvaluated, "G9.test-skips") {
+		t.Fatalf("NotEvaluated = %v, want the covered rule dropped and the rest kept", v.NotEvaluated)
+	}
+	if v.Evaluation != EvaluationOK {
+		t.Fatalf("Evaluation = %q", v.Evaluation)
+	}
+}
+
+func TestContentErrorFailsClosed(t *testing.T) {
+	v := Evaluate(Input{Policy: resolved(t, ""), ChangeSet: docs(), Content: Content{
+		Covered: []string{"G9.suppressions"},
+		Err:     errors.New("ast-grep 0.40.0, want 0.51.4"),
+	}})
+	want := "content rules did not run: ast-grep 0.40.0, want 0.51.4"
+	if v.Risk != policy.RiskHigh || v.Evaluation != EvaluationDegraded || v.Error != want || v.EvaluationFailed() {
+		t.Fatalf("verdict = %+v", v)
+	}
+	if !slices.Contains(v.Triggers, TriggerContentUnavailable) || !hasReason(v, Reason{Rule: TriggerContentUnavailable, Detail: want}) {
+		t.Fatalf("triggers %v, reasons %+v", v.Triggers, v.Reasons)
+	}
+	if !slices.Contains(v.NotEvaluated, "G9.suppressions") {
+		t.Fatalf("NotEvaluated = %v, want the rules that didn't run kept", v.NotEvaluated)
+	}
+	if v.Score == nil {
+		t.Fatal("a degraded verdict still carries its score")
+	}
+}
+
+func TestDegradedErrorsAreJoined(t *testing.T) {
+	v := Evaluate(Input{
+		Policy:    resolved(t, "version: 1\nai: {enabled: true}\n"),
+		ChangeSet: docs(),
+		Content:   Content{Err: errors.New("no ast-grep")},
+		AI:        AI{Enabled: true, Err: errors.New("timeout")},
+	})
+	want := "content rules did not run: no ast-grep; AI assessment did not return a result: timeout"
+	if v.Error != want || v.Evaluation != EvaluationDegraded {
+		t.Fatalf("Error = %q (%q), want %q", v.Error, v.Evaluation, want)
 	}
 }

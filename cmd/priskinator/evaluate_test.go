@@ -173,6 +173,18 @@ func TestEvaluateUsage(t *testing.T) {
 	}
 }
 
+func TestEvaluateTakesTheAstGrepFlag(t *testing.T) {
+	_, stderr, code := runCLI("evaluate", "--bogus")
+	if code != exitUsage || !strings.Contains(stderr, "-ast-grep string") || !strings.Contains(stderr, "default: ast-grep on PATH") {
+		t.Fatalf("usage = %q, want the --ast-grep flag listed", stderr)
+	}
+	r := testgit.New(t)
+	head := r.Commit("head")
+	if _, stderr, code := runCLI("evaluate", "--repo", r.Dir, "--base", head, "--head", head, "--ast-grep", "/nonexistent/ast-grep"); code != exitOK {
+		t.Fatalf("exit %d, stderr %q", code, stderr)
+	}
+}
+
 type failingWriter struct{}
 
 func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("disk full") }
