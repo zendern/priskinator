@@ -29,6 +29,7 @@ Decisions for priskinator, recorded per [ADR 0001](0001-record-architecture-deci
 | [0021](0021-first-standard-change-classes.md) | First standard-change classes (docs-only, dependency-patch, tests-only), and policy-owner sign-off on shadow data to enable them | proposed |
 | [0022](0022-package-layers.md) | Package layers: a thin CLI over a shared engine and report | accepted |
 | [0023](0023-name-calibration-on-past-prs.md) | Call rollout phase 0 "calibration on past PRs", not "backtest" | accepted |
+| [0024](0024-version-the-verdict-json.md) | Version the verdict JSON and tie it to its inputs | accepted |
 
 ## Open decisions
 

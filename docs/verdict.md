@@ -47,3 +47,13 @@ weakens a default fires the `policy-loosening` trigger, so it needs human
 review before it takes effect (ADR 0010). The JSON output
 (`priskinator evaluate --format json`) shows the exact values used for a
 verdict.
+
+## The JSON output
+
+Every JSON verdict starts with `"schema": "priskinator.verdict/v1"`, the
+priskinator version that computed it, the base and head commit IDs, and
+`policy.sha256`, a hash of the effective policy. Together they tie a stored
+verdict to its inputs: the same commits, policy and priskinator version give
+byte-identical output. The format is described by the JSON Schema in
+`internal/report/verdict.v1.schema.json`, and v1 only gains optional fields;
+anything else is a new version (ADR 0024).

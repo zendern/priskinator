@@ -44,6 +44,19 @@ func TestRepo(t *testing.T) {
 	}
 }
 
+// TestCommitIDsRepeat checks that two repositories built the same way get the
+// same commit IDs, so golden files can hold them.
+func TestCommitIDsRepeat(t *testing.T) {
+	build := func() string {
+		r := New(t)
+		r.Write("a.txt", "a\n")
+		return r.Commit("a")
+	}
+	if a, b := build(), build(); a != b {
+		t.Errorf("commit IDs differ between runs: %s, %s", a, b)
+	}
+}
+
 // TestIgnoresUserConfig checks that a global config, a system config and hooks
 // cannot reach the repository.
 func TestIgnoresUserConfig(t *testing.T) {

@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zendern/priskinator/schemas/verdict/v1.json",
+  "title": "priskinator verdict, version 1",
+  "description": "One verdict, as printed by `priskinator evaluate --format json` (ADR 0003). Unknown keys are errors, so a new field must be added here first. A field a v1 reader relies on is never removed, renamed or retyped within v1.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "tool", "risk", "human_review", "bot_eligible", "triggers", "required_reviewers", "reasons", "evaluation"],
+  "properties": {
+    "schema": {
+      "description": "This format's name and version.",
+      "const": "priskinator.verdict/v1"
+    },
+    "tool": {
+      "description": "The tool that computed the verdict.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": {"const": "priskinator"},
+        "version": {"type": "string"}
+      }
+    },
+    "base_sha": {
+      "description": "Full ID of the base commit. Missing only when evaluation failed before it was resolved.",
+      "$ref": "#/$defs/commit"
+    },
+    "head_sha": {
+      "description": "Full ID of the head commit. Missing only when evaluation failed before it was resolved.",
+      "$ref": "#/$defs/commit"
+    },
+    "policy": {
+      "description": "The effective policy the verdict used. Missing only when evaluation failed before the policy was resolved.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sha256"],
+      "properties": {
+        "sha256": {
+          "description": "Hex SHA-256 of the effective policy. Compare it only with hashes from the same tool version.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "risk": {"$ref": "#/$defs/risk"},
+    "human_review": {"enum": ["required", "optional"]},
+    "bot_eligible": {
+      "description": "Computed and recorded, never acted on under ADR 0004 option A.",
+      "type": "boolean"
+    },
+    "change_class": {"type": "string", "minLength": 1},
+    "triggers": {
+      "description": "Every trigger that fired, sorted.",
+      "type": "array",
+      "items": {"type": "string", "minLength": 1}
+    },
+    "required_reviewers": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1}
+    },
+    "descriptions": {
+      "description": "The policy's description of each fired trigger that has one.",
+      "type": "object",
+      "additionalProperties": {"type": "string"}
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rule", "detail"],
+        "properties": {
+          "rule": {"type": "string", "minLength": 1},
+          "file": {"type": "string", "minLength": 1},
+          "detail": {"type": "string"}
+        }
+      }
+    },
+    "evaluation": {"enum": ["ok", "degraded", "error"]},
+    "score": {
+      "description": "The scoring breakdown. Missing when evaluation failed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["points", "tier", "risk", "factors", "floors", "excluded", "notes"],
+      "properties": {
+        "points": {"type": "integer", "minimum": 0},
+        "tier": {"$ref": "#/$defs/risk"},
+        "risk": {"$ref": "#/$defs/risk"},
+        "thresholds": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["medium", "high"],
+          "properties": {
+            "medium": {"type": "integer"},
+            "high": {"type": "integer"}
+          }
+        },
+        "factors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "measured", "value", "points", "detail"],
+            "properties": {
+              "name": {"type": "string", "minLength": 1},
+              "measured": {"type": "boolean"},
+              "value": {"type": "integer"},
+              "points": {"type": "integer"},
+              "band": {"type": "string", "minLength": 1},
+              "detail": {"type": "string"}
+            }
+          }
+        },
+        "floors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["description", "risk", "paths"],
+            "properties": {
+              "description": {"type": "string"},
+              "risk": {"$ref": "#/$defs/risk"},
+              "paths": {"type": "array", "items": {"type": "string"}}
+            }
+          }
+        },
+        "excluded": {"type": "array", "items": {"type": "string"}},
+        "notes": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "error": {
+      "description": "Why evaluation failed or was degraded.",
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "allOf": [
+    {
+      "description": "A computed verdict always names its commits, policy and score.",
+      "if": {"properties": {"evaluation": {"enum": ["ok", "degraded"]}}},
+      "then": {"required": ["base_sha", "head_sha", "policy", "score"]}
+    },
+    {
+      "description": "A failed or degraded evaluation says why.",
+      "if": {"properties": {"evaluation": {"enum": ["degraded", "error"]}}},
+      "then": {"required": ["error"]}
+    }
+  ],
+  "$defs": {
+    "risk": {"enum": ["low", "medium", "high"]},
+    "commit": {"type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"}
+  }
+}

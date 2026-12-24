@@ -27,36 +27,36 @@ const (
 // the verdict can show the author why a change got its tier (ADR 0007).
 type Result struct {
 	// Points is the sum of every factor's points.
-	Points int `json:"points"`
+	Points int
 	// Tier is what Points reaches against the policy thresholds.
-	Tier policy.Risk `json:"tier"`
+	Tier policy.Risk
 	// Risk is Tier raised to the highest criticality floor that applied.
-	Risk policy.Risk `json:"risk"`
+	Risk policy.Risk
 	// Thresholds are the points the tier needs, so a reader can see how far
 	// the score is from the next one. Nil when the policy sets none.
-	Thresholds *policy.Thresholds `json:"thresholds,omitempty"`
-	Factors    []Factor           `json:"factors"`
-	Floors     []FloorHit         `json:"floors"`
-	Excluded   []string           `json:"excluded"`
-	Notes      []string           `json:"notes"`
+	Thresholds *policy.Thresholds
+	Factors    []Factor
+	Floors     []FloorHit
+	Excluded   []string
+	Notes      []string
 }
 
 // Factor is one scoring factor: its raw value, the band it fell in, and the
 // points that band is worth. Unmeasured factors score nothing and say why.
 type Factor struct {
-	Name     string `json:"name"`
-	Measured bool   `json:"measured"`
-	Value    int    `json:"value"`
-	Points   int    `json:"points"`
-	Band     string `json:"band,omitempty"`
-	Detail   string `json:"detail"`
+	Name     string
+	Measured bool
+	Value    int
+	Points   int
+	Band     string
+	Detail   string
 }
 
 // FloorHit is a criticality floor that applied, and the files that matched it.
 type FloorHit struct {
-	Description string      `json:"description"`
-	Risk        policy.Risk `json:"risk"`
-	Paths       []string    `json:"paths"`
+	Description string
+	Risk        policy.Risk
+	Paths       []string
 }
 
 // Score computes the additive risk score for cs under p. Files matching

@@ -1,0 +1,78 @@
+{
+  "schema": "priskinator.verdict/v1",
+  "tool": {
+    "name": "priskinator",
+    "version": "1.2.3"
+  },
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "policy": {
+    "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "risk": "medium",
+  "human_review": "required",
+  "bot_eligible": false,
+  "triggers": [
+    "G7.security-paths"
+  ],
+  "required_reviewers": [
+    "security"
+  ],
+  "descriptions": {
+    "G7.security-paths": "Security *paths*"
+  },
+  "reasons": [
+    {
+      "rule": "G7.security-paths",
+      "file": "auth/login.go",
+      "detail": "matches \"auth/**\""
+    },
+    {
+      "rule": "score.size",
+      "detail": "60 added and 0 removed lines in 1 file"
+    }
+  ],
+  "evaluation": "degraded",
+  "score": {
+    "points": 5,
+    "tier": "low",
+    "risk": "medium",
+    "thresholds": {
+      "medium": 20,
+      "high": 50
+    },
+    "factors": [
+      {
+        "name": "size",
+        "measured": true,
+        "value": 60,
+        "points": 5,
+        "band": "51-200",
+        "detail": "60 lines"
+      },
+      {
+        "name": "complexity_delta",
+        "measured": false,
+        "value": 0,
+        "points": 0,
+        "detail": "not measured"
+      }
+    ],
+    "floors": [
+      {
+        "description": "auth code",
+        "risk": "medium",
+        "paths": [
+          "auth/login.go"
+        ]
+      }
+    ],
+    "excluded": [
+      "go.sum"
+    ],
+    "notes": [
+      "a note"
+    ]
+  },
+  "error": "AI assessment unavailable"
+}
