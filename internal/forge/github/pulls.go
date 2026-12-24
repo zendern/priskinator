@@ -27,6 +27,9 @@ type PullRequest struct {
 	Author Account
 	Draft  bool
 	Labels []string
+	// ChangedFiles is the number of files the pull request changes. Only Pull
+	// sets it: GitHub leaves it out of lists.
+	ChangedFiles int
 
 	BaseRef string
 	// BaseSHA is the base branch commit GitHub recorded for the pull request.
@@ -50,6 +53,20 @@ type PullRequest struct {
 // FromFork reports whether the head branch is in another repository, or in
 // one that no longer exists.
 func (p PullRequest) FromFork() bool { return p.HeadRepo != p.BaseRepo }
+
+// Pull returns one pull request.
+func (c *Client) Pull(ctx context.Context, repo Repo, number int) (PullRequest, error) {
+	var pull *github.PullRequest
+	err := c.retry(ctx, func() error {
+		var err error
+		pull, _, err = c.api.PullRequests.Get(ctx, repo.Owner, repo.Name, number)
+		return err
+	})
+	if err != nil {
+		return PullRequest{}, fmt.Errorf("pull request %s#%d: %w", repo, number, err)
+	}
+	return pullRequest(pull), nil
+}
 
 // MergedBetween returns the pull requests merged at or after from and before
 // to, oldest merge first.
@@ -107,6 +124,7 @@ func pullRequest(p *github.PullRequest) PullRequest {
 		Author:         account(p.GetUser()),
 		Draft:          p.GetDraft(),
 		Labels:         labels,
+		ChangedFiles:   p.GetChangedFiles(),
 		BaseRef:        p.GetBase().GetRef(),
 		BaseSHA:        p.GetBase().GetSHA(),
 		BaseRepo:       p.GetBase().GetRepo().GetFullName(),

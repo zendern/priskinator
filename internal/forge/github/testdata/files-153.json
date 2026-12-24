@@ -1,0 +1,150 @@
+[
+  {
+    "filename": ".golangci.yml",
+    "status": "modified",
+    "additions": 75,
+    "deletions": 0
+  },
+  {
+    "filename": ".priskinator/policy.yaml",
+    "status": "modified",
+    "additions": 2,
+    "deletions": 0
+  },
+  {
+    "filename": "AGENTS.md",
+    "status": "modified",
+    "additions": 7,
+    "deletions": 3
+  },
+  {
+    "filename": "CONTRIBUTING.md",
+    "status": "modified",
+    "additions": 1,
+    "deletions": 1
+  },
+  {
+    "filename": "README.md",
+    "status": "modified",
+    "additions": 4,
+    "deletions": 1
+  },
+  {
+    "filename": "cmd/priskinator/evaluate.go",
+    "status": "modified",
+    "additions": 17,
+    "deletions": 208
+  },
+  {
+    "filename": "cmd/priskinator/evaluate_test.go",
+    "status": "modified",
+    "additions": 1,
+    "deletions": 129
+  },
+  {
+    "filename": "docs/adr/0022-package-layers.md",
+    "status": "added",
+    "additions": 81,
+    "deletions": 0
+  },
+  {
+    "filename": "docs/adr/README.md",
+    "status": "modified",
+    "additions": 1,
+    "deletions": 0
+  },
+  {
+    "filename": "internal/arch/arch_test.go",
+    "status": "added",
+    "additions": 215,
+    "deletions": 0
+  },
+  {
+    "filename": "internal/engine/doc.go",
+    "status": "added",
+    "additions": 10,
+    "deletions": 0
+  },
+  {
+    "filename": "internal/engine/engine.go",
+    "status": "added",
+    "additions": 135,
+    "deletions": 0
+  },
+  {
+    "filename": "internal/engine/engine_test.go",
+    "status": "added",
+    "additions": 221,
+    "deletions": 0
+  },
+  {
+    "filename": "internal/report/doc.go",
+    "status": "added",
+    "additions": 8,
+    "deletions": 0
+  },
+  {
+    "filename": "internal/report/markdown.go",
+    "status": "renamed",
+    "additions": 3,
+    "deletions": 3,
+    "previous_filename": "cmd/priskinator/markdown.go"
+  },
+  {
+    "filename": "internal/report/markdown_test.go",
+    "status": "renamed",
+    "additions": 36,
+    "deletions": 10,
+    "previous_filename": "cmd/priskinator/markdown_test.go"
+  },
+  {
+    "filename": "internal/report/report.go",
+    "status": "added",
+    "additions": 123,
+    "deletions": 0
+  },
+  {
+    "filename": "internal/report/report_test.go",
+    "status": "added",
+    "additions": 157,
+    "deletions": 0
+  },
+  {
+    "filename": "internal/report/testdata/human-all.txt",
+    "status": "added",
+    "additions": 16,
+    "deletions": 0
+  },
+  {
+    "filename": "internal/report/testdata/markdown-all.md",
+    "status": "renamed",
+    "additions": 0,
+    "deletions": 0,
+    "previous_filename": "cmd/priskinator/testdata/evaluate/markdown-all.md"
+  },
+  {
+    "filename": "internal/report/testdata/markdown-error.md",
+    "status": "renamed",
+    "additions": 0,
+    "deletions": 0,
+    "previous_filename": "cmd/priskinator/testdata/evaluate/markdown-error.md"
+  },
+  {
+    "filename": "internal/verdict/verdict.go",
+    "status": "modified",
+    "additions": 6,
+    "deletions": 0
+  },
+  {
+    "filename": "internal/verdict/verdict_test.go",
+    "status": "modified",
+    "additions": 11,
+    "deletions": 0
+  },
+  {
+    "filename": "tools/lint/rules.go",
+    "status": "modified",
+    "additions": 12,
+    "deletions": 0
+  }
+]
