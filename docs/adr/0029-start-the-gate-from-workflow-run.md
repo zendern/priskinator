@@ -65,7 +65,7 @@ The other claims in ADR 0017 are unchanged, and `ref` and `event_name` stay requ
 - Good, because a PR with a merge conflict is evaluated only once the conflict is resolved. It can't merge before that, so an earlier verdict would be wasted.
 - Bad, because every evaluation takes two runs, with two runner start-ups.
 - Bad, because a PR that changes its signal can stop the gate from re-running when a review is dismissed or a label changes. The change itself fires G2. A forge rule that requires approvals still sees the dismissal.
-- Bad, because a PR into a non-default branch gets no check. Protecting release branches needs a separate decision.
+- Bad, because a PR into a non-default branch gets no check. How to protect release branches is left for after 1.0 ([#196](https://github.com/zendern/priskinator/issues/196)).
 
 ### Confirmation
 
