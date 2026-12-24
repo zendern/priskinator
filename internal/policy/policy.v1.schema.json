@@ -93,7 +93,7 @@
       }
     },
     "ai": {
-      "description": "Optional AI assessment (ADR 0008). Disabled unless enabled here.",
+      "description": "Optional AI assessment (ADR 0008). Disabled unless enabled here. Only the org baseline can approve a provider, model or endpoint (ADR 0025).",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -102,16 +102,42 @@
           "description": "Set in the org baseline to stop repos from disabling the AI.",
           "type": "boolean"
         },
-        "provider": { "enum": ["anthropic", "bedrock", "vertex", "openai-compatible"] },
-        "model": { "type": "string", "minLength": 1, "maxLength": 200 },
-        "endpoint": { "type": "string", "pattern": "^https://[^\\s]+$" },
+        "provider": { "$ref": "#/$defs/provider" },
+        "model": { "$ref": "#/$defs/model" },
+        "endpoint": { "$ref": "#/$defs/endpoint" },
         "max_input_tokens": { "type": "integer", "minimum": 1 },
-        "timeout_seconds": { "type": "integer", "minimum": 1, "maximum": 3600 }
+        "timeout_seconds": { "type": "integer", "minimum": 1, "maximum": 3600 },
+        "allowed": {
+          "description": "Providers a repo may switch to, each with the models it may run there and, optionally, the endpoints it may send code to, matched exactly (ADR 0025). Set in the org baseline; a repo can only list fewer.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["provider", "models"],
+            "properties": {
+              "provider": { "$ref": "#/$defs/provider" },
+              "models": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": { "$ref": "#/$defs/model" }
+              },
+              "endpoints": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": { "$ref": "#/$defs/endpoint" }
+              }
+            }
+          }
+        }
       }
     }
   },
   "$defs": {
     "risk": { "enum": ["low", "medium", "high"] },
+    "provider": { "enum": ["anthropic", "bedrock", "vertex", "openai-compatible"] },
+    "endpoint": { "type": "string", "pattern": "^https://[^\\s]+$" },
+    "model": { "type": "string", "minLength": 1, "maxLength": 200 },
     "glob": {
       "description": "doublestar glob over repository-relative paths with forward slashes.",
       "type": "string",

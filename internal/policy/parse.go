@@ -353,6 +353,13 @@ func check(p *Policy) []Problem {
 		globs("/scoring/floors/"+strconv.Itoa(i)+"/paths", fl.Paths)
 	}
 	globs("/scoring/exclude_paths", p.Scoring.ExcludePaths)
+	seen := map[string]bool{}
+	for i, sup := range p.AI.Allowed {
+		if seen[sup.Provider] {
+			add("/ai/allowed/"+strconv.Itoa(i)+"/provider", "provider %q is listed twice; list its models and endpoints in one entry", sup.Provider)
+		}
+		seen[sup.Provider] = true
+	}
 
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Path < out[j].Path })
 	return out

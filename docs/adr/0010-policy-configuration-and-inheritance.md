@@ -1,5 +1,5 @@
 ---
-status: accepted; amended by 0019, 0020
+status: accepted; amended by 0019, 0020, 0025
 date: 2026-10-13
 decision-makers: Nathan Zender
 ---
@@ -50,6 +50,8 @@ Amended by ADR 0020: tighten-only applies to fields the org baseline sets; a rep
 - A top-level `version` key. The tool supports the current and previous schema versions.
 - An invalid repo policy is evaluated as baseline plus defaults, with a `config-invalid` trigger (ADR 0003).
 - Rule IDs are stable and namespaced (for example `G3.lint-config`, `repo.payments-paths`), because evidence and waivers reference them.
+
+Amended by ADR 0025: a repo enables the AI or picks a provider only where the org baseline approves one, so the `ai` block below works only under such a baseline. The original text is kept below for history.
 
 Illustrative repo policy:
 
