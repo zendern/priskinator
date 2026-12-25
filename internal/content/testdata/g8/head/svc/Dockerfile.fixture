@@ -1,0 +1,7 @@
+FROM --platform=$BUILDPLATFORM golang:1.26 AS build
+RUN go build ./...
+FROM build AS test
+RUN go test ./...
+FROM scratch AS empty
+FROM gcr.io/distroless/static:nonroot
+COPY --from=build /app /app

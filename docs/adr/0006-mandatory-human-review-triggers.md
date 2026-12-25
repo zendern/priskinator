@@ -1,5 +1,5 @@
 ---
-status: accepted; amended by 0027, 0034, 0035
+status: accepted; amended by 0027, 0034, 0035, 0036
 date: 2026-10-13
 decision-makers: Nathan Zender
 ---
@@ -55,7 +55,7 @@ priskinator policy and prompt files, octo-sts trust policies (`.github/chainguar
 - Paths, configured per repo, for example `**/auth/**`, `**/authz/**`, `**/security/**`, `**/crypto/**`, `**/session*/**`, `**/middleware/*auth*`
 - Content rules, per language: removed auth decorators or guards, disabled TLS verification, JWT verification without an algorithm allow-list, wildcard CORS with credentials, cookie security flags turned off, hardcoded credentials, new raw SQL construction
 
-**G8 — Supply chain** (T6)
+**G8 — Supply chain** (T6). Amended by ADR 0036: how each is detected and which manifests are read.
 - A new direct dependency in any manifest
 - Registry or index configuration: `.npmrc`, `.yarnrc.yml`, `pip.conf`, index URLs in `pyproject.toml` or `uv.toml`, `.cargo/config.toml`, `replace` directives in `go.mod`
 - Package install hooks: `preinstall`, `install`, `postinstall`, `prepare`

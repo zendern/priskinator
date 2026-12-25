@@ -21,10 +21,7 @@
     "platform"
   ],
   "descriptions": {
-    "G2.gate-governance": "priskinator policy and prompts, trust policies, ownership and repository settings",
-    "G8.base-image": "Container base image change",
-    "G8.install-hooks": "Package install hooks (preinstall, install, postinstall, prepare)",
-    "G8.new-dependency": "New direct dependency in a manifest"
+    "G2.gate-governance": "priskinator policy and prompts, trust policies, ownership and repository settings"
   },
   "reasons": [
     {
@@ -38,11 +35,7 @@
       "detail": "raises 5000 to 9000"
     }
   ],
-  "not_evaluated": [
-    "G8.base-image",
-    "G8.install-hooks",
-    "G8.new-dependency"
-  ],
+  "not_evaluated": [],
   "evaluation": "ok",
   "score": {
     "points": 0,

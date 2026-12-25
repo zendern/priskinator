@@ -50,12 +50,25 @@ fires:
 
 `G9.test-deletion` fires when a test file is deleted or loses more assertion
 lines than it gains, and `G9.snapshot-only` when snapshot or golden files
-change with no source change (ADR 0034). No rule packs ship yet for
-`G8.new-dependency`, `G8.install-hooks` and `G8.base-image`.
+change with no source change (ADR 0034).
 
-Until they do, every verdict lists those under "Not checked yet" (in JSON,
-`not_evaluated`). They never fire, so a reviewer should look for what they
-cover. A rule your own policy adds without paths is listed the same way.
+The supply-chain rules compare each changed manifest's old and new copies
+(ADR 0036): `go.mod`, `package.json`, `requirements*.txt`, `pyproject.toml`,
+`Cargo.toml` and Dockerfiles.
+
+- `G8.new-dependency`: a direct dependency the change adds. A version bump
+  doesn't count, and neither does an indirect dependency.
+- `G8.install-hooks`: an npm `preinstall`, `install`, `postinstall` or
+  `prepare` script added or changed.
+- `G8.base-image`: an image a `FROM` line names that it didn't before.
+- `G8.registry-config`, besides the registry files it watches: a new `replace`
+  in `go.mod`, a new package index or source, or a Cargo dependency from git or
+  another registry.
+
+A manifest priskinator can't parse fails the content checks closed, as below.
+
+A rule your own policy adds without paths is listed under "Not checked yet"
+(in JSON, `not_evaluated`), since nothing checks it.
 
 If the content rules can't run, for example because ast-grep is missing or is
 another version, the verdict fires `content-unavailable`, rates the change
