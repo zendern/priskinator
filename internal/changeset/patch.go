@@ -118,6 +118,11 @@ func splitBlocks(patch []byte) ([]block, error) {
 				oldLine++
 				newLine++
 			}
+			// The loop ends once both sides are complete, so a side past its
+			// end got lines its range doesn't have, with made-up numbers.
+			if oldLine != r.oldStart+r.oldLines || newLine != r.newStart+r.newLines {
+				return nil, fmt.Errorf("hunk in %q has more lines than its header says", b.header)
+			}
 			for len(rest) > 0 && strings.HasPrefix(rest[0], `\`) {
 				rest = rest[1:]
 			}
