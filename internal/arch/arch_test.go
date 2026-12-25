@@ -1,5 +1,5 @@
-// Package arch holds only this test, which reads the module's import graph
-// with go list and fails when a package imports outside its layer, or when the
+// Package arch holds only tests, which read the module's import graph with go
+// list. This one fails when a package imports outside its layer, or when the
 // offline layers pull in the network or the adapters, even indirectly (ADR
 // 0022). depguard checks each file's direct imports; this test checks every
 // package, including new ones, and their transitive dependencies. It has no
@@ -78,8 +78,10 @@ var forbiddenOffline = []string{
 // pkg is the part of go list's output the checks read.
 type pkg struct {
 	ImportPath string
-	Imports    []string
-	Deps       []string
+	// Doc is the first sentence of the package comment.
+	Doc     string
+	Imports []string
+	Deps    []string
 }
 
 func TestLayers(t *testing.T) {
@@ -97,7 +99,7 @@ func TestLayers(t *testing.T) {
 
 // listModule runs go list over every package in the module.
 func listModule() ([]pkg, error) {
-	cmd := exec.Command("go", "list", "-json=ImportPath,Imports,Deps", module+"...")
+	cmd := exec.Command("go", "list", "-json=ImportPath,Doc,Imports,Deps", module+"...")
 	out, err := cmd.Output()
 	if err != nil {
 		var exit *exec.ExitError

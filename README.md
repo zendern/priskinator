@@ -15,7 +15,7 @@
 
 priskinator runs in CI against pull requests. It decides, deterministically, when a human must review a change: changes to CI, linters, hooks, tests, auth, or the gate itself always require review, and everything else is tiered by a transparent risk score. An optional AI pass can raise the risk level but never lower it. Every decision is recorded as evidence for SOC 2 and ISO 27001.
 
-Design decisions live in [`docs/adr/`](docs/adr/README.md).
+Design decisions live in [`docs/adr/`](docs/adr/README.md). [`docs/architecture/`](docs/architecture/README.md) shows how the parts fit together, today and in the planned end state.
 
 ## Development
 
