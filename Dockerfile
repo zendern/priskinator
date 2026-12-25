@@ -21,6 +21,7 @@ RUN CGO_ENABLED=0 GOARCH="$TARGETARCH" go build -trimpath -ldflags "-s -w -X mai
 # Debian with git and CA certificates. ast-grep needs glibc, so not Alpine.
 FROM buildpack-deps:trixie-scm@sha256:89616a31658cb4824ce7265ae639c9240d91662ac28a88538e644b5ae277e02f
 COPY --from=build /out/ /usr/local/bin/
-# GitHub runs container actions as root: the job's files belong to the runner's
-# user, and a USER here could not write the job summary.
+# The user that GitHub-hosted runners run as. The job's files belong to it, so any
+# other non-root user could not write the job summary or a step output.
+USER 1001:1001
 ENTRYPOINT ["/usr/local/bin/priskinator"]

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Checks that a built image runs the way the gate action uses it: all three
-# programs start, ast-grep is the version priskinator accepts, and a real
-# evaluation of two commits in this clone succeeds.
+# programs start, ast-grep is the version priskinator accepts, a real evaluation
+# of two commits in this clone succeeds, and on a GitHub runner the image's user
+# can write a file that belongs to the runner, as the job summary does.
 #
 # usage: check-image.sh <image> <base commit> <head commit>
 set -euo pipefail
@@ -20,3 +21,9 @@ fi
 
 docker run --rm --network none --volume "$PWD:/repo:ro" "$image" \
 	evaluate --repo /repo --base "$base" --head "$head"
+
+if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+	summary=$(mktemp)
+	docker run --rm --entrypoint sh --volume "$summary:/summary" "$image" -c 'id >>/summary'
+	cat "$summary"
+fi

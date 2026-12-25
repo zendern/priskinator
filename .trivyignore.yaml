@@ -1,11 +1,6 @@
-# Trivy rules that don't apply to the gate image, each with its reason. Both are
-# about the whole Dockerfile, and trivy ignores its inline comments for those.
+# Trivy rules that don't apply to the gate image, each with its reason. They are
+# here because trivy ignores an inline comment for a rule about the whole file.
 misconfigurations:
-  - id: DS-0002
-    paths: [Dockerfile]
-    statement: >-
-      GitHub runs container actions as root. The job's files belong to the
-      runner's user, and a USER could not write the job summary.
   - id: DS-0026
     paths: [Dockerfile]
     statement: The image runs one command and exits, so there is no health to check.
