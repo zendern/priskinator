@@ -59,7 +59,7 @@ priskinator explain            # show why the branch got its rating
 
 ## Design
 
-Design decisions live in [`docs/adr/`](docs/adr/README.md).
+Design decisions live in [`docs/adr/`](docs/adr/README.md). [`docs/architecture/`](docs/architecture/README.md) shows how the parts fit together, today and in the planned end state.
 
 ## Development
 
