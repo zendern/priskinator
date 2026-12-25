@@ -12,9 +12,9 @@ run found are elsewhere, and are listed under "What to look at next".
 
 ## What was scored
 
-4,050 pull requests, scored on 2026-12-24 with
+4,050 pull requests, scored on 2026-12-25 with
 [`priskinator simulate`](adr/0032-simulate-reads-merged-prs-from-git.md) and
-the default policy. Every period ends on 2026-11-24, so each pull request had at
+the default policy, which leaves common generated files out of the score. Every period ends on 2026-11-24, so each pull request had at
 least 30 days in which a fix could follow. The periods differ in length because
 the larger repositories merge much more and take longer to score.
 
@@ -40,9 +40,9 @@ By score alone, yes, in every repository:
 | Share that proved risky | Low (0 to 19) | Medium (20 to 49) | High (50 and up) |
 |---|--:|--:|--:|
 | cli/cli | 2.3% of 474 | 10.6% of 66 | 26.9% of 26 |
-| vercel/next.js | 0.2% of 421 | 3.4% of 236 | 8.1% of 111 |
-| grafana/grafana | 1.3% of 755 | 6.1% of 314 | 7.3% of 123 |
-| kubernetes/kubernetes | 0.6% of 472 | 3.1% of 163 | 9.6% of 83 |
+| vercel/next.js | 0.2% of 424 | 3.4% of 233 | 8.1% of 111 |
+| grafana/grafana | 1.3% of 760 | 6.1% of 310 | 7.4% of 122 |
+| kubernetes/kubernetes | 0.8% of 476 | 3.1% of 163 | 8.9% of 79 |
 | getsentry/sentry | 6.9% of 535 | 21.9% of 228 | 44.2% of 43 |
 
 The final level also counts triggers, which can only raise it:
@@ -50,18 +50,18 @@ The final level also counts triggers, which can only raise it:
 | Share that proved risky | Low | Medium | High |
 |---|--:|--:|--:|
 | cli/cli | 1.8% of 332 | 2.0% of 50 | 9.8% of 184 |
-| vercel/next.js | 0.3% of 380 | 2.9% of 242 | 6.8% of 146 |
-| grafana/grafana | 1.4% of 628 | 5.4% of 349 | 4.7% of 215 |
-| kubernetes/kubernetes | 0.7% of 458 | 3.0% of 168 | 8.7% of 92 |
+| vercel/next.js | 0.3% of 383 | 2.9% of 239 | 6.8% of 146 |
+| grafana/grafana | 1.4% of 633 | 5.5% of 345 | 4.7% of 214 |
+| kubernetes/kubernetes | 0.9% of 462 | 3.0% of 168 | 8.0% of 88 |
 | getsentry/sentry | 8.0% of 450 | 20.0% of 240 | 19.0% of 116 |
 
 Medium and high are about level in Grafana and Sentry. Pull requests that are
 high only because of a trigger proved risky 4.4% of the time (367 of them),
-against 13.5% for those that score 50 or more (386). That does not make the
+against 13.4% for those that score 50 or more (381). That does not make the
 triggers wrong. They guard against things a revert or a quick fix rarely shows,
 such as a weakened CI workflow.
 
-Of the 203 risky pull requests, 148 (73%) were rated medium or high. The rest
+Of the 203 risky pull requests, 147 (72%) were rated medium or high. The rest
 are covered under "Risky pull requests rated low".
 
 ## Other thresholds
@@ -70,15 +70,15 @@ Score alone, all five repositories together:
 
 | Medium at | High at | Low / medium / high | Risky in each | Risky ones at medium or above | At high |
 |--:|--:|---|---|--:|--:|
-| 10 | 50 | 50% / 41% / 10% | 1.9% / 6.8% / 13.5% | 81% | 26% |
-| 15 | 50 | 59% / 32% / 10% | 2.2% / 7.7% / 13.5% | 74% | 26% |
-| **20** | **50** | **66% / 25% / 10%** | **2.3% / 8.8% / 13.5%** | **69%** | **26%** |
-| 25 | 50 | 73% / 17% / 10% | 2.7% / 10.3% / 13.5% | 61% | 26% |
-| 30 | 50 | 76% / 14% / 10% | 3.0% / 10.4% / 13.5% | 55% | 26% |
-| 20 | 40 | 66% / 19% / 15% | 2.3% / 8.5% / 12.2% | 69% | 37% |
-| 20 | 60 | 66% / 28% / 7% | 2.3% / 9.0% / 14.9% | 69% | 20% |
+| 10 | 50 | 50% / 41% / 9% | 2.0% / 6.8% / 13.4% | 80% | 25% |
+| 15 | 50 | 59% / 31% / 9% | 2.2% / 7.8% / 13.4% | 74% | 25% |
+| **20** | **50** | **66% / 25% / 9%** | **2.4% / 8.9% / 13.4%** | **69%** | **25%** |
+| 25 | 50 | 74% / 17% / 9% | 2.7% / 10.4% / 13.4% | 60% | 25% |
+| 30 | 50 | 77% / 14% / 9% | 3.0% / 10.5% / 13.4% | 54% | 25% |
+| 20 | 40 | 66% / 19% / 15% | 2.4% / 8.5% / 12.3% | 69% | 36% |
+| 20 | 60 | 66% / 27% / 7% | 2.4% / 8.9% / 15.0% | 69% | 20% |
 
-Medium at 10 would catch 12 points more of the risky ones, and would move
+Medium at 10 would catch 11 points more of the risky ones, and would move
 another 16% of all pull requests out of low. High at 40 would catch 11 points
 more at high for another 5% of pull requests. Both are reasonable for a team
 that wants a stricter setting. Neither is clearly better as a default.
@@ -87,17 +87,17 @@ that wants a stricter setting. Neither is clearly better as a default.
 
 - **Size does nearly all the work.** Take one risky and one other pull request
   at random: the full score ranks the risky one higher 74% of the time, and the
-  number of changed lines alone also does so 74% of the time. 50% is chance.
+  number of changed lines alone does so 73% of the time. 50% is chance.
 - **The test signal does not separate risk.** Changes that got 0, 5 and 15
-  points for it proved risky 5.0%, 4.1% and 6.5% of the time.
+  points for it proved risky 5.0%, 4.1% and 6.0% of the time.
 - **Finer size bands would not help.** The share that proved risky was 7.0% at
-  201 to 350 lines and 6.9% at 351 to 500. It was 12.7% both at 501 to 1,000
+  201 to 350 lines and 6.9% at 351 to 500. It was 12.8% both at 501 to 1,000
   lines and above that, so the last band's extra 15 points have no support here
   either.
 
 ## Risky pull requests rated low
 
-55 of the 203: 36 in Sentry, 9 in Grafana, 6 in cli/cli, 3 in Kubernetes and 1
+56 of the 203: 36 in Sentry, 9 in Grafana, 6 in cli/cli, 4 in Kubernetes and 1
 in Next.js. I went through the title and
 opening lines of every follow-up, not the code. They fall into these groups:
 
@@ -111,7 +111,7 @@ opening lines of every follow-up, not the code. They fall into these groups:
   #142856 led to failed Pod creation, Next.js #100827 to a crash, and Sentry
   #131131 left dropped database connections in use. No size threshold
   finds these.
-- **Follow-up on a small change (41).** Mostly wording, layout, metrics and edge
+- **Follow-up on a small change (42).** Mostly wording, layout, metrics and edge
   cases, in changes of a few files.
 
 ## Known cases from our own repository
