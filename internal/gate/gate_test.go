@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -126,7 +127,7 @@ func TestEvaluationTakesEveryInput(t *testing.T) {
 		Repo: "dir", Base: "tip", Parent: "parent", Head: "head", FromMergeBase: true,
 		OrgPolicyPath: "org.yaml", AstGrep: "sg", ToolVersion: "v1",
 	}
-	if got != want {
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("evaluation = %+v, want %+v", got, want)
 	}
 }
