@@ -21,11 +21,14 @@ const module = "github.com/zendern/priskinator/"
 
 // allowed lists, for each package in the module, the module packages it may
 // import outside its tests (ADR 0022). The layers depend in one direction:
-// cmd -> engine and report -> the core -> nothing. A package missing from this
+// cmd -> gate -> engine and report -> the core -> nothing. A package missing from this
 // table fails the test, so a new package must be placed in a layer, and
 // widening an entry needs the ADR that allows it.
 var allowed = map[string][]string{
-	"cmd/priskinator": {"internal/engine", "internal/report"},
+	"cmd/priskinator": {"internal/engine", "internal/gate", "internal/report"},
+
+	// The gate connects the engine and report to the adapters (ADR 0022).
+	"internal/gate": {"internal/engine", "internal/forge/github", "internal/report", "internal/verdict"},
 
 	"internal/engine": {"internal/changeset", "internal/content", "internal/policy", "internal/scoring", "internal/triggers", "internal/verdict"},
 	"internal/report": {"internal/policy", "internal/scoring", "internal/verdict"},
@@ -166,7 +169,7 @@ func TestCheckFindsViolations(t *testing.T) {
 		{ImportPath: module + "internal/policy", Deps: []string{"net/netip", "net/url", "github.com/google/go-github/v70/github"}},
 		{ImportPath: module + "internal/engine", Deps: []string{module + "internal/evidence", "net"}},
 		{ImportPath: module + "internal/forge/github", Imports: []string{module + "internal/verdict"}, Deps: []string{"net/http"}},
-		{ImportPath: module + "internal/gate", Imports: []string{module + "internal/engine"}},
+		{ImportPath: module + "internal/unplaced", Imports: []string{module + "internal/engine"}},
 		{ImportPath: "golang.org/x/text/language", Imports: []string{module + "internal/policy"}},
 	}
 	want := []string{
@@ -175,7 +178,7 @@ func TestCheckFindsViolations(t *testing.T) {
 		"internal/policy depends on github.com/google/go-github/v70/github, but it must stay offline and adapter-free (ADR 0011, ADR 0022)",
 		"internal/engine depends on " + module + "internal/evidence, but it must stay offline and adapter-free (ADR 0011, ADR 0022)",
 		"internal/engine depends on net, but it must stay offline and adapter-free (ADR 0011, ADR 0022)",
-		"internal/gate is in no layer: add it to allowed in internal/arch (ADR 0022)",
+		"internal/unplaced is in no layer: add it to allowed in internal/arch (ADR 0022)",
 	}
 	if got := check(pkgs); !slices.Equal(got, want) {
 		t.Errorf("check =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
