@@ -75,7 +75,8 @@ Every JSON verdict starts with `"schema": "priskinator.verdict/v1"` and the
 priskinator version that computed it. A computed verdict also has the base and
 head commit IDs and `policy`: `sha256`, a hash of the effective policy, plus
 `org_sha256` and `repo_sha256`, hashes of the org baseline and the base's repo
-policy files when they exist. A failed verdict has only the inputs known
+policy files when they exist. When the change was measured from the merge base,
+as for a pull request, `merge_base_sha` names it. A failed verdict has only the inputs known
 before it failed. Together they tie a stored verdict to its inputs: the same
 inputs give byte-identical output. The format is described by the JSON Schema
 in `internal/report/verdict.v1.schema.json`, which rejects unknown fields, so

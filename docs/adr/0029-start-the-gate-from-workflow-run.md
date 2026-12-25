@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted; amended by 0038
 date: 2026-12-24
 decision-makers: Nathan Zender
 ---
@@ -40,6 +40,8 @@ This replaces the first two rows of ADR 0017's table. The other rows stand.
 | Need | Trigger | Ref the privileged run uses |
 |---|---|---|
 | PR opened, pushed, retargeted, labeled, or marked ready; review submitted or dismissed | A signal workflow on `pull_request` and `pull_request_review`, with no permissions, then `workflow_run` | Default branch |
+
+Amended by ADR 0038: a stacked pull request counts as a PR into its stack's base. The original text is kept below for history.
 
 Rules for the two workflows:
 

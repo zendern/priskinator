@@ -24,6 +24,41 @@ func ResolveCommit(ctx context.Context, dir, rev string, opts Options) (string, 
 	return strings.TrimSpace(string(out)), nil
 }
 
+// MergeBase returns the full ID of the commit where head's history left
+// base's, so the diff from it to head is only what head changed. base and head
+// are full commit IDs. When the history doesn't give exactly one such commit it
+// returns an error, because measuring from the wrong one could hide part of the
+// change. That covers a head that shares no history with base, one crafted to
+// have several merge bases, and a shallow clone, which may lack the right one.
+func MergeBase(ctx context.Context, dir, base, head string, opts Options) (string, error) {
+	g, err := newGit(ctx, dir, opts)
+	if err != nil {
+		return "", err
+	}
+	for _, rev := range []string{base, head} {
+		if err := g.verifyCommit(ctx, rev); err != nil {
+			return "", err
+		}
+	}
+	shallow, err := g.run(ctx, nil, "rev-parse", "--is-shallow-repository")
+	if err != nil {
+		return "", fmt.Errorf("check for a shallow clone: %w", err)
+	}
+	if strings.TrimSpace(string(shallow)) != "false" {
+		return "", errors.New("the repository is a shallow clone, so the merge base can't be trusted; fetch the full history")
+	}
+	// git exits 1 when there is no merge base, which run reports as an error.
+	out, err := g.run(ctx, nil, "merge-base", "--all", base, head)
+	if err != nil {
+		return "", fmt.Errorf("merge base of %s and %s: %w", base, head, err)
+	}
+	found := strings.Fields(string(out))
+	if len(found) != 1 {
+		return "", fmt.Errorf("%s and %s have %d merge bases, want 1; rebase the change onto its base", base, head, len(found))
+	}
+	return found[0], nil
+}
+
 // ErrNotRegular is returned for a path that exists at a commit but is not a
 // regular file, such as a symlink, a submodule, or a directory.
 var ErrNotRegular = errors.New("not a regular file")

@@ -228,3 +228,13 @@ func TestMarkdownNotCheckedSection(t *testing.T) {
 		t.Errorf("MarkdownText() = %q, want the rule listed with its escaped description", got)
 	}
 }
+
+func TestTitle(t *testing.T) {
+	v := verdict.Verdict{Risk: "medium", HumanReview: verdict.HumanReviewOptional, Evaluation: verdict.EvaluationDegraded}
+	if got, want := Title(v), "medium risk, human review optional"; got != want {
+		t.Errorf("Title = %q, want %q", got, want)
+	}
+	if got, want := Title(verdict.Failed(errors.New("x"))), "evaluation failed, human review required"; got != want {
+		t.Errorf("Title = %q, want %q", got, want)
+	}
+}

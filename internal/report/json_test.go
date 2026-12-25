@@ -61,6 +61,12 @@ func TestJSONMatchesSchema(t *testing.T) {
 	orgOnly := verdict.Failed(errors.New("org baseline: invalid"))
 	orgOnly.Inputs = verdict.Inputs{ToolVersion: "dev", Base: strings.Repeat("a", 40), Head: strings.Repeat("b", 40), OrgPolicySHA256: strings.Repeat("d", 64)}
 
+	merged := fullVerdict()
+	merged.Inputs.MergeBase = strings.Repeat("e", 40)
+	if got := jsonOf(t, merged); !strings.Contains(got, `"merge_base_sha": "`+merged.Inputs.MergeBase+`"`) {
+		t.Errorf("JSON = %s, want the merge base", got)
+	}
+
 	ok := fullVerdict()
 	ok.Evaluation, ok.Error = verdict.EvaluationOK, ""
 	ok.Score.Thresholds = nil
@@ -71,6 +77,7 @@ func TestJSONMatchesSchema(t *testing.T) {
 		"failed":   verdict.Failed(errors.New("git failed")),
 		"partial":  partial,
 		"org only": orgOnly,
+		"merged":   merged,
 	} {
 		if err := validate(t, s, jsonOf(t, v)); err != nil {
 			t.Errorf("%s: %v", name, err)
@@ -160,7 +167,7 @@ func TestJSONFields(t *testing.T) {
 			t.Errorf("JSON = %s\nwant %q", got, want)
 		}
 	}
-	for _, absent := range []string{"base_sha", "head_sha", "policy", "score", "error", "change_class", "descriptions"} {
+	for _, absent := range []string{"base_sha", "merge_base_sha", "head_sha", "policy", "score", "error", "change_class", "descriptions"} {
 		if strings.Contains(got, `"`+absent+`"`) {
 			t.Errorf("JSON = %s\nwant no %q when unknown or empty", got, absent)
 		}

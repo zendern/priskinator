@@ -1,0 +1,66 @@
+[
+  {
+    "number": 173,
+    "state": "open",
+    "title": "feat(policy): rate changes that only edit inert comments lower",
+    "body": "## Link to Issue or Message thread",
+    "created_at": "2026-12-24T20:17:14Z",
+    "updated_at": "2026-12-24T20:26:13Z",
+    "closed_at": null,
+    "merged_at": null,
+    "merge_commit_sha": null,
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/group1-engine-hardening-v4q3un-comment-only",
+      "sha": "670a65252a9fc109b433ca4f8fd7276c9450c575",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "97a202a3e438c5152724871604e89f83b7ed050d",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  },
+  {
+    "number": 174,
+    "state": "open",
+    "title": "feat(evidence): add the evaluation record and a filesystem sink",
+    "body": "<!-- claude-projects-attribution: {\"github_login\":\"zendern\"} -->",
+    "created_at": "2026-12-24T20:19:24Z",
+    "updated_at": "2026-12-24T20:34:54Z",
+    "closed_at": null,
+    "merged_at": null,
+    "merge_commit_sha": "83141faf7731994d0976b2f4914d67d90194f039",
+    "draft": false,
+    "user": {
+      "login": "zendern",
+      "id": 1099906,
+      "type": "User"
+    },
+    "labels": [],
+    "head": {
+      "ref": "claude/project-thread-4row9a",
+      "sha": "6156464d98f399dc2cfb9f521347bab1cfad7ea2",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "sha": "b6d394433a43417ea6d2dab825a9cdd2a8dfa051",
+      "repo": {
+        "full_name": "zendern/priskinator"
+      }
+    }
+  }
+]
