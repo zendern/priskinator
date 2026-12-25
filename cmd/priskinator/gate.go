@@ -11,12 +11,14 @@ import (
 	"github.com/zendern/priskinator/internal/report"
 )
 
-const gateUsage = `usage: priskinator gate --repository <owner/name> --head-sha <commit> [flags]
+const gateUsage = `usage: priskinator gate --repository <owner/name> --pr <number> [flags]
+       priskinator gate --repository <owner/name> --head-sha <commit> [flags]
        priskinator gate --github-event [flags]
 
 Finds the open pull requests that target the repository's default branch, on
-their own or through a stack, and whose head is the commit. It evaluates the change against the default branch's current policy and
-prints the verdict. It reads GitHub with the token in GH_TOKEN or GITHUB_TOKEN,
+their own or through a stack, and whose head is the commit. It evaluates the
+change against the default branch's current policy and prints the verdict. --pr
+takes the commit from that pull request, as it is on GitHub now. It reads GitHub with the token in GH_TOKEN or GITHUB_TOKEN,
 and git from a full clone that has both commits, or with --fetch from commits
 it downloads itself.
 
@@ -42,6 +44,7 @@ func runGate(args []string, stdout, stderr io.Writer) int {
 	var pub gate.Publish
 	var format, mode string
 	var fromEvent bool
+	var pr int
 	fs := flag.NewFlagSet("gate", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.Usage = func() {
@@ -49,8 +52,9 @@ func runGate(args []string, stdout, stderr io.Writer) int {
 		fs.PrintDefaults()
 	}
 	fs.StringVar(&req.Repository, "repository", "", "GitHub repository, as owner/name")
+	fs.IntVar(&pr, "pr", 0, "number of the pull request to gate, instead of --head-sha")
 	fs.StringVar(&req.HeadSHA, "head-sha", "", "full ID of the head commit to gate")
-	fs.BoolVar(&fromEvent, "github-event", false, "take the repository and commits from the GitHub Actions event instead of --repository and --head-sha")
+	fs.BoolVar(&fromEvent, "github-event", false, "take the repository and commits from the GitHub Actions event instead of --repository and --pr or --head-sha")
 	fs.StringVar(&req.Dir, "repo", ".", "path to the git repository")
 	fs.BoolVar(&req.Fetch, "fetch", false, "download both commits from GitHub into a temporary repository instead of reading --repo")
 	fs.StringVar(&req.OrgPolicyPath, "org-policy", "", "org baseline policy file")
@@ -66,8 +70,8 @@ func runGate(args []string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 	f, ok := report.ParseFormat(format)
-	named := req.Repository != "" || req.HeadSHA != ""
-	complete := req.Repository != "" && req.HeadSHA != ""
+	named := req.Repository != "" || req.HeadSHA != "" || pr != 0
+	complete := req.Repository != "" && pr >= 0 && (pr > 0) != (req.HeadSHA != "")
 	if fs.NArg() > 0 || !ok || fromEvent == named || named != complete {
 		fs.Usage()
 		return exitUsage
@@ -82,6 +86,14 @@ func runGate(args []string, stdout, stderr io.Writer) int {
 	}
 
 	ctx := context.Background()
+	if pr > 0 {
+		head, err := gate.PullHead(ctx, req, pr)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "gate: %v\n", err)
+			return exitError
+		}
+		req.HeadSHA = head
+	}
 	heads := []string{req.HeadSHA}
 	if fromEvent {
 		req.Repository = os.Getenv("GITHUB_REPOSITORY")

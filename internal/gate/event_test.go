@@ -85,3 +85,17 @@ func TestHeads(t *testing.T) {
 		t.Error("Heads accepted a bad repository")
 	}
 }
+
+func TestPullHead(t *testing.T) {
+	req := Request{Repository: "o/r", Getenv: func(string) string { return "" }, Transport: replies{"/repos/o/r/pulls/7": pull(7, "trunk", "aaa")}}
+	if got, err := PullHead(t.Context(), req, 7); err != nil || got != "aaa" {
+		t.Errorf("PullHead = %q, %v, want aaa", got, err)
+	}
+	if got, err := PullHead(t.Context(), req, 8); err == nil || got != "" || !strings.Contains(err.Error(), "pull request o/r#8") {
+		t.Errorf("PullHead = %q, %v, want an error naming the pull request", got, err)
+	}
+	req.Repository = "nowhere"
+	if _, err := PullHead(t.Context(), req, 7); err == nil {
+		t.Error("no error for a bad repository name")
+	}
+}
