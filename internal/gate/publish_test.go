@@ -28,6 +28,7 @@ func (f *fakeForge) publish(r *http.Request) *http.Response {
 		"GET sts.example/sts/exchange":             {"Bearer proof", `{"token":"minted"}`, http.StatusOK},
 		"POST api.github.com/repos/o/r/check-runs": {"Bearer minted", `{"id":1,"app":{"slug":"gate"}}`, http.StatusCreated},
 		"POST " + comments7:                        {"Bearer minted", `{}`, http.StatusCreated},
+		"POST " + labels7:                          {"Bearer minted", `[]`, http.StatusCreated},
 		"DELETE api.github.com/installation/token": {"Bearer minted", ``, http.StatusNoContent},
 	}
 	want, ok := known[call]
@@ -40,7 +41,7 @@ func (f *fakeForge) publish(r *http.Request) *http.Response {
 			return answer(r, http.StatusBadRequest, `{}`)
 		}
 		f.comment = string(data)
-	} else if r.Method == http.MethodPost {
+	} else if r.Method == http.MethodPost && call != "POST "+labels7 {
 		if err := json.NewDecoder(r.Body).Decode(&f.check); err != nil {
 			return answer(r, http.StatusBadRequest, `{}`)
 		}
@@ -50,6 +51,7 @@ func (f *fakeForge) publish(r *http.Request) *http.Response {
 
 const (
 	comments7 = "api.github.com/repos/o/r/issues/7/comments"
+	labels7   = "api.github.com/repos/o/r/issues/7/labels"
 	posted    = "POST api.github.com/repos/o/r/check-runs"
 	revoked   = "DELETE api.github.com/installation/token"
 )
@@ -73,8 +75,8 @@ func TestRunPostsTheCheck(t *testing.T) {
 	if err != nil || res.Posted != "pending" || res.Superseded {
 		t.Fatalf("Run = %+v, %v, want a pending check posted", res, err)
 	}
-	if n := len(f.calls); n != 5 || f.calls[2] != posted || f.calls[3] != "POST "+comments7 || f.calls[4] != revoked {
-		t.Errorf("calls = %q, want the exchange, the check, the comment and then the token revoked", f.calls)
+	if n := len(f.calls); n != 6 || f.calls[2] != posted || f.calls[3] != "POST "+labels7 || f.calls[4] != "POST "+comments7 || f.calls[5] != revoked {
+		t.Errorf("calls = %q, want the exchange, the check, the label, the comment and then the token revoked", f.calls)
 	}
 	if f.check.Name != "risk" || f.check.HeadSHA != req.HeadSHA || f.check.Status != "in_progress" ||
 		f.check.Output.Title != "low risk, human review required (enforcing)" || !strings.Contains(f.check.Output.Summary, "**Reviewers:**") {

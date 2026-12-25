@@ -131,6 +131,16 @@ func TestTimelineLabels(t *testing.T) {
 	}
 }
 
+func TestTimelineTeamRequest(t *testing.T) {
+	c := newClient(t, Options{}, func(*http.Request) *http.Response {
+		return response(http.StatusOK, `[{"event":"review_requested","requested_team":{"slug":"security"}}]`)
+	})
+	got, err := c.Timeline(t.Context(), repo, 7)
+	if want := []Event{{Kind: "review_requested", Team: "security"}}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("Timeline = %+v, %v, want %+v", got, err, want)
+	}
+}
+
 func TestReadErrorsNameThePullRequest(t *testing.T) {
 	c := newClient(t, Options{}, func(*http.Request) *http.Response {
 		return response(http.StatusNotFound, `{"message":"Not Found"}`)
