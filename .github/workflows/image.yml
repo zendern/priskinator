@@ -34,7 +34,10 @@ concurrency:
 jobs:
   build:
     name: build image
-    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
+    # A fork's pull request gets no secrets, so it can't pull the base images.
+    if: >-
+      ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft
+      && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 10
     permissions:
@@ -45,6 +48,11 @@ jobs:
           persist-credentials: false
           # The check evaluates this pull request, which needs the history.
           fetch-depth: "0"
+      - name: Log in to Docker Hardened Images
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: docker login dhi.io --username "$DOCKERHUB_USERNAME" --password-stdin <<<"$DOCKERHUB_TOKEN"
       - run: docker build --build-arg "VERSION=$GITHUB_SHA" --tag priskinator .
       - env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -70,6 +78,11 @@ jobs:
           # The check evaluates the commit pushed against its parent.
           fetch-depth: "0"
       # Check the image for this machine before publishing anything.
+      - name: Log in to Docker Hardened Images
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: docker login dhi.io --username "$DOCKERHUB_USERNAME" --password-stdin <<<"$DOCKERHUB_TOKEN"
       - run: docker build --build-arg "VERSION=$GITHUB_SHA" --tag priskinator .
       - run: scripts/check-image.sh priskinator "$(git rev-parse HEAD^)" "$(git rev-parse HEAD)"
       - name: Build for both platforms and push

@@ -6,7 +6,7 @@
 
 # Always the builder's own platform: Go cross-compiles, so building for another
 # one needs no emulation.
-FROM --platform=$BUILDPLATFORM golang:1.27.5-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50 AS build
+FROM --platform=$BUILDPLATFORM dhi.io/golang:1.27.5-debian13-dev@sha256:d6297847c2090ed587eb7f43e24042501d2cd30bf2b246bd4be7abec81d1e709 AS build
 ARG TARGETARCH
 ARG VERSION=dev
 WORKDIR /src
@@ -18,8 +18,9 @@ COPY cmd cmd
 COPY internal internal
 RUN CGO_ENABLED=0 GOARCH="$TARGETARCH" go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o /out/priskinator ./cmd/priskinator
 
-# Debian with git and CA certificates. ast-grep needs glibc, so not Alpine.
-FROM buildpack-deps:trixie-scm@sha256:89616a31658cb4824ce7265ae639c9240d91662ac28a88538e644b5ae277e02f
+# Docker's hardened git image: git, CA certificates and glibc, which ast-grep
+# needs, with no shell or package manager.
+FROM dhi.io/git:2.47.3-debian13@sha256:38a20eee7fb144fdeac241bc909eb6333e9152761f7f6a3d96119caa0bcd6de9
 COPY --from=build /out/ /usr/local/bin/
 # The user that GitHub-hosted runners run as. The job's files belong to it, so any
 # other non-root user could not write the job summary or a step output.
