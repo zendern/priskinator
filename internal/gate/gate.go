@@ -91,16 +91,10 @@ var commitID = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 // An error means the verdict was not written or not posted, so the caller must
 // not report success.
 func Run(ctx context.Context, w io.Writer, req Request) (Result, error) {
-	repo, err := github.ParseRepo(req.Repository)
-	if err != nil {
-		return Result{}, err
-	}
 	if !commitID.MatchString(req.HeadSHA) {
 		return Result{}, fmt.Errorf("head %q is not a full commit ID", req.HeadSHA)
 	}
-	client, err := github.New(github.Options{
-		Token: github.TokenFromEnv(req.Getenv), MaxWait: maxWait, Transport: req.Transport,
-	})
+	repo, client, err := reader(req)
 	if err != nil {
 		return Result{}, err
 	}
@@ -150,6 +144,18 @@ func Run(ctx context.Context, w io.Writer, req Request) (Result, error) {
 		return res, fmt.Errorf("write verdict: %w", err)
 	}
 	return res, nil
+}
+
+// reader returns req's repository and the client the gate reads it with.
+func reader(req Request) (github.Repo, *github.Client, error) {
+	repo, err := github.ParseRepo(req.Repository)
+	if err != nil {
+		return github.Repo{}, nil, err
+	}
+	client, err := github.New(github.Options{
+		Token: github.TokenFromEnv(req.Getenv), MaxWait: maxWait, Transport: req.Transport,
+	})
+	return repo, client, err
 }
 
 // evaluate rates req's change against tip, downloading both commits first when

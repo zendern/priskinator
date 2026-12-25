@@ -12,12 +12,19 @@ import (
 )
 
 const gateUsage = `usage: priskinator gate --repository <owner/name> --head-sha <commit> [flags]
+       priskinator gate --github-event [flags]
 
 Finds the open pull requests into the repository's default branch whose head is
 the commit, evaluates the change against the default branch's current policy and
 prints the verdict. It reads GitHub with the token in GH_TOKEN or GITHUB_TOKEN,
 and git from a full clone that has both commits, or with --fetch from commits
 it downloads itself.
+
+With --github-event it runs as a GitHub Actions step: the repository comes from
+the job, and the commits from the event that started it. That is the commit a
+workflow_run event is for, the pull request a "/priskinator rerun" or
+"/priskinator evaluate" comment from someone with write access is on, or every
+open pull request after a push to the default branch.
 
 With --mode it also posts the verdict as a check run, with a token it gets from
 the token broker for the job's GitHub OIDC token. Set these flags in the caller
@@ -32,14 +39,16 @@ func runGate(args []string, stdout, stderr io.Writer) int {
 	req := gate.Request{ToolVersion: version, Getenv: os.Getenv}
 	var pub gate.Publish
 	var format, mode string
+	var fromEvent bool
 	fs := flag.NewFlagSet("gate", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.Usage = func() {
 		_, _ = fmt.Fprint(stderr, gateUsage)
 		fs.PrintDefaults()
 	}
-	fs.StringVar(&req.Repository, "repository", "", "GitHub repository, as owner/name (required)")
-	fs.StringVar(&req.HeadSHA, "head-sha", "", "full ID of the head commit to gate (required)")
+	fs.StringVar(&req.Repository, "repository", "", "GitHub repository, as owner/name")
+	fs.StringVar(&req.HeadSHA, "head-sha", "", "full ID of the head commit to gate")
+	fs.BoolVar(&fromEvent, "github-event", false, "take the repository and commits from the GitHub Actions event instead of --repository and --head-sha")
 	fs.StringVar(&req.Dir, "repo", ".", "path to the git repository")
 	fs.BoolVar(&req.Fetch, "fetch", false, "download both commits from GitHub into a temporary repository instead of reading --repo")
 	fs.StringVar(&req.OrgPolicyPath, "org-policy", "", "org baseline policy file")
@@ -55,7 +64,9 @@ func runGate(args []string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 	f, ok := report.ParseFormat(format)
-	if fs.NArg() > 0 || req.Repository == "" || req.HeadSHA == "" || !ok {
+	named := req.Repository != "" || req.HeadSHA != ""
+	complete := req.Repository != "" && req.HeadSHA != ""
+	if fs.NArg() > 0 || !ok || fromEvent == named || named != complete {
 		fs.Usage()
 		return exitUsage
 	}
@@ -68,7 +79,39 @@ func runGate(args []string, stdout, stderr io.Writer) int {
 		req.Publish = &pub
 	}
 
-	res, err := gate.Run(context.Background(), stdout, req)
+	ctx := context.Background()
+	heads := []string{req.HeadSHA}
+	if fromEvent {
+		req.Repository = os.Getenv("GITHUB_REPOSITORY")
+		payload, err := os.ReadFile(os.Getenv("GITHUB_EVENT_PATH")) //nolint:gosec // G703: the Actions runner sets the path
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "gate: read the event: %v\n", err)
+			return exitError
+		}
+		var note string
+		heads, note, err = gate.Heads(ctx, req, gate.Event{Name: os.Getenv("GITHUB_EVENT_NAME"), Payload: payload})
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "gate: %v\n", err)
+			return exitError
+		}
+		if len(heads) == 0 {
+			_, _ = fmt.Fprintf(stderr, "nothing to gate: %s\n", note)
+		}
+	}
+	// One commit's failure doesn't keep the others from being gated.
+	code := exitOK
+	for _, head := range heads {
+		req.HeadSHA = head
+		if gateHead(ctx, req, stdout, stderr) != exitOK {
+			code = exitError
+		}
+	}
+	return code
+}
+
+// gateHead runs the gate for one commit and returns its exit code.
+func gateHead(ctx context.Context, req gate.Request, stdout, stderr io.Writer) int {
+	res, err := gate.Run(ctx, stdout, req)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "gate: %v\n", err)
 		return exitError
@@ -81,7 +124,7 @@ func runGate(args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stderr, "%s is no longer the head of an open pull request; posted nothing\n", req.HeadSHA)
 	}
 	if res.Posted != "" {
-		_, _ = fmt.Fprintf(stderr, "posted check %q: %s\n", pub.CheckName, res.Posted)
+		_, _ = fmt.Fprintf(stderr, "posted check %q: %s\n", req.Publish.CheckName, res.Posted)
 	}
 	if res.Verdict.EvaluationFailed() {
 		return exitError

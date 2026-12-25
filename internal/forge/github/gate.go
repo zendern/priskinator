@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/google/go-github/v94/github"
 )
@@ -55,6 +56,26 @@ func (c *Client) DefaultBranch(ctx context.Context, repo Repo) (Branch, error) {
 // that closes while the list is being read shifts the pages and can hide
 // another, which then gets no check until its next event.
 func (c *Client) OpenPulls(ctx context.Context, repo Repo, base, headSHA string) ([]PullRequest, error) {
+	return c.openPulls(ctx, repo, base, func(p PullRequest) bool { return p.HeadSHA == headSHA })
+}
+
+// OpenHeads returns the head commits of every open pull request into the
+// branch base, oldest pull request first, each commit once.
+func (c *Client) OpenHeads(ctx context.Context, repo Repo, base string) ([]string, error) {
+	pulls, err := c.openPulls(ctx, repo, base, func(PullRequest) bool { return true })
+	if err != nil {
+		return nil, err
+	}
+	var heads []string
+	for _, p := range pulls {
+		if !slices.Contains(heads, p.HeadSHA) {
+			heads = append(heads, p.HeadSHA)
+		}
+	}
+	return heads, nil
+}
+
+func (c *Client) openPulls(ctx context.Context, repo Repo, base string, keep func(PullRequest) bool) ([]PullRequest, error) {
 	var found []PullRequest
 	seen := map[int]bool{}
 	err := c.everyPage(ctx, func(page github.ListOptions) (*github.Response, bool, error) {
@@ -63,7 +84,7 @@ func (c *Client) OpenPulls(ctx context.Context, repo Repo, base, headSHA string)
 		})
 		for _, p := range pulls {
 			pull := pullRequest(p)
-			if p.GetState() != "open" || pull.BaseRef != base || pull.HeadSHA != headSHA || seen[pull.Number] {
+			if p.GetState() != "open" || pull.BaseRef != base || !keep(pull) || seen[pull.Number] {
 				continue
 			}
 			seen[pull.Number] = true
@@ -75,4 +96,19 @@ func (c *Client) OpenPulls(ctx context.Context, repo Repo, base, headSHA string)
 		return nil, fmt.Errorf("open pull requests in %s: %w", repo, err)
 	}
 	return found, nil
+}
+
+// CanWrite reports whether the account has write access to the repository or
+// more. GitHub answers "write" for the maintain role and "read" for triage.
+func (c *Client) CanWrite(ctx context.Context, repo Repo, login string) (bool, error) {
+	var level string
+	err := c.retry(ctx, func() error {
+		p, _, err := c.api.Repositories.GetPermissionLevel(ctx, repo.Owner, repo.Name, login)
+		level = p.GetPermission()
+		return err
+	})
+	if err != nil {
+		return false, fmt.Errorf("access of %s to %s: %w", login, repo, err)
+	}
+	return level == "admin" || level == "write", nil
 }
