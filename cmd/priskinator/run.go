@@ -17,8 +17,8 @@ Commands:
   version   Print the priskinator version
 
 Exit codes:
-  0  the command ran; for evaluate, a verdict was computed, whatever its risk, or gate
-     found no pull request to evaluate
+  0  the command ran; for evaluate and gate, a verdict was computed,
+     whatever its risk, or gate found no pull request to evaluate
   1  evaluation failed, and any verdict printed is an evaluation error;
      for simulate, nothing could be scored
   2  usage error
