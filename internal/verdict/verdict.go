@@ -231,7 +231,12 @@ func Evaluate(in Input) Verdict {
 	if in.Policy.ConfigErr != nil {
 		b.reason(policy.TriggerConfigInvalid, "", "repo policy ignored: "+in.Policy.ConfigErr.Error())
 	}
+	// An applied weakening is already merged and was called out by the PR
+	// that added it, so only the ones the baseline blocked are reasons here.
 	for _, w := range in.Policy.Weakenings {
+		if w.Applied {
+			continue
+		}
 		b.reason(policy.TriggerPolicyWeakeningAttempt, w.Path, w.Message)
 	}
 	if in.Head.Err != nil {
