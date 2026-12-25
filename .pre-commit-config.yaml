@@ -139,7 +139,9 @@ repos:
         types: [shell]
         priority: checks
       # Trivy checks for misconfigurations only, with the rules built into the
-      # pinned binary, so a run downloads and reports nothing.
+      # pinned binary, so a run downloads and reports nothing. It skips the
+      # content rules' test fixtures, such as the G8 Dockerfiles, which are
+      # inputs to parse, never images to build.
       - id: hadolint
         name: hadolint
         entry: hadolint
@@ -148,7 +150,7 @@ repos:
         priority: checks
       - id: trivy
         name: trivy config
-        entry: trivy config --misconfig-scanners=dockerfile --ignorefile=.trivyignore.yaml --exit-code=1 --quiet --skip-check-update --skip-version-check --disable-telemetry .
+        entry: trivy config --misconfig-scanners=dockerfile --ignorefile=.trivyignore.yaml --exit-code=1 --quiet --skip-check-update --skip-version-check --disable-telemetry --skip-dirs=internal/content/testdata .
         language: system
         files: ^(Dockerfile|\.trivyignore\.yaml)$
         pass_filenames: false
