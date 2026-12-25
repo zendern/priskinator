@@ -7,7 +7,7 @@ Each file is one page of a list, or one pull request, repository or branch, cut 
 ```sh
 R=repos/zendern/priskinator
 gh api "$R/pulls?state=closed&sort=updated&direction=desc&per_page=10&page=1" | jq -f trim-pulls.jq > pulls-closed-page1.json
-gh api "$R/pulls?state=open&base=main&sort=created&direction=asc&per_page=2&page=1" | jq -f trim-pulls.jq > pulls-open-page1.json
+gh api "$R/pulls?state=open&sort=created&direction=asc&per_page=2&page=1" | jq -f trim-pulls.jq > pulls-open-page1.json
 gh api "$R" | jq '{full_name, default_branch}' > repo.json
 gh api "$R/branches/main" | jq '{name, commit: {sha: .commit.sha}}' > branch-main.json
 gh api "$R/pulls/98" | jq -f trim-pulls.jq > pull-98.json

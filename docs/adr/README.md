@@ -32,8 +32,9 @@ Decisions for priskinator, recorded per [ADR 0001](0001-record-architecture-deci
 | [0024](0024-version-the-verdict-json.md) | Version the verdict JSON and tie it to its inputs | accepted |
 | [0025](0025-org-allowlist-for-ai-providers.md) | Only the org baseline approves where AI assessment sends source code and which models run | accepted |
 | [0026](0026-run-content-rules-outside-the-verdict.md) | Run content rules with a pinned ast-grep, outside the verdict | accepted |
-| [0029](0029-start-the-gate-from-workflow-run.md) | Start the gate from `workflow_run`, not `pull_request_target`, and match GitHub's new OIDC subjects | accepted |
+| [0029](0029-start-the-gate-from-workflow-run.md) | Start the gate from `workflow_run`, not `pull_request_target`, and match GitHub's new OIDC subjects | accepted; amended by 0038 |
 | [0033](0033-the-gate-fetches-its-own-commits.md) | The gate downloads the commits itself, and its job can read pull requests | accepted |
+| [0038](0038-gate-every-pull-request-in-a-stack.md) | Gate every pull request in a stack, and rate each on its own changes | proposed |
 
 ## Open decisions
 

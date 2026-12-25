@@ -63,8 +63,8 @@ type Request struct {
 // Result is what one run decided.
 type Result struct {
 	// Pulls are the numbers of the pull requests the verdict is for. When it
-	// is empty the commit is not the head of an open pull request into the
-	// default branch: nothing was evaluated and Verdict is the zero value.
+	// is empty the commit is not the head of an open pull request that targets
+	// the default branch: nothing was evaluated and Verdict is the zero value.
 	Pulls []int
 	// Verdict is the engine's verdict, failed closed on any error.
 	Verdict verdict.Verdict
@@ -83,9 +83,11 @@ type Result struct {
 var commitID = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 
 // Run evaluates the pull requests whose head is req.HeadSHA and writes the
-// verdict to w. Pull requests into other branches are ignored, because a check
-// belongs to the commit: one earned against another branch would still count
-// after a retarget (ADR 0029).
+// verdict to w. Pull requests that target other branches are ignored, because a
+// check belongs to the commit: one earned against another branch would still
+// count after a retarget (ADR 0029). A stacked pull request targets the base of
+// its stack. It is evaluated with everything below it, so its check covers all
+// that merging it brings in (ADR 0038).
 //
 // With req.Publish it also posts the verdict as a check run, before writing it.
 // The token for that is fetched before the evaluation, so a run that can't post
@@ -199,7 +201,7 @@ func failed(err error, inputs verdict.Inputs) verdict.Verdict {
 
 // evaluation is the engine request for req's change against tip, the default
 // branch's current commit. Every pull request Run finds has the same head and
-// base, so one evaluation serves them all. The base is the branch's tip, not
+// target, so one evaluation serves them all. The base is the branch's tip, not
 // the commit recorded on the pull request, which can be older and hold an older
 // policy.
 func evaluation(req Request, tip string) engine.Request {

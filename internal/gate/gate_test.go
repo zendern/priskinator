@@ -72,6 +72,14 @@ func pull(number int, base, head string) string {
 // branched off, and returns a request to gate the change.
 func change(t *testing.T) (Request, *fakeForge) {
 	t.Helper()
+	req, f, _ := repoChange(t)
+	return req, f
+}
+
+// repoChange is change for a test that adds commits: it returns the repository
+// too.
+func repoChange(t *testing.T) (Request, *fakeForge, *testgit.Repo) {
+	t.Helper()
 	r := testgit.New(t)
 	r.Git("checkout", "-q", "-b", "change")
 	r.Write("notes.txt", "one\n")
@@ -83,7 +91,7 @@ func change(t *testing.T) (Request, *fakeForge) {
 	return Request{
 		Repository: "o/r", HeadSHA: head, Dir: r.Dir, ToolVersion: "v1", Format: report.JSON,
 		Getenv: func(string) string { return "" }, Transport: f,
-	}, f
+	}, f, r
 }
 
 func TestRunEvaluatesTheChange(t *testing.T) {
@@ -120,6 +128,31 @@ func TestEvaluationTakesEveryInput(t *testing.T) {
 	}
 	if got != want {
 		t.Errorf("evaluation = %+v, want %+v", got, want)
+	}
+}
+
+// GitHub holds every pull request in a stack to the checks of the stack's base,
+// so each one is gated, together with everything below it.
+func TestRunGatesAStackedPull(t *testing.T) {
+	req, f, r := repoChange(t)
+	below := req.HeadSHA
+	r.Git("checkout", "-q", "change")
+	r.Write("above.txt", "one\n")
+	req.HeadSHA = r.Commit("above")
+	stacked := func(base string) string {
+		return fmt.Sprintf(`{"number":8,"state":"open","base":{"ref":"change"},"head":{"sha":%q},"stack":{"base":{"ref":%q}}}`, req.HeadSHA, base)
+	}
+	f.pulls = "[" + pull(7, "trunk", below) + "," + stacked("trunk") + "]"
+	res, err := Run(t.Context(), io.Discard, req)
+	if err != nil || res.Verdict.EvaluationFailed() || !slices.Equal(res.Pulls, []int{8}) {
+		t.Fatalf("Run = %+v, %v, want a verdict for 8", res, err)
+	}
+	if in := res.Verdict.Inputs; in.Base != f.tip || in.MergeBase != r.Git("rev-parse", below+"^") {
+		t.Errorf("inputs = %+v, want the change measured from where the stack left trunk", in)
+	}
+	f.pulls = "[" + stacked("release") + "]"
+	if res, err := Run(t.Context(), io.Discard, req); err != nil || len(res.Pulls) != 0 {
+		t.Errorf("Run = %+v, %v, want nothing to gate for a stack on another branch", res, err)
 	}
 }
 
