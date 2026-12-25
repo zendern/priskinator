@@ -45,13 +45,13 @@ func lineRanges(lines []int) []string {
 	sorted := slices.Clone(lines)
 	slices.Sort(sorted)
 	var out []string
-	for i := 0; i < len(sorted); {
-		end := i
-		for end+1 < len(sorted) && sorted[end+1] <= sorted[end]+1 {
-			end++
+	start := 0
+	for i, line := range sorted {
+		if i+1 < len(sorted) && sorted[i+1] <= line+1 {
+			continue
 		}
-		out = append(out, strconv.Itoa(sorted[i])+","+strconv.Itoa(sorted[end]))
-		i = end + 1
+		out = append(out, strconv.Itoa(sorted[start])+","+strconv.Itoa(line))
+		start = i + 1
 	}
 	return out
 }
