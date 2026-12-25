@@ -3,6 +3,8 @@
 # Docs: https://gh.io/actions-lockfile
 version: 'v0.0.3'
 workflows:
+    '.github/workflows/action.yml':
+        - 'actions/checkout@v7.0.1'
     '.github/workflows/ci.yml':
         - 're-actors/alls-green@v1.3.0'
         - 'zendern/gha-shared@v4.0.0'
