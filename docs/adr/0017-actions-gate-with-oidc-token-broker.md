@@ -77,6 +77,8 @@ GitHub Actions was originally rejected because a PR can rewrite a `pull_request`
 
 ## Decision Outcome
 
+Amended by ADR 0029: the trigger is `pull_request` followed by `workflow_run` (A10), not `pull_request_target` (A8, D1). The original text is kept below for history.
+
 Chosen: **A8 + B4 + C3 + D1.** The gate runs in GitHub Actions on `pull_request_target` for every PR. It calls our action through a reusable workflow pinned by SHA. It gets short-lived, repository-scoped tokens from a configurable OIDC token broker (see Token providers) and posts the required check as the broker's App.
 
 ### Components
@@ -89,7 +91,7 @@ Chosen: **A8 + B4 + C3 + D1.** The gate runs in GitHub Actions on `pull_request_
 
 ### Triggers
 
-Amended by ADR 0029: public repositories need an Actions policy that allows `pull_request_target` for the caller, and the relay finds fork PRs by listing open PRs. The original text is kept below for history.
+Amended by ADR 0029: an unprivileged `pull_request` and `pull_request_review` workflow signals the gate, which runs on `workflow_run`; `pull_request_target` is not used. The original text is kept below for history.
 
 | Need | Trigger | Ref the run uses |
 |---|---|---|
@@ -117,7 +119,7 @@ When the check posts under a shared App identity (the public instance), any trus
 
 ### Trust policy (required claims)
 
-Amended by ADR 0029: `subject_pattern` uses GitHub's immutable-ID format where the repository has it. The original text is kept below for history.
+Amended by ADR 0029: `event_name` drops `pull_request_target`, and `subject_pattern` uses GitHub's immutable-ID format where the repository has it. The original text is kept below for history.
 
 ```yaml
 issuer: https://token.actions.githubusercontent.com
