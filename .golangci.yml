@@ -66,6 +66,12 @@ linters:
               desc: the core does not depend on the AI layer; verdict takes its result as data (ADR 0003, ADR 0008)
             - pkg: github.com/zendern/priskinator/internal/evidence
               desc: evidence records the core's results; the core does not write evidence (ADR 0009)
+            - pkg: github.com/zendern/priskinator/internal/broker
+              desc: the core holds no credentials and makes no network calls (ADR 0011, ADR 0017)
+            - pkg: github.com/zendern/priskinator/internal/fetch
+              desc: the core has no network dependencies; the gate downloads the commits first (ADR 0011, ADR 0033)
+            - pkg: github.com/zendern/priskinator/internal/gate
+              desc: the gate calls the engine, never the reverse (ADR 0022)
         # ADR 0022: the layers depend in one direction, cmd -> engine and
         # report -> core. The core packages never import the layers above them.
         core-layers:
@@ -119,6 +125,12 @@ linters:
               desc: report formats the verdict, which already holds the AI result (ADR 0022)
             - pkg: github.com/zendern/priskinator/internal/evidence
               desc: report renders for people; evidence records are written by internal/evidence (ADR 0022)
+            - pkg: github.com/zendern/priskinator/internal/broker
+              desc: report makes no network calls (ADR 0022)
+            - pkg: github.com/zendern/priskinator/internal/fetch
+              desc: report makes no network calls (ADR 0022)
+            - pkg: github.com/zendern/priskinator/internal/gate
+              desc: the gate calls report, never the reverse (ADR 0022)
         # ADR 0022: cmd parses flags, wires packages together and picks exit
         # codes. Evaluation goes through internal/engine and output through
         # internal/report, so the CLI and the gate can't drift apart. Tests may
@@ -142,8 +154,39 @@ linters:
               desc: cmd gets the simulation from internal/engine and renders it with internal/report (ADR 0032)
             - pkg: github.com/zendern/priskinator/internal/verdict
               desc: cmd gets the verdict from internal/engine and renders it with internal/report (ADR 0022)
-        # ADR 0005: only changeset (git) and content (ast-grep) run other
-        # programs, each with a scrubbed environment and fixed arguments.
+            - pkg: github.com/zendern/priskinator/internal/forge
+              desc: cmd does not talk to GitHub; call internal/gate (ADR 0022)
+            - pkg: github.com/zendern/priskinator/internal/ai
+              desc: cmd does not call the AI layer; call internal/gate (ADR 0022)
+            - pkg: github.com/zendern/priskinator/internal/evidence
+              desc: cmd does not write evidence; call internal/gate (ADR 0022)
+            - pkg: github.com/zendern/priskinator/internal/broker
+              desc: cmd does not get tokens; call internal/gate (ADR 0022)
+            - pkg: github.com/zendern/priskinator/internal/fetch
+              desc: cmd does not download commits; call internal/gate (ADR 0022, ADR 0033)
+        # ADR 0022: the gate connects the engine, report and the adapters. It
+        # evaluates only through the engine, so it can't decide anything the CLI
+        # would not.
+        gate:
+          files:
+            - "**/internal/gate/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/zendern/priskinator/internal/changeset
+              desc: the gate does not read git; call internal/engine (ADR 0022)
+            - pkg: github.com/zendern/priskinator/internal/content
+              desc: the gate does not run rules; call internal/engine (ADR 0022)
+            - pkg: github.com/zendern/priskinator/internal/policy
+              desc: the gate does not load or layer policy; call internal/engine (ADR 0022)
+            - pkg: github.com/zendern/priskinator/internal/scoring
+              desc: the gate does not score; call internal/engine (ADR 0022)
+            - pkg: github.com/zendern/priskinator/internal/triggers
+              desc: the gate does not evaluate triggers; call internal/engine (ADR 0022)
+            - pkg: github.com/google/go-github
+              desc: go-github stays inside internal/forge/github (ADR 0011)
+        # ADR 0005: only changeset (git), content (ast-grep) and fetch (git
+        # fetch, ADR 0033) run other programs, each with a scrubbed environment
+        # and fixed arguments.
         # internal/testgit runs git too, but only for tests: it builds scratch
         # repositories and the testgit rule below keeps it out of production.
         subprocess:
@@ -152,10 +195,11 @@ linters:
             - "!$test"
             - "!**/internal/changeset/**"
             - "!**/internal/content/**"
+            - "!**/internal/fetch/**"
             - "!**/internal/testgit/**"
           deny:
             - pkg: os/exec
-              desc: only internal/changeset and internal/content run subprocesses, with hardened settings; internal/testgit runs git for tests only (ADR 0005)
+              desc: only internal/changeset, internal/content and internal/fetch run subprocesses, with hardened settings; internal/testgit runs git for tests only (ADR 0005, ADR 0033)
         # internal/testgit builds scratch git repositories for tests. It runs
         # git with the test's settings, not the hardened ones in changeset, so
         # production code may not import it.

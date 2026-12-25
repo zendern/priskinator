@@ -1,5 +1,5 @@
 ---
-status: accepted; amended by 0029
+status: accepted; amended by 0029, 0033
 date: 2026-10-13
 decision-makers: Nathan Zender
 ---
@@ -141,6 +141,8 @@ permissions:
 - The action-only form (A9) uses a trust policy pinned to the caller file on the default branch (`workflow_ref`) instead, and is documented as the weaker option.
 
 ### Rules for the gate job
+
+Amended by ADR 0033: the gate job also gets `pull-requests: read`, and the action downloads the commits itself. The original text is kept below for history.
 
 - `permissions: {}` at workflow level. The gate job gets `id-token: write` and `contents: read` only.
 - PR content is read as data and never executed (ADR 0005): no package installs, no build tools, no repository scripts, no local actions, and `persist-credentials: false`.

@@ -39,7 +39,7 @@ type Options struct {
 	Transport http.RoundTripper
 }
 
-// Client reads pull requests from GitHub.
+// Client reads pull requests from GitHub and posts check runs.
 type Client struct {
 	api     *github.Client
 	maxWait time.Duration

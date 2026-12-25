@@ -21,11 +21,14 @@ const module = "github.com/zendern/priskinator/"
 
 // allowed lists, for each package in the module, the module packages it may
 // import outside its tests (ADR 0022). The layers depend in one direction:
-// cmd -> engine and report -> the core -> nothing. A package missing from this
+// cmd -> gate -> engine and report -> the core -> nothing. A package missing from this
 // table fails the test, so a new package must be placed in a layer, and
 // widening an entry needs the ADR that allows it.
 var allowed = map[string][]string{
-	"cmd/priskinator": {"internal/engine", "internal/report"},
+	"cmd/priskinator": {"internal/engine", "internal/gate", "internal/report"},
+
+	// The gate connects the engine and report to the adapters (ADR 0022).
+	"internal/gate": {"internal/broker", "internal/engine", "internal/fetch", "internal/forge/github", "internal/report", "internal/verdict"},
 
 	"internal/engine": {"internal/calibration", "internal/changeset", "internal/content", "internal/policy", "internal/scoring", "internal/triggers", "internal/verdict"},
 	"internal/report": {"internal/calibration", "internal/policy", "internal/scoring", "internal/verdict"},
@@ -42,7 +45,9 @@ var allowed = map[string][]string{
 
 	// Adapters take the core's types as data (ADR 0011).
 	"internal/ai":           {"internal/changeset", "internal/policy"},
+	"internal/broker":       {},
 	"internal/evidence":     {"internal/policy", "internal/verdict"},
+	"internal/fetch":        {},
 	"internal/forge/github": {"internal/changeset", "internal/policy", "internal/report", "internal/verdict"},
 
 	// Test harness and this package. internal/testgit is imported only by
@@ -67,6 +72,8 @@ var forbiddenOffline = []string{
 	"net", "net/http/", "net/http", "net/rpc", "net/smtp", "crypto/tls",
 	"github.com/google/go-github/",
 	module + "internal/forge", module + "internal/forge/",
+	module + "internal/broker", module + "internal/broker/",
+	module + "internal/fetch", module + "internal/fetch/",
 	module + "internal/ai", module + "internal/ai/",
 	module + "internal/evidence", module + "internal/evidence/",
 }
@@ -169,7 +176,7 @@ func TestCheckFindsViolations(t *testing.T) {
 		{ImportPath: module + "internal/policy", Deps: []string{"net/netip", "net/url", "github.com/google/go-github/v70/github"}},
 		{ImportPath: module + "internal/engine", Deps: []string{module + "internal/evidence", "net"}},
 		{ImportPath: module + "internal/forge/github", Imports: []string{module + "internal/verdict"}, Deps: []string{"net/http"}},
-		{ImportPath: module + "internal/gate", Imports: []string{module + "internal/engine"}},
+		{ImportPath: module + "internal/unplaced", Imports: []string{module + "internal/engine"}},
 		{ImportPath: "golang.org/x/text/language", Imports: []string{module + "internal/policy"}},
 	}
 	want := []string{
@@ -178,7 +185,7 @@ func TestCheckFindsViolations(t *testing.T) {
 		"internal/policy depends on github.com/google/go-github/v70/github, but it must stay offline and adapter-free (ADR 0011, ADR 0022)",
 		"internal/engine depends on " + module + "internal/evidence, but it must stay offline and adapter-free (ADR 0011, ADR 0022)",
 		"internal/engine depends on net, but it must stay offline and adapter-free (ADR 0011, ADR 0022)",
-		"internal/gate is in no layer: add it to allowed in internal/arch (ADR 0022)",
+		"internal/unplaced is in no layer: add it to allowed in internal/arch (ADR 0022)",
 	}
 	if got := check(pkgs); !slices.Equal(got, want) {
 		t.Errorf("check =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -201,6 +208,8 @@ func TestForbidden(t *testing.T) {
 		module + "internal/ai":         true,
 		module + "internal/ai/x":       true,
 		module + "internal/evidence":   true,
+		module + "internal/broker":     true,
+		module + "internal/fetch":      true,
 		"github.com/google/go-github/": true,
 	} {
 		if got := forbidden(dep); got != want {

@@ -136,6 +136,21 @@ repos:
         language: system
         types: [shell]
         priority: checks
+      # Trivy checks for misconfigurations only, with the rules built into the
+      # pinned binary, so a run downloads and reports nothing.
+      - id: hadolint
+        name: hadolint
+        entry: hadolint
+        language: system
+        types: [dockerfile]
+        priority: checks
+      - id: trivy
+        name: trivy config
+        entry: trivy config --misconfig-scanners=dockerfile --ignorefile=.trivyignore.yaml --exit-code=1 --quiet --skip-check-update --skip-version-check --disable-telemetry .
+        language: system
+        files: ^(Dockerfile|\.trivyignore\.yaml)$
+        pass_filenames: false
+        priority: checks
       - id: golangci-lint-fmt
         name: golangci-lint fmt
         entry: mise run fmt-check
@@ -205,8 +220,9 @@ repos:
         priority: checks
         args: [--job=workflow-summary]
         # None is behind the gate: mutation and the priskinator verdict are
-        # advisory, merged runs after.
-        exclude: ^\.github/workflows/(mutation|merged|priskinator)\.yml$
+        # advisory, merged runs after, and image runs only when its files change
+        # and checks each image again before publishing it.
+        exclude: ^\.github/workflows/(image|mutation|merged|priskinator)\.yml$
       - id: workflow-defaults
         priority: checks
         args: [--empty-permissions, --concurrency, --pr-types=ready_for_review]
@@ -223,4 +239,4 @@ repos:
         priority: checks
       - id: require-hooks
         priority: checks
-        args: ["--preset=base,github-actions,go,conventional-commits,signed-commits,shell"]
+        args: ["--preset=base,github-actions,go,conventional-commits,signed-commits,shell,containers"]
