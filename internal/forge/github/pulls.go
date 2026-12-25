@@ -37,6 +37,12 @@ type PullRequest struct {
 	// Target is the branch the change is meant to land on: the base of the
 	// stack for a stacked pull request, and BaseRef for any other.
 	Target string
+	// Stack is the number of the stack the pull request is in, or 0 for none,
+	// and Position its place there, where 1 is the bottom.
+	Stack, Position int
+	// Parent is the head of the open pull request below it in its stack, or
+	// empty for none. Only OpenPulls sets it.
+	Parent string
 	// BaseSHA is the base branch commit GitHub recorded for the pull request.
 	// It can be newer or older than the commit the branch started from.
 	BaseSHA  string
@@ -136,6 +142,8 @@ func pullRequest(p *github.PullRequest) PullRequest {
 		ChangedFiles:   p.GetChangedFiles(),
 		BaseRef:        p.GetBase().GetRef(),
 		Target:         target,
+		Stack:          p.GetStack().GetNumber(),
+		Position:       p.GetStack().GetPosition(),
 		BaseSHA:        p.GetBase().GetSHA(),
 		BaseRepo:       p.GetBase().GetRepo().GetFullName(),
 		HeadRef:        p.GetHead().GetRef(),

@@ -86,8 +86,7 @@ var commitID = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 // verdict to w. Pull requests that target other branches are ignored, because a
 // check belongs to the commit: one earned against another branch would still
 // count after a retarget (ADR 0029). A stacked pull request targets the base of
-// its stack. It is evaluated with everything below it, so its check covers all
-// that merging it brings in (ADR 0038).
+// its stack and is rated on its own changes (ADR 0038).
 //
 // With req.Publish it also posts the verdict as a check run, before writing it.
 // The token for that is fetched before the evaluation, so a run that can't post
@@ -128,7 +127,7 @@ func Run(ctx context.Context, w io.Writer, req Request) (Result, error) {
 		// posted doesn't fail because the token could not be ended sooner.
 		defer func() { _ = post.RevokeToken(context.WithoutCancel(ctx)) }()
 	}
-	res.Verdict = evaluate(ctx, req, base.SHA)
+	res.Verdict = evaluate(ctx, req, base.SHA, parent(pulls))
 	if post != nil {
 		// Look again: the evaluation took a while, and a push, a retarget or a
 		// close since then makes this verdict out of date.
@@ -168,10 +167,23 @@ func reader(req Request) (github.Repo, *github.Client, error) {
 	return repo, client, err
 }
 
-// evaluate rates req's change against tip, downloading both commits first when
-// req asks for that. Like the engine, it always returns a verdict: a failed
-// download fails closed.
-func evaluate(ctx context.Context, req Request, tip string) verdict.Verdict {
+// parent returns the head below pulls in their stack, or empty for none. They
+// all have the same head commit and share its check, so when they would be
+// measured from different places it returns none, which measures from the
+// default branch.
+func parent(pulls []github.PullRequest) string {
+	for _, p := range pulls {
+		if p.Parent != pulls[0].Parent {
+			return ""
+		}
+	}
+	return pulls[0].Parent
+}
+
+// evaluate rates req's change against tip, downloading the commits first when
+// req asks for that. parent is the head below it in a stack, or empty. Like the
+// engine, it always returns a verdict: a failed download fails closed.
+func evaluate(ctx context.Context, req Request, tip, parent string) verdict.Verdict {
 	if req.Fetch {
 		inputs := verdict.Inputs{ToolVersion: req.ToolVersion, Base: tip, Head: req.HeadSHA}
 		dir, err := os.MkdirTemp("", "priskinator-")
@@ -184,12 +196,16 @@ func evaluate(ctx context.Context, req Request, tip string) verdict.Verdict {
 			download = fetch.Commits
 		}
 		url := "https://github.com/" + req.Repository + ".git"
-		if err := download(ctx, dir, url, github.TokenFromEnv(req.Getenv), tip, req.HeadSHA); err != nil {
+		commits := []string{tip, req.HeadSHA}
+		if parent != "" {
+			commits = append(commits, parent)
+		}
+		if err := download(ctx, dir, url, github.TokenFromEnv(req.Getenv), commits...); err != nil {
 			return failed(fmt.Errorf("fetch the commits: %w", err), inputs)
 		}
 		req.Dir = dir
 	}
-	return engine.Evaluate(ctx, evaluation(req, tip))
+	return engine.Evaluate(ctx, evaluation(req, tip, parent))
 }
 
 // failed is the verdict when err stopped an evaluation of inputs.
@@ -203,10 +219,11 @@ func failed(err error, inputs verdict.Inputs) verdict.Verdict {
 // branch's current commit. Every pull request Run finds has the same head and
 // target, so one evaluation serves them all. The base is the branch's tip, not
 // the commit recorded on the pull request, which can be older and hold an older
-// policy.
-func evaluation(req Request, tip string) engine.Request {
+// policy. For a stacked pull request the change is measured from parent, the
+// head below it (ADR 0038).
+func evaluation(req Request, tip, parent string) engine.Request {
 	return engine.Request{
-		Repo: req.Dir, Base: tip, Head: req.HeadSHA, FromMergeBase: true,
+		Repo: req.Dir, Base: tip, Parent: parent, Head: req.HeadSHA, FromMergeBase: true,
 		OrgPolicyPath: req.OrgPolicyPath, AstGrep: req.AstGrep, ToolVersion: req.ToolVersion,
 	}
 }

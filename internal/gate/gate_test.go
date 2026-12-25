@@ -121,9 +121,9 @@ func TestRunEvaluatesTheChange(t *testing.T) {
 func TestEvaluationTakesEveryInput(t *testing.T) {
 	got := evaluation(Request{
 		Repository: "o/r", HeadSHA: "head", Dir: "dir", OrgPolicyPath: "org.yaml", AstGrep: "sg", ToolVersion: "v1",
-	}, "tip")
+	}, "tip", "parent")
 	want := engine.Request{
-		Repo: "dir", Base: "tip", Head: "head", FromMergeBase: true,
+		Repo: "dir", Base: "tip", Parent: "parent", Head: "head", FromMergeBase: true,
 		OrgPolicyPath: "org.yaml", AstGrep: "sg", ToolVersion: "v1",
 	}
 	if got != want {
@@ -132,7 +132,7 @@ func TestEvaluationTakesEveryInput(t *testing.T) {
 }
 
 // GitHub holds every pull request in a stack to the checks of the stack's base,
-// so each one is gated, together with everything below it.
+// so each one is gated, and rated on its own changes.
 func TestRunGatesAStackedPull(t *testing.T) {
 	req, f, r := repoChange(t)
 	below := req.HeadSHA
@@ -140,15 +140,22 @@ func TestRunGatesAStackedPull(t *testing.T) {
 	r.Write("above.txt", "one\n")
 	req.HeadSHA = r.Commit("above")
 	stacked := func(base string) string {
-		return fmt.Sprintf(`{"number":8,"state":"open","base":{"ref":"change"},"head":{"sha":%q},"stack":{"base":{"ref":%q}}}`, req.HeadSHA, base)
+		return fmt.Sprintf(`{"number":8,"state":"open","base":{"ref":"change"},"head":{"sha":%q},"stack":{"number":3,"position":2,"base":{"ref":%q}}}`, req.HeadSHA, base)
 	}
-	f.pulls = "[" + pull(7, "trunk", below) + "," + stacked("trunk") + "]"
+	bottom := strings.Replace(pull(7, "trunk", below), "{", `{"stack":{"number":3,"position":1,"base":{"ref":"trunk"}},`, 1)
+	f.pulls = "[" + bottom + "," + stacked("trunk") + "]"
 	res, err := Run(t.Context(), io.Discard, req)
 	if err != nil || res.Verdict.EvaluationFailed() || !slices.Equal(res.Pulls, []int{8}) {
 		t.Fatalf("Run = %+v, %v, want a verdict for 8", res, err)
 	}
-	if in := res.Verdict.Inputs; in.Base != f.tip || in.MergeBase != r.Git("rev-parse", below+"^") {
-		t.Errorf("inputs = %+v, want the change measured from where the stack left trunk", in)
+	if in := res.Verdict.Inputs; in.Base != f.tip || in.MergeBase != below {
+		t.Errorf("inputs = %+v, want the change measured from the one below, by trunk's policy", in)
+	}
+	// The same commit opened against trunk as well shares the check.
+	f.pulls = "[" + bottom + "," + stacked("trunk") + "," + pull(9, "trunk", req.HeadSHA) + "]"
+	res, err = Run(t.Context(), io.Discard, req)
+	if err != nil || !slices.Equal(res.Pulls, []int{8, 9}) || res.Verdict.Inputs.MergeBase != r.Git("rev-parse", below+"^") {
+		t.Errorf("Run = %+v, %v, want 8 and 9 measured from trunk", res, err)
 	}
 	f.pulls = "[" + stacked("release") + "]"
 	if res, err := Run(t.Context(), io.Discard, req); err != nil || len(res.Pulls) != 0 {

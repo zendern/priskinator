@@ -37,6 +37,21 @@ func TestRunFetchesTheCommits(t *testing.T) {
 	}
 }
 
+// A stacked change also needs the head below it.
+func TestEvaluateFetchesTheParent(t *testing.T) {
+	req, _ := change(t)
+	req.Fetch = true
+	var got []string
+	req.download = func(_ context.Context, _, _, _ string, commits ...string) error {
+		got = commits
+		return errors.New("stop")
+	}
+	evaluate(t.Context(), req, "tip", "below")
+	if want := []string{"tip", req.HeadSHA, "below"}; !slices.Equal(got, want) {
+		t.Errorf("downloaded %q, want %q", got, want)
+	}
+}
+
 func TestRunFailsClosedWhenTheFetchFails(t *testing.T) {
 	check := func(t *testing.T, req Request, tip, want string) {
 		t.Helper()

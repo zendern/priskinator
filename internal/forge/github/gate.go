@@ -60,13 +60,36 @@ func (c *Client) DefaultBranch(ctx context.Context, repo Repo) (Branch, error) {
 // that closes while the list is being read shifts the pages and can hide
 // another, which then gets no check until its next event.
 func (c *Client) OpenPulls(ctx context.Context, repo Repo, base, headSHA string) ([]PullRequest, error) {
-	return c.openPulls(ctx, repo, base, func(p PullRequest) bool { return p.HeadSHA == headSHA })
+	all, err := c.openPulls(ctx, repo, base)
+	if err != nil {
+		return nil, err
+	}
+	var found []PullRequest
+	for _, p := range all {
+		if p.HeadSHA == headSHA {
+			p.Parent = parent(p, all)
+			found = append(found, p)
+		}
+	}
+	return found, nil
+}
+
+// parent returns the head of the closest pull request under p in its stack, or
+// empty when there is none.
+func parent(p PullRequest, all []PullRequest) string {
+	var under PullRequest
+	for _, o := range all {
+		if p.Stack != 0 && o.Stack == p.Stack && o.Position < p.Position && o.Position > under.Position {
+			under = o
+		}
+	}
+	return under.HeadSHA
 }
 
 // OpenHeads returns the head commits of every open pull request that
 // targets the branch base, oldest pull request first, each commit once.
 func (c *Client) OpenHeads(ctx context.Context, repo Repo, base string) ([]string, error) {
-	pulls, err := c.openPulls(ctx, repo, base, func(PullRequest) bool { return true })
+	pulls, err := c.openPulls(ctx, repo, base)
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +102,7 @@ func (c *Client) OpenHeads(ctx context.Context, repo Repo, base string) ([]strin
 	return heads, nil
 }
 
-func (c *Client) openPulls(ctx context.Context, repo Repo, base string, keep func(PullRequest) bool) ([]PullRequest, error) {
+func (c *Client) openPulls(ctx context.Context, repo Repo, base string) ([]PullRequest, error) {
 	var found []PullRequest
 	seen := map[int]bool{}
 	err := c.everyPage(ctx, func(page github.ListOptions) (*github.Response, bool, error) {
@@ -90,7 +113,7 @@ func (c *Client) openPulls(ctx context.Context, repo Repo, base string, keep fun
 		// then leave out stacked pull requests above the bottom one.
 		for _, p := range pulls {
 			pull := pullRequest(p)
-			if p.GetState() != "open" || pull.Target != base || !keep(pull) || seen[pull.Number] {
+			if p.GetState() != "open" || pull.Target != base || seen[pull.Number] {
 				continue
 			}
 			seen[pull.Number] = true
