@@ -41,6 +41,17 @@ type payload struct {
 	} `json:"comment"`
 }
 
+// PullHead returns the head commit of a pull request in req's repository, as it
+// is now, so a person can name the pull request instead of the commit.
+func PullHead(ctx context.Context, req Request, number int) (string, error) {
+	repo, client, err := reader(req)
+	if err != nil {
+		return "", err
+	}
+	pull, err := client.Pull(ctx, repo, number)
+	return pull.HeadSHA, err
+}
+
 // Heads returns the head commits ev asks req's repository to gate, for Run:
 //
 //   - workflow_run: the commit the signal workflow ran for (ADR 0029).

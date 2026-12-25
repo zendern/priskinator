@@ -80,6 +80,15 @@ func TestGate(t *testing.T) {
 		}
 	}
 
+	byNumber := slices.Replace(slices.Clone(args), 3, 5, "--pr", "7")
+	if got, stderr, code := runCLI(byNumber...); code != exitError || got != "" || !strings.HasPrefix(stderr, "gate: pull request o/r#7") {
+		t.Errorf("unknown --pr: exit %d, stdout %q, stderr %q", code, got, stderr)
+	}
+	replies["/repos/o/r/pulls/7"] = fmt.Sprintf(`{"number":7,"head":{"sha":%q}}`, head)
+	if got, stderr, code := runCLI(byNumber...); code != exitOK || got != stdout {
+		t.Errorf("--pr: exit %d, stderr %q, output %s, want the same as --head-sha", code, stderr, got)
+	}
+
 	stdout, _, code = runCLI(append(args, "--org-policy", writeFile(t, "version: 99\n"))...)
 	if code != exitError || !strings.Contains(stdout, "unsupported policy version 99") {
 		t.Errorf("invalid org policy: exit %d, output %s, want 1 and the failed verdict", code, stdout)
@@ -198,6 +207,12 @@ func TestGateUsage(t *testing.T) {
 		{"--github-event", "--repository", "o/r", "--head-sha", "abc"},
 		{"--github-event", "--repository", "o/r"},
 		{"--github-event", "--head-sha", "abc"},
+		{"--github-event", "--pr", "7"},
+		{"--pr", "7"},
+		{"--repository", "o/r", "--pr", "0"},
+		{"--repository", "o/r", "--pr", "-1"},
+		{"--repository", "o/r", "--pr", "-1", "--head-sha", "abc"},
+		{"--repository", "o/r", "--pr", "7", "--head-sha", "abc"},
 		{"--repository", "o/r", "--head-sha", "abc", "--format", "yaml"},
 		{"--repository", "o/r", "--head-sha", "abc", "extra"},
 		{"--repository", "o/r", "--head-sha", "abc", "--mode", "loud"},
