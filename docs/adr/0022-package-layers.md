@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted; amended by 0033
 date: 2026-12-24
 decision-makers: Nathan Zender
 ---
@@ -28,6 +28,8 @@ ADR 0011 splits priskinator into a forge-agnostic core and thin adapters, and CI
 Chosen option: "Shared `internal/engine` and `internal/report` packages", because every entry point then calls one evaluation and one renderer, and the layers can be enforced mechanically. A public API (option 3) commits to compatibility before 1.0 for no current consumer.
 
 ### Layers
+
+Amended by ADR 0033: `internal/fetch`, which downloads the commits, is an adapter the gate may import. The original text is kept below for history.
 
 Imports go in one direction only.
 
