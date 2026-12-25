@@ -1,0 +1,9 @@
+# Only what the Dockerfile copies.
+*
+!cmd
+!internal
+!go.mod
+!go.sum
+!mise.lock
+!scripts/ast-grep-from-lock.go
+**/testdata

@@ -108,3 +108,81 @@ func TestReadFileStepFailures(t *testing.T) {
 		})
 	}
 }
+
+func TestMergeBase(t *testing.T) {
+	r := testgit.New(t)
+	fork := r.Commit("fork")
+	r.Git("checkout", "-q", "-b", "change")
+	head := r.Commit("change")
+	r.Git("checkout", "-q", "main")
+	base := r.Commit("main moved")
+	ctx := context.Background()
+
+	for _, tt := range []struct{ name, base, head, want string }{
+		{"diverged", base, head, fork},
+		{"head is up to date", fork, head, fork},
+		{"head is already merged", base, fork, fork},
+		{"same commit", head, head, head},
+	} {
+		if got, err := MergeBase(ctx, r.Dir, tt.base, tt.head, Options{}); err != nil || got != tt.want {
+			t.Errorf("%s: MergeBase = %q, %v; want %s", tt.name, got, err, tt.want)
+		}
+	}
+	for _, revs := range [][2]string{{"main", head}, {base, "change"}} {
+		if _, err := MergeBase(ctx, r.Dir, revs[0], revs[1], Options{}); err == nil || !strings.Contains(err.Error(), "not a full commit ID") {
+			t.Errorf("MergeBase(%q, %q) error = %v, want a branch name refused", revs[0], revs[1], err)
+		}
+	}
+	if _, err := MergeBase(ctx, r.Dir, base, head, Options{Git: filepath.Join(t.TempDir(), "missing-git")}); err == nil {
+		t.Error("MergeBase with a missing git succeeded")
+	}
+	for _, tt := range []struct{ match, want string }{
+		{"rev-parse --is-shallow-repository", "check for a shallow clone"},
+		{"merge-base --all", "merge base of"},
+	} {
+		if _, err := MergeBase(ctx, r.Dir, base, head, Options{Git: fakeGit(t, tt.match, injectFailure)}); err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("failing %s: error = %v, want %q", tt.match, err, tt.want)
+		}
+	}
+}
+
+// TestMergeBaseRefusesUncertainHistory covers histories where the change could
+// be measured from the wrong commit, which could hide part of it.
+func TestMergeBaseRefusesUncertainHistory(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("criss-cross", func(t *testing.T) {
+		r := testgit.New(t)
+		r.Git("checkout", "-q", "-b", "change")
+		change := r.Commit("change")
+		r.Git("checkout", "-q", "main")
+		base := r.Commit("main")
+		r.Git("merge", "-q", "--no-edit", change)
+		merged := r.Git("rev-parse", "HEAD")
+		r.Git("checkout", "-q", "change")
+		r.Git("merge", "-q", "--no-edit", base)
+		head := r.Git("rev-parse", "HEAD")
+		if _, err := MergeBase(ctx, r.Dir, merged, head, Options{}); err == nil || !strings.Contains(err.Error(), "2 merge bases") {
+			t.Errorf("error = %v, want 2 merge bases refused", err)
+		}
+	})
+	t.Run("unrelated", func(t *testing.T) {
+		r := testgit.New(t)
+		base := r.Commit("main")
+		r.Git("checkout", "-q", "--orphan", "other")
+		head := r.Commit("other")
+		if _, err := MergeBase(ctx, r.Dir, base, head, Options{}); err == nil || !strings.Contains(err.Error(), "merge base of") {
+			t.Errorf("error = %v, want no merge base", err)
+		}
+	})
+	t.Run("shallow clone", func(t *testing.T) {
+		r := testgit.New(t)
+		r.Commit("one")
+		head := r.Commit("two")
+		clone := filepath.Join(t.TempDir(), "clone")
+		r.Git("clone", "-q", "--depth", "1", "file://"+r.Dir, clone)
+		if _, err := MergeBase(ctx, clone, head, head, Options{}); err == nil || !strings.Contains(err.Error(), "shallow clone") {
+			t.Errorf("error = %v, want the shallow clone refused", err)
+		}
+	})
+}

@@ -28,6 +28,7 @@ Chosen option: "Separate, versioned output types", because only then can the int
 
 - Every JSON verdict starts with `"schema": "priskinator.verdict/v1"` and a `tool` object (`name`, `version`).
 - `base_sha` and `head_sha` are the full commit IDs compared. `policy.sha256` is the hex SHA-256 of the effective policy (defaults, org baseline and repo policy layered), encoded as YAML by `go.yaml.in/yaml/v3`, which sorts map keys. The encoding can change between priskinator versions, so a hash is compared only with hashes from the same tool version.
+- `merge_base_sha` is the commit the change was measured from when that is the merge base of the two, as for a pull request (added for the gate, #154). `base_sha` stays the commit whose policy applied. It is left out when the two commits were compared directly.
 - `policy.org_sha256` and `policy.repo_sha256` are the hex SHA-256 of the org baseline and the base commit's repo policy files as read, left out when there is no such file. The effective policy alone doesn't fix the verdict: the same value set by the org or by the repo decides whether a loosening is applied and reported or refused (ADR 0020). Tool version, commits and these hashes together identify every input.
 - A failed evaluation still prints the tool and whichever commits and policy were known before it failed; a computed one always has all of them.
 - The rest of the fields keep their v1 names and shapes as printed before this decision.

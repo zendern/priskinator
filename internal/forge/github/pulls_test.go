@@ -93,7 +93,7 @@ func TestMergedBetweenReadsEveryField(t *testing.T) {
 	want := []PullRequest{{
 		Number: 158, Title: "test: share one scratch git repository helper across tests", Body: "## Link to Issue or Message thread",
 		Author: Account{Login: "zendern"}, Labels: []string{},
-		BaseRef: "main", BaseSHA: "8350c0af528332a5b2642e78b8e91dbb23fd3ca1", BaseRepo: "zendern/priskinator",
+		BaseRef: "main", Target: "main", BaseSHA: "8350c0af528332a5b2642e78b8e91dbb23fd3ca1", BaseRepo: "zendern/priskinator",
 		HeadRef: "claude/group1-engine-hardening-v4q3un", HeadSHA: "d9bc522099e6feb5cff9e82e18d3bda11c310505", HeadRepo: "zendern/priskinator",
 		CreatedAt: at(t, "2026-12-24T18:33:04Z"), MergedAt: at(t, "2026-12-24T18:41:40Z"),
 		MergeCommitSHA: "8cb887cff914fb63d1b764b7a218a65a4d36bfab",
