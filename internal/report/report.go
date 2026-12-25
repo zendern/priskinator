@@ -122,3 +122,12 @@ func list(s []string) string {
 	}
 	return strings.Join(s, ", ")
 }
+
+// Title sums v up in one line, for a check run or a list.
+func Title(v verdict.Verdict) string {
+	what := string(v.Risk) + " risk"
+	if v.EvaluationFailed() {
+		what = "evaluation failed"
+	}
+	return what + ", human review " + v.HumanReview
+}

@@ -26,6 +26,10 @@ gh = "2.106.0"
 # The shellcheck hook runs this on the shell scripts, and arbitre on the
 # workflows' run: blocks.
 "aqua:koalaman/shellcheck" = "0.11.0"
+# hadolint lints the Dockerfile and trivy looks for misconfigurations in it
+# (the containers preset in .pre-commit-config.yaml).
+"aqua:hadolint/hadolint" = "2.17.0"
+"aqua:aquasecurity/trivy" = "0.77.0"
 # The Go tools below are built by `go install` with the go tool above
 # (GOTOOLCHAIN=local, see [env]): tools built with an older Go refuse to
 # analyze this module.

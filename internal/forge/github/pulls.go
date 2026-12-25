@@ -31,7 +31,18 @@ type PullRequest struct {
 	// sets it: GitHub leaves it out of lists.
 	ChangedFiles int
 
+	// BaseRef is the branch the pull request itself is opened against. In a
+	// stack that is the branch of the pull request below it.
 	BaseRef string
+	// Target is the branch the change is meant to land on: the base of the
+	// stack for a stacked pull request, and BaseRef for any other.
+	Target string
+	// Stack is the number of the stack the pull request is in, or 0 for none,
+	// and Position its place there, where 1 is the bottom.
+	Stack, Position int
+	// Parent is the head of the open pull request below it in its stack, or
+	// empty for none. Only OpenPulls sets it.
+	Parent string
 	// BaseSHA is the base branch commit GitHub recorded for the pull request.
 	// It can be newer or older than the commit the branch started from.
 	BaseSHA  string
@@ -113,6 +124,10 @@ func (c *Client) MergedBetween(ctx context.Context, repo Repo, from, to time.Tim
 }
 
 func pullRequest(p *github.PullRequest) PullRequest {
+	target := p.GetBase().GetRef()
+	if p.Stack != nil && p.Stack.Base != nil && p.Stack.Base.Ref != "" {
+		target = p.Stack.Base.Ref
+	}
 	labels := make([]string, 0, len(p.Labels))
 	for _, l := range p.Labels {
 		labels = append(labels, l.GetName())
@@ -126,6 +141,9 @@ func pullRequest(p *github.PullRequest) PullRequest {
 		Labels:         labels,
 		ChangedFiles:   p.GetChangedFiles(),
 		BaseRef:        p.GetBase().GetRef(),
+		Target:         target,
+		Stack:          p.GetStack().GetNumber(),
+		Position:       p.GetStack().GetPosition(),
 		BaseSHA:        p.GetBase().GetSHA(),
 		BaseRepo:       p.GetBase().GetRepo().GetFullName(),
 		HeadRef:        p.GetHead().GetRef(),
