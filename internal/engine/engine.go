@@ -39,6 +39,11 @@ type Request struct {
 	// as a pull request is, so commits that landed on Base since Head branched
 	// off don't count. The policy and .gitattributes still come from Base.
 	FromMergeBase bool
+	// Parent is the head of the pull request below this one in a stack, or
+	// empty for none. FromMergeBase then measures from the merge base of
+	// Parent and Head, so only this pull request's own changes count (ADR
+	// 0038). The policy and .gitattributes still come from Base.
+	Parent string
 	// OrgPolicyPath is the org baseline policy file, or empty for none.
 	OrgPolicyPath string
 	// Git is the git binary to run; empty means git on PATH.
@@ -90,7 +95,13 @@ func evaluate(ctx context.Context, req Request, in *verdict.Inputs) (verdict.Ver
 	in.OrgPolicySHA256 = fileHash(org, org != nil)
 	from := base
 	if req.FromMergeBase {
-		if from, err = changeset.MergeBase(ctx, req.Repo, base, head, gopts); err != nil {
+		other := base
+		if req.Parent != "" {
+			if other, err = changeset.ResolveCommit(ctx, req.Repo, req.Parent, gopts); err != nil {
+				return verdict.Verdict{}, err
+			}
+		}
+		if from, err = changeset.MergeBase(ctx, req.Repo, other, head, gopts); err != nil {
 			return verdict.Verdict{}, err
 		}
 		in.MergeBase = from

@@ -1,6 +1,7 @@
 package github
 
 import (
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -72,6 +73,26 @@ func TestOpenPullsEdges(t *testing.T) {
 	}
 	if err != nil || !slices.Equal(numbers(got), []int{1, 2, 6, 9, 10}) {
 		t.Errorf("got %v, %v, want 1, 2, 6, 9 and 10, once each", numbers(got), err)
+	}
+}
+
+// Parent is read from the same list: open, same stack, the next lower position.
+func TestOpenPullsParent(t *testing.T) {
+	entry := func(number, stack, position int, state string) string {
+		return fmt.Sprintf(`{"number":%d,"state":%q,"head":{"sha":"h%d"},"base":{"ref":"main"},"stack":{"number":%d,"position":%d,"base":{"ref":"main"}}}`,
+			number, state, number, stack, position)
+	}
+	list := "[" + strings.Join([]string{
+		entry(1, 5, 3, "open"), entry(2, 5, 2, "open"), entry(3, 5, 1, "closed"), entry(4, 5, 4, "open"),
+		entry(5, 6, 1, "open"), entry(6, 5, 5, "open"), entry(7, 0, 0, "open"), entry(8, 0, 1, "open"), entry(9, 5, 0, "open"),
+	}, ",") + "]"
+	for head, want := range map[string]string{"h4": "h1", "h1": "h2", "h2": "", "h5": "", "h8": ""} {
+		got, err := newClient(t, Options{}, func(*http.Request) *http.Response {
+			return response(http.StatusOK, list)
+		}).OpenPulls(t.Context(), repo, "main", head)
+		if err != nil || len(got) != 1 || got[0].Parent != want {
+			t.Errorf("%s: OpenPulls = %+v, %v, want it above %q", head, got, err, want)
+		}
 	}
 }
 

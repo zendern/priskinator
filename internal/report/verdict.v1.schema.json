@@ -26,7 +26,7 @@
       "$ref": "#/$defs/commit"
     },
     "merge_base_sha": {
-      "description": "Full ID of the commit the change was measured from, when that is the merge base of base_sha and head_sha. Missing when base_sha and head_sha were compared directly.",
+      "description": "Full ID of the commit the change was measured from, when that is a merge base of head_sha: with base_sha, or for a stacked pull request with the one below it. Missing when base_sha and head_sha were compared directly.",
       "$ref": "#/$defs/commit"
     },
     "head_sha": {

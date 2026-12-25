@@ -93,3 +93,27 @@ func TestEvaluateWithoutFromMergeBase(t *testing.T) {
 		t.Errorf("Evaluate = %+v, want the two commits compared directly", v)
 	}
 }
+
+// A stacked pull request is measured from the one below it, but judged by the
+// policy of the branch the stack is based on.
+func TestEvaluateFromTheParent(t *testing.T) {
+	r, _, base, parent := diverged(t, "")
+	r.Git("checkout", "-q", "change")
+	r.Write("above.txt", "one\ntwo\n")
+	head := r.Commit("above")
+	req := Request{Repo: r.Dir, Base: base, Parent: parent, Head: head, FromMergeBase: true}
+	v := Evaluate(context.Background(), req)
+	if v.EvaluationFailed() || v.Inputs.Base != base || v.Inputs.MergeBase != parent {
+		t.Fatalf("Evaluate = %+v, want a verdict measured from %s", v, parent)
+	}
+	if want := fileHash([]byte(tightPolicy), true); v.Inputs.RepoPolicySHA256 != want {
+		t.Errorf("repo policy = %s, want the base's own, %s", v.Inputs.RepoPolicySHA256, want)
+	}
+	if !slices.ContainsFunc(v.Score.Factors, func(f scoring.Factor) bool { return f.Name == "size" && f.Value == 2 }) {
+		t.Errorf("factors = %+v, want only above.txt's two lines counted", v.Score.Factors)
+	}
+	req.Parent = strings.Repeat("a", 40)
+	if v := Evaluate(context.Background(), req); !v.EvaluationFailed() || v.Inputs.MergeBase != "" {
+		t.Errorf("Evaluate = %+v, want a failed verdict for a missing parent", v)
+	}
+}
