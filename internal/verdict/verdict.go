@@ -84,6 +84,9 @@ type Inputs struct {
 	ToolVersion string
 	// Base and Head are the full commit IDs compared.
 	Base, Head string
+	// MergeBase is the full ID of the commit the change was measured from when
+	// that is not Base itself but its merge base with Head; empty otherwise.
+	MergeBase string
 	// PolicySHA256 is the hex SHA-256 of the effective policy (see
 	// internal/engine).
 	PolicySHA256 string

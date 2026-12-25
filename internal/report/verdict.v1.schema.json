@@ -25,6 +25,10 @@
       "description": "Full ID of the base commit. Missing only when evaluation failed before it was resolved.",
       "$ref": "#/$defs/commit"
     },
+    "merge_base_sha": {
+      "description": "Full ID of the commit the change was measured from, when that is the merge base of base_sha and head_sha. Missing when base_sha and head_sha were compared directly.",
+      "$ref": "#/$defs/commit"
+    },
     "head_sha": {
       "description": "Full ID of the head commit. Missing only when evaluation failed before it was resolved.",
       "$ref": "#/$defs/commit"
