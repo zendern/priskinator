@@ -16,7 +16,11 @@ const gateUsage = `usage: priskinator gate --repository <owner/name> --head-sha 
 Finds the open pull requests into the repository's default branch whose head is
 the commit, evaluates the change against the default branch's current policy and
 prints the verdict. It reads GitHub with the token in GH_TOKEN or GITHUB_TOKEN,
-and git from a full clone that has both commits. It publishes nothing yet.
+and git from a full clone that has both commits.
+
+With --mode it also posts the verdict as a check run, with a token it gets from
+the token broker for the job's GitHub OIDC token. Set these flags in the caller
+workflow on the default branch, never from the pull request.
 
 Flags:
 `
@@ -25,7 +29,8 @@ Flags:
 // internal/gate (ADR 0022).
 func runGate(args []string, stdout, stderr io.Writer) int {
 	req := gate.Request{ToolVersion: version, Getenv: os.Getenv}
-	var format string
+	var pub gate.Publish
+	var format, mode string
 	fs := flag.NewFlagSet("gate", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.Usage = func() {
@@ -37,6 +42,12 @@ func runGate(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&req.Dir, "repo", ".", "path to the git repository")
 	fs.StringVar(&req.OrgPolicyPath, "org-policy", "", "org baseline policy file")
 	fs.StringVar(&req.AstGrep, "ast-grep", "", "ast-grep binary for the content rules (default: ast-grep on PATH)")
+	fs.StringVar(&mode, "mode", "", "post a check run: shadow, advisory or enforcing (default: post nothing)")
+	fs.StringVar(&pub.CheckName, "check-name", "priskinator", "name of the check run")
+	fs.StringVar(&pub.Broker.Provider, "token-provider", "octo-sts", "where the token for the check run comes from")
+	fs.StringVar(&pub.Broker.URL, "broker-url", "", "token broker address (default: https://octo-sts.dev)")
+	fs.StringVar(&pub.Broker.Audience, "broker-audience", "", "audience the broker expects (default: the broker's host)")
+	fs.StringVar(&pub.Broker.Identity, "broker-identity", "", "trust policy name in .github/chainguard, without .sts.yaml (default: priskinator)")
 	fs.StringVar(&format, "format", string(report.Human), "output format: human, json or markdown")
 	if err := fs.Parse(args); err != nil {
 		return exitUsage
@@ -47,6 +58,13 @@ func runGate(args []string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 	req.Format = f
+	if mode != "" {
+		if pub.Mode, ok = gate.ParseMode(mode); !ok || pub.CheckName == "" {
+			fs.Usage()
+			return exitUsage
+		}
+		req.Publish = &pub
+	}
 
 	res, err := gate.Run(context.Background(), stdout, req)
 	if err != nil {
@@ -56,6 +74,12 @@ func runGate(args []string, stdout, stderr io.Writer) int {
 	if len(res.Pulls) == 0 {
 		_, _ = fmt.Fprintf(stderr, "%s is not the head of an open pull request into the default branch; nothing to gate\n", req.HeadSHA)
 		return exitOK
+	}
+	if res.Superseded {
+		_, _ = fmt.Fprintf(stderr, "%s is no longer the head of an open pull request; posted nothing\n", req.HeadSHA)
+	}
+	if res.Posted != "" {
+		_, _ = fmt.Fprintf(stderr, "posted check %q: %s\n", pub.CheckName, res.Posted)
 	}
 	if res.Verdict.EvaluationFailed() {
 		return exitError

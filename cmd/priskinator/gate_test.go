@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -20,22 +21,38 @@ func (f transport) RoundTrip(r *http.Request) (*http.Response, error) {
 	}, nil
 }
 
+// fakeGitHub is what github records and can change between requests.
+type fakeGitHub struct {
+	// outside are the requests to other hosts, in order.
+	outside []string
+	// then replaces a path's reply after its first use.
+	then map[string]string
+}
+
 // github replaces the default transport, so the command under test reads these
-// replies instead of the network.
-func github(t *testing.T, replies map[string]string) {
+// replies, by path, instead of the network.
+func github(t *testing.T, replies map[string]string) *fakeGitHub {
 	t.Helper()
+	g := &fakeGitHub{}
 	real := http.DefaultTransport
 	t.Cleanup(func() { http.DefaultTransport = real })
 	http.DefaultTransport = transport(func(r *http.Request) (int, string) {
-		if got := r.Header.Get("Authorization"); got != "Bearer s3cret" {
+		if r.URL.Host != "api.github.com" {
+			g.outside = append(g.outside, r.URL.String())
+		} else if got := r.Header.Get("Authorization"); r.Method == http.MethodGet && got != "Bearer s3cret" {
 			t.Errorf("%s: Authorization = %q, want the token from GH_TOKEN", r.URL.Path, got)
 		}
-		if body, ok := replies[r.URL.Path]; ok {
-			return http.StatusOK, body
+		body, ok := replies[r.URL.Path]
+		if next, change := g.then[r.URL.Path]; change {
+			replies[r.URL.Path] = next
 		}
-		return http.StatusNotFound, `{"message":"Not Found"}`
+		if !ok {
+			return http.StatusNotFound, `{"message":"Not Found"}`
+		}
+		return http.StatusOK, body
 	})
 	t.Setenv("GH_TOKEN", "s3cret")
+	return g
 }
 
 func TestGate(t *testing.T) {
@@ -81,6 +98,47 @@ func TestGate(t *testing.T) {
 	}
 }
 
+func TestGatePublishes(t *testing.T) {
+	r := testgit.New(t)
+	base := r.Commit("base")
+	r.Write("README.md", "# readme\n")
+	head := r.Commit("docs")
+	g := github(t, map[string]string{
+		"/repos/o/r":               `{"default_branch":"main"}`,
+		"/repos/o/r/branches/main": fmt.Sprintf(`{"commit":{"sha":%q}}`, base),
+		"/repos/o/r/pulls":         fmt.Sprintf(`[{"number":7,"state":"open","base":{"ref":"main"},"head":{"sha":%q}}]`, head),
+		"/token":                   `{"value":"proof"}`,
+		"/x/sts/exchange":          `{"token":"minted"}`,
+		"/repos/o/r/check-runs":    `{"id":1}`,
+	})
+	t.Setenv("ACTIONS_ID_TOKEN_REQUEST_URL", "https://runner.example/token")
+	t.Setenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "runner")
+	args := []string{
+		"gate", "--repository", "o/r", "--head-sha", head, "--repo", r.Dir, "--mode", "advisory", "--check-name", "risk",
+		"--broker-url", "https://sts.example/x", "--broker-audience", "aud", "--broker-identity", "who",
+	}
+	stdout, stderr, code := runCLI(args...)
+	if code != exitOK || !strings.HasPrefix(stdout, "risk: low") || stderr != "posted check \"risk\": neutral\n" {
+		t.Errorf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+	want := []string{"https://runner.example/token?audience=aud", "https://sts.example/x/sts/exchange?identity=who&scope=o%2Fr"}
+	if !slices.Equal(g.outside, want) {
+		t.Errorf("token requests = %q, want %q", g.outside, want)
+	}
+
+	_, stderr, code = runCLI(append(args, "--token-provider", "vault")...)
+	if code != exitError || !strings.Contains(stderr, `unknown token provider "vault"`) {
+		t.Errorf("unknown provider: exit %d, stderr %q", code, stderr)
+	}
+
+	// The pull request closes while the gate runs.
+	g.then = map[string]string{"/repos/o/r/pulls": `[]`}
+	_, stderr, code = runCLI(args...)
+	if code != exitOK || !strings.Contains(stderr, "no longer the head of an open pull request; posted nothing") {
+		t.Errorf("superseded: exit %d, stderr %q", code, stderr)
+	}
+}
+
 func TestGateUsage(t *testing.T) {
 	for _, args := range [][]string{
 		{},
@@ -88,6 +146,8 @@ func TestGateUsage(t *testing.T) {
 		{"--head-sha", "abc"},
 		{"--repository", "o/r", "--head-sha", "abc", "--format", "yaml"},
 		{"--repository", "o/r", "--head-sha", "abc", "extra"},
+		{"--repository", "o/r", "--head-sha", "abc", "--mode", "loud"},
+		{"--repository", "o/r", "--head-sha", "abc", "--mode", "shadow", "--check-name", ""},
 		{"--bogus"},
 	} {
 		stdout, stderr, code := runCLI(append([]string{"gate"}, args...)...)
