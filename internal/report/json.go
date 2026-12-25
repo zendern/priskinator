@@ -31,6 +31,7 @@ type jsonVerdict struct {
 	Schema            string            `json:"schema"`
 	Tool              jsonTool          `json:"tool"`
 	BaseSHA           string            `json:"base_sha,omitempty"`
+	MergeBaseSHA      string            `json:"merge_base_sha,omitempty"`
 	HeadSHA           string            `json:"head_sha,omitempty"`
 	Policy            *jsonPolicy       `json:"policy,omitempty"`
 	Risk              string            `json:"risk"`
@@ -109,6 +110,7 @@ func toJSON(v verdict.Verdict) jsonVerdict {
 		Schema:            Schema,
 		Tool:              jsonTool{Name: "priskinator", Version: v.Inputs.ToolVersion},
 		BaseSHA:           v.Inputs.Base,
+		MergeBaseSHA:      v.Inputs.MergeBase,
 		HeadSHA:           v.Inputs.Head,
 		Risk:              string(v.Risk),
 		HumanReview:       v.HumanReview,

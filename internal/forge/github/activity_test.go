@@ -25,7 +25,7 @@ func TestPull(t *testing.T) {
 		Number: 98, Title: "feat(policy): let repos loosen the defaults, keep the org baseline as a floor",
 		Body:   `<!-- claude-projects-attribution: {"github_login":"zendern"} -->`,
 		Author: nathan, Labels: []string{}, ChangedFiles: 6,
-		BaseRef: "main", BaseSHA: "ece62549651e06982808f4d6cc1e6811876bcc22", BaseRepo: "zendern/priskinator",
+		BaseRef: "main", Target: "main", BaseSHA: "ece62549651e06982808f4d6cc1e6811876bcc22", BaseRepo: "zendern/priskinator",
 		HeadRef: "claude/project-thread-8lylhd-override", HeadSHA: "53ac77372047cbd418406702b8c1204d096d662c", HeadRepo: "zendern/priskinator",
 		CreatedAt: at(t, "2026-10-15T16:34:17Z"), MergedAt: at(t, "2026-12-24T16:46:40Z"),
 		MergeCommitSHA: "7769503a74ce32fcc1aac6dc5a42e9c776b59dd8",
@@ -128,6 +128,16 @@ func TestTimelineLabels(t *testing.T) {
 	want := Event{Kind: "labeled", Actor: nathan, Label: "area: policy", At: at(t, "2026-11-08T03:14:14Z")}
 	if !slices.Contains(got, want) {
 		t.Errorf("no %+v in %+v", want, got)
+	}
+}
+
+func TestTimelineTeamRequest(t *testing.T) {
+	c := newClient(t, Options{}, func(*http.Request) *http.Response {
+		return response(http.StatusOK, `[{"event":"review_requested","requested_team":{"slug":"security"}}]`)
+	})
+	got, err := c.Timeline(t.Context(), repo, 7)
+	if want := []Event{{Kind: "review_requested", Team: "security"}}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("Timeline = %+v, %v, want %+v", got, err, want)
 	}
 }
 

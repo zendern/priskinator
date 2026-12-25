@@ -1,0 +1,6 @@
+# Trivy rules that don't apply to the gate image, each with its reason. They are
+# here because trivy ignores an inline comment for a rule about the whole file.
+misconfigurations:
+  - id: DS-0026
+    paths: [Dockerfile]
+    statement: The image runs one command and exits, so there is no health to check.

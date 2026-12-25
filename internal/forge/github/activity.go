@@ -106,6 +106,9 @@ type Event struct {
 	Label string
 	// Assignee is the account assigned or unassigned.
 	Assignee Account
+	// Team is the slug of the team whose review was requested or whose request
+	// was removed, for review_requested and review_request_removed.
+	Team string
 	// CommitSHA is the commit pushed, reviewed, merged or force-pushed, or the
 	// one that mentions the pull request (referenced).
 	CommitSHA string
@@ -139,6 +142,7 @@ func event(e *github.Timeline) Event {
 		At:        e.GetCreatedAt().Time,
 		Label:     e.GetLabel().GetName(),
 		Assignee:  account(e.GetAssignee()),
+		Team:      e.GetRequestedTeam().GetSlug(),
 		CommitSHA: e.GetCommitID(),
 	}
 	if out.Kind == "reviewed" {
