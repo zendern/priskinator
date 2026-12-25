@@ -37,7 +37,7 @@ func TestOpenPulls(t *testing.T) {
 			if len(list.seen) != 2 {
 				t.Errorf("read %d pages, want both", len(list.seen))
 			}
-			if got, want := list.seen[0].URL.Query().Encode(), "base=main&direction=asc&per_page=100&sort=created&state=open"; got != want {
+			if got, want := list.seen[0].URL.Query().Encode(), "direction=asc&per_page=100&sort=created&state=open"; got != want {
 				t.Errorf("query %q, want %q", got, want)
 			}
 		})
@@ -45,7 +45,7 @@ func TestOpenPulls(t *testing.T) {
 }
 
 // Two branches can point at one commit, a page shift can repeat a pull
-// request, and the answer is checked rather than trusted to be filtered.
+// request, and a stacked pull request belongs to the base of its stack.
 func TestOpenPullsEdges(t *testing.T) {
 	const pulls = `[
 		{"number": 1, "state": "open", "head": {"sha": "SHA"}, "base": {"ref": "main"}},
@@ -53,7 +53,12 @@ func TestOpenPullsEdges(t *testing.T) {
 		{"number": 1, "state": "open", "head": {"sha": "SHA"}, "base": {"ref": "main"}},
 		{"number": 3, "state": "open", "head": {"sha": "SHA"}, "base": {"ref": "release"}},
 		{"number": 4, "state": "closed", "head": {"sha": "SHA"}, "base": {"ref": "main"}},
-		{"number": 5, "state": "open", "head": {"sha": "OTHER"}, "base": {"ref": "main"}}
+		{"number": 5, "state": "open", "head": {"sha": "OTHER"}, "base": {"ref": "main"}},
+		{"number": 6, "state": "open", "head": {"sha": "SHA"}, "base": {"ref": "layer"}, "stack": {"base": {"ref": "main"}, "position": 2}},
+		{"number": 7, "state": "open", "head": {"sha": "SHA"}, "base": {"ref": "layer"}, "stack": {"base": {"ref": "release"}, "position": 2}},
+		{"number": 8, "state": "open", "head": {"sha": "SHA"}, "base": {"ref": "layer"}, "stack": null},
+		{"number": 9, "state": "open", "head": {"sha": "SHA"}, "base": {"ref": "main"}, "stack": {}},
+		{"number": 10, "state": "open", "head": {"sha": "SHA"}, "base": {"ref": "main"}, "stack": {"base": {}}}
 	]`
 	sha := strings.Repeat("b", 40)
 	got, err := newClient(t, Options{}, func(*http.Request) *http.Response {
@@ -65,8 +70,8 @@ func TestOpenPullsEdges(t *testing.T) {
 	if headsErr != nil || !slices.Equal(heads, []string{sha, "OTHER"}) {
 		t.Errorf("OpenHeads = %v, %v, want each head once", heads, headsErr)
 	}
-	if err != nil || !slices.Equal(numbers(got), []int{1, 2}) {
-		t.Errorf("got %v, %v, want 1 and 2, once each", numbers(got), err)
+	if err != nil || !slices.Equal(numbers(got), []int{1, 2, 6, 9, 10}) {
+		t.Errorf("got %v, %v, want 1, 2, 6, 9 and 10, once each", numbers(got), err)
 	}
 }
 

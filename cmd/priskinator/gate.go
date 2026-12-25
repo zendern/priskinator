@@ -14,8 +14,8 @@ import (
 const gateUsage = `usage: priskinator gate --repository <owner/name> --head-sha <commit> [flags]
        priskinator gate --github-event [flags]
 
-Finds the open pull requests into the repository's default branch whose head is
-the commit, evaluates the change against the default branch's current policy and
+Finds the open pull requests that target the repository's default branch, on
+their own or through a stack, and whose head is the commit. It evaluates the change against the default branch's current policy and
 prints the verdict. It reads GitHub with the token in GH_TOKEN or GITHUB_TOKEN,
 and git from a full clone that has both commits, or with --fetch from commits
 it downloads itself.

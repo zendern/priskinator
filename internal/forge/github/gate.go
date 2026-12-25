@@ -47,9 +47,13 @@ func (c *Client) DefaultBranch(ctx context.Context, repo Repo) (Branch, error) {
 	return Branch{Name: name, SHA: sha}, nil
 }
 
-// OpenPulls returns the open pull requests into the branch base whose head is
-// the commit headSHA, oldest first. There can be several, since two branches
-// can point at one commit.
+// OpenPulls returns the open pull requests that target the branch base and
+// whose head is the commit headSHA, oldest first. There can be several, since
+// two branches can point at one commit.
+//
+// Every pull request in a stack targets the stack's base. GitHub holds each of
+// them to that branch's required checks, and can merge them all at once
+// (ADR 0038).
 //
 // It reads the whole list because GitHub's direct ways to go from a commit to
 // its pull requests leave out the ones from forks (ADR 0029). A pull request
@@ -59,8 +63,8 @@ func (c *Client) OpenPulls(ctx context.Context, repo Repo, base, headSHA string)
 	return c.openPulls(ctx, repo, base, func(p PullRequest) bool { return p.HeadSHA == headSHA })
 }
 
-// OpenHeads returns the head commits of every open pull request into the
-// branch base, oldest pull request first, each commit once.
+// OpenHeads returns the head commits of every open pull request that
+// targets the branch base, oldest pull request first, each commit once.
 func (c *Client) OpenHeads(ctx context.Context, repo Repo, base string) ([]string, error) {
 	pulls, err := c.openPulls(ctx, repo, base, func(PullRequest) bool { return true })
 	if err != nil {
@@ -80,11 +84,13 @@ func (c *Client) openPulls(ctx context.Context, repo Repo, base string, keep fun
 	seen := map[int]bool{}
 	err := c.everyPage(ctx, func(page github.ListOptions) (*github.Response, bool, error) {
 		pulls, resp, err := c.api.PullRequests.List(ctx, repo.Owner, repo.Name, &github.PullRequestListOptions{
-			State: "open", Base: base, Sort: "created", Direction: "asc", ListOptions: page,
+			State: "open", Sort: "created", Direction: "asc", ListOptions: page,
 		})
+		// The list isn't filtered by base in the request, because GitHub would
+		// then leave out stacked pull requests above the bottom one.
 		for _, p := range pulls {
 			pull := pullRequest(p)
-			if p.GetState() != "open" || pull.BaseRef != base || !keep(pull) || seen[pull.Number] {
+			if p.GetState() != "open" || pull.Target != base || !keep(pull) || seen[pull.Number] {
 				continue
 			}
 			seen[pull.Number] = true
