@@ -73,6 +73,9 @@ type Result struct {
 	// Superseded is true when the pull requests moved to another commit or
 	// closed during the evaluation, so the verdict was not posted.
 	Superseded bool
+	// Warnings are the parts of the advice on the pull request that failed.
+	// The check stands without them.
+	Warnings []string
 }
 
 // commitID matches a full SHA-1 or SHA-256 commit ID. Anything else could name
@@ -86,7 +89,8 @@ var commitID = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 //
 // With req.Publish it also posts the verdict as a check run, before writing it.
 // The token for that is fetched before the evaluation, so a run that can't post
-// fails early, and is revoked at the end.
+// fails early, and is revoked at the end. Outside shadow mode it then shows the
+// verdict on the pull requests too.
 //
 // An error means the verdict was not written or not posted, so the caller must
 // not report success.
@@ -134,10 +138,14 @@ func Run(ctx context.Context, w io.Writer, req Request) (Result, error) {
 		res.Superseded = err == nil && len(pulls) == 0
 		if !res.Superseded {
 			check := req.Publish.check(req.HeadSHA, res.Verdict)
-			if err := post.PostCheck(ctx, repo, check); err != nil {
+			app, err := post.PostCheck(ctx, repo, check)
+			if err != nil {
 				return res, err
 			}
 			res.Posted = string(check.Conclusion)
+			if req.Publish.Mode != Shadow {
+				res.Warnings = advise(ctx, post, repo, app, pulls, res.Verdict)
+			}
 		}
 	}
 	if err := report.Write(w, req.Format, res.Verdict); err != nil {

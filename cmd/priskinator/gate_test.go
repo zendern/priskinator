@@ -39,7 +39,7 @@ func github(t *testing.T, replies map[string]string) *fakeGitHub {
 	http.DefaultTransport = transport(func(r *http.Request) (int, string) {
 		if r.URL.Host != "api.github.com" {
 			g.outside = append(g.outside, r.URL.String())
-		} else if got := r.Header.Get("Authorization"); r.Method == http.MethodGet && got != "Bearer s3cret" {
+		} else if got := r.Header.Get("Authorization"); r.Method == http.MethodGet && got != "Bearer s3cret" && !strings.HasSuffix(r.URL.Path, "/comments") {
 			t.Errorf("%s: Authorization = %q, want the token from GH_TOKEN", r.URL.Path, got)
 		}
 		body, ok := replies[r.URL.Path]
@@ -117,7 +117,7 @@ func TestGatePublishes(t *testing.T) {
 		"/repos/o/r/pulls":         fmt.Sprintf(`[{"number":7,"state":"open","base":{"ref":"main"},"head":{"sha":%q}}]`, head),
 		"/token":                   `{"value":"proof"}`,
 		"/x/sts/exchange":          `{"token":"minted"}`,
-		"/repos/o/r/check-runs":    `{"id":1}`,
+		"/repos/o/r/check-runs":    `{"id":1,"app":{"slug":"gate"}}`,
 	})
 	t.Setenv("ACTIONS_ID_TOKEN_REQUEST_URL", "https://runner.example/token")
 	t.Setenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "runner")
@@ -126,7 +126,7 @@ func TestGatePublishes(t *testing.T) {
 		"--broker-url", "https://sts.example/x", "--broker-audience", "aud", "--broker-identity", "who",
 	}
 	stdout, stderr, code := runCLI(args...)
-	if code != exitOK || !strings.HasPrefix(stdout, "risk: low") || stderr != "posted check \"risk\": neutral\n" {
+	if code != exitOK || !strings.HasPrefix(stdout, "risk: low") || stderr != "posted check \"risk\": neutral\nwarning: comments on o/r#7: GET https://api.github.com/repos/o/r/issues/7/comments?per_page=100: 404 Not Found []\n" {
 		t.Errorf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
 	want := []string{"https://runner.example/token?audience=aud", "https://sts.example/x/sts/exchange?identity=who&scope=o%2Fr"}

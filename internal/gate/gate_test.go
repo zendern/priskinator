@@ -26,7 +26,9 @@ type fakeForge struct {
 	// calls are the writes and token requests, in order, and check the body of
 	// the check run posted.
 	calls []string
-	check struct {
+	// comment is the body of the comment request.
+	comment string
+	check   struct {
 		Name, Status, Conclusion string
 		HeadSHA                  string `json:"head_sha"`
 		Output                   struct{ Title, Summary string }
@@ -42,6 +44,8 @@ func (f *fakeForge) RoundTrip(r *http.Request) (*http.Response, error) {
 		"/repos/o/r":                `{"default_branch":"trunk"}`,
 		"/repos/o/r/branches/trunk": fmt.Sprintf(`{"name":"trunk","commit":{"sha":%q}}`, f.tip),
 		"/repos/o/r/pulls":          f.pulls,
+
+		"/repos/o/r/issues/7/comments": `[]`,
 	}
 	status, body := http.StatusOK, replies[r.URL.Path]
 	if body == "" || r.URL.Path == f.broken {

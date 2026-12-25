@@ -27,7 +27,8 @@ workflow_run event is for, the pull request a "/priskinator rerun" or
 open pull request after a push to the default branch.
 
 With --mode it also posts the verdict as a check run, with a token it gets from
-the token broker for the job's GitHub OIDC token. Set these flags in the caller
+the token broker for the job's GitHub OIDC token. The advisory and enforcing
+modes also keep one comment with the verdict on the pull request. Set these flags in the caller
 workflow on the default branch, never from the pull request.
 
 Flags:
@@ -125,6 +126,9 @@ func gateHead(ctx context.Context, req gate.Request, stdout, stderr io.Writer) i
 	}
 	if res.Posted != "" {
 		_, _ = fmt.Fprintf(stderr, "posted check %q: %s\n", req.Publish.CheckName, res.Posted)
+	}
+	for _, w := range res.Warnings {
+		_, _ = fmt.Fprintf(stderr, "warning: %s\n", w)
 	}
 	if res.Verdict.EvaluationFailed() {
 		return exitError
