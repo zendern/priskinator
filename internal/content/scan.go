@@ -36,8 +36,11 @@ type Options struct {
 	MaxOutputBytes int
 }
 
-// File is one changed file to scan: its head content and the head-side line
-// numbers the change added.
+// File is one changed file to scan: its content and the lines that count,
+// in ascending order. For Scan, and the head side of ScanRemovals, that is
+// the head's content and the lines the change added. For the base side of
+// ScanRemovals it is the base's content and the lines the change removed,
+// under the file's head path, so both sides of a rename pair up.
 type File struct {
 	// Path is the file's path in the repository, slash-separated.
 	Path    string
@@ -45,25 +48,34 @@ type File struct {
 	Added   []int
 }
 
-// Finding is one rule match on an added line.
+// Finding is one rule match on an added line, or for a removal rule, on a
+// removed line.
 type Finding struct {
 	// Trigger is the policy rule the match fires.
 	Trigger string
 	// Rule is the ast-grep rule that matched.
 	Rule string
 	Path string
-	// Line is the first added line the match covers.
+	// Line is the first added line the match covers, or for Removed, the
+	// first removed line, numbered in the base.
 	Line int
 	// Message is the rule's message.
 	Message string
+	// Removed marks a finding from ScanRemovals.
+	Removed bool
+
+	// text is the matched source, which ScanRemovals pairs on.
+	text string
 }
 
 // ErrVersion is returned when the ast-grep found is not Version.
 var ErrVersion = errors.New("ast-grep version mismatch")
 
-// Scan runs pack over files with ast-grep and returns the matches that cover
-// an added line, sorted by path, line and rule. A match only in removed or
-// unchanged lines is ignored. With no rules or no files it runs nothing.
+// Scan runs pack's rules that fire on added lines over files with ast-grep
+// and returns the matches that cover an added line, sorted by path, line and
+// rule. A match only in removed or unchanged lines is ignored, and so are
+// removal rules (see ScanRemovals). With no rules or no files it runs
+// nothing.
 //
 // The files are written to a fresh temporary directory, so ast-grep never
 // sees the repository, its configuration or its ignore files, and it runs
@@ -71,6 +83,83 @@ var ErrVersion = errors.New("ast-grep version mismatch")
 // including a version other than Version, is an error, so a rule that could
 // not run is never read as a rule that found nothing (ADR 0003, ADR 0026).
 func Scan(ctx context.Context, pack Pack, files []File, opts Options) ([]Finding, error) {
+	found, err := scan(ctx, pack.Additions(), files, opts)
+	return withoutText(found), err
+}
+
+// withoutText clears the matched text, which only pairing needs.
+func withoutText(found []Finding) []Finding {
+	for i := range found {
+		found[i].text = ""
+	}
+	return found
+}
+
+// ScanRemovals runs pack's removal rules over both sides of a change: base
+// holds the base's copies of files with removed lines, and head the head's
+// copies with added lines. For each file and rule, matches on added lines
+// cancel matches on removed lines, so moving a guard is not removing it;
+// the removed matches left over are returned, numbered in the base, sorted
+// by path, line and rule. Like Scan, any failure is an error. With no removal
+// rules or no base files it runs nothing.
+func ScanRemovals(ctx context.Context, pack Pack, base, head []File, opts Options) ([]Finding, error) {
+	pack = pack.Removals()
+	if len(pack.Rules) == 0 || len(base) == 0 {
+		return nil, nil
+	}
+	removed, err := scan(ctx, pack, base, opts)
+	if err != nil {
+		return nil, err
+	}
+	added, err := scan(ctx, pack, head, opts)
+	if err != nil {
+		return nil, err
+	}
+	return withoutText(netRemovals(removed, added)), nil
+}
+
+// netRemovals pairs each added finding with a removed one of the same file
+// and rule, first by matched text (a guard moved, or kept on an edited
+// line), then any left over by count (a guard reworded), and marks the
+// removed findings left unpaired Removed.
+func netRemovals(removed, added []Finding) []Finding {
+	type key struct{ path, rule string }
+	byText := map[key]map[string]int{}
+	for _, f := range added {
+		k := key{f.Path, f.Rule}
+		if byText[k] == nil {
+			byText[k] = map[string]int{}
+		}
+		byText[k][f.text]++
+	}
+	var left []Finding
+	for _, f := range removed {
+		if n := byText[key{f.Path, f.Rule}][f.text]; n > 0 {
+			byText[key{f.Path, f.Rule}][f.text] = n - 1
+			continue
+		}
+		left = append(left, f)
+	}
+	spare := map[key]int{}
+	for k, texts := range byText {
+		for _, n := range texts {
+			spare[k] += n
+		}
+	}
+	var out []Finding
+	for _, f := range left {
+		k := key{f.Path, f.Rule}
+		if spare[k] > 0 {
+			spare[k]--
+			continue
+		}
+		f.Removed = true
+		out = append(out, f)
+	}
+	return out
+}
+
+func scan(ctx context.Context, pack Pack, files []File, opts Options) ([]Finding, error) {
 	if len(pack.Rules) == 0 || len(files) == 0 {
 		return nil, nil
 	}
@@ -88,7 +177,7 @@ func findings(matches []match, files map[string]File) []Finding {
 	for _, m := range matches {
 		f := files[m.path]
 		if line, ok := firstAdded(f.Added, m.Range.Start.Line+1, m.Range.End.Line+1); ok {
-			out = append(out, Finding{Trigger: m.trigger, Rule: m.RuleID, Path: m.path, Line: line, Message: m.Message})
+			out = append(out, Finding{Trigger: m.trigger, Rule: m.RuleID, Path: m.path, Line: line, Message: m.Message, text: strings.Join(strings.Fields(m.Text), " ")})
 		}
 	}
 	slices.SortFunc(out, compare)
@@ -257,6 +346,7 @@ type match struct {
 	RuleID  string `json:"ruleId"`
 	File    string `json:"file"`
 	Message string `json:"message"`
+	Text    string `json:"text"`
 	Range   struct {
 		ByteOffset struct {
 			Start int `json:"start"`

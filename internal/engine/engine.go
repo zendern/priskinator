@@ -260,31 +260,55 @@ func scanContent(ctx context.Context, req Request, p *policy.Policy, cs *changes
 	if len(pack.Rules) == 0 {
 		return verdict.Content{}
 	}
-	var files []content.File
-	for _, f := range cs.Files {
-		if !scannable(f) || !pack.Wants(f.Path) {
-			continue
-		}
-		data, ok, err := changeset.ReadFile(ctx, req.Repo, cs.Head, f.Path, content.MaxFileBytes, gopts)
+	adds, removals := pack.Additions(), pack.Removals()
+	read := func(commit, path string, lines []int) (content.File, error) {
+		data, ok, err := changeset.ReadFile(ctx, req.Repo, commit, path, content.MaxFileBytes, gopts)
 		if err == nil && !ok {
-			err = fmt.Errorf("%s is missing at %s", f.Path, cs.Head)
+			err = fmt.Errorf("%s is missing at %s", path, commit)
 		}
-		if err != nil {
-			return verdict.Content{Err: err}
-		}
-		files = append(files, content.File{Path: f.Path, Content: data, Added: addedLines(f)})
+		return content.File{Path: path, Content: data, Added: lines}, err
 	}
-	found, err := content.Scan(ctx, pack, files, content.Options{Binary: req.AstGrep})
+	var head, headForRemovals, base []content.File
+	for _, f := range cs.Files {
+		wantAdds, wantRemovals := scannable(f) && adds.Wants(f.Path), scannable(f) && removals.Wants(f.Path)
+		if wantAdds || wantRemovals {
+			file, err := read(cs.Head, f.Path, addedLines(f))
+			if err != nil {
+				return verdict.Content{Err: err}
+			}
+			if wantAdds {
+				head = append(head, file)
+			}
+			if wantRemovals {
+				headForRemovals = append(headForRemovals, file)
+			}
+		}
+		if baseScannable(f) && removals.Wants(f.Path) {
+			file, err := read(cs.Base, basePath(f), removedLines(f))
+			if err != nil {
+				return verdict.Content{Err: err}
+			}
+			// Under the head path, so both sides of a rename pair up.
+			file.Path = f.Path
+			base = append(base, file)
+		}
+	}
+	opts := content.Options{Binary: req.AstGrep}
+	found, err := content.Scan(ctx, adds, head, opts)
+	if err != nil {
+		return verdict.Content{Err: err}
+	}
+	removed, err := content.ScanRemovals(ctx, removals, base, headForRemovals, opts)
 	if err != nil {
 		return verdict.Content{Err: err}
 	}
 	out := verdict.Content{Covered: pack.Triggers()}
-	for _, fd := range found {
+	for _, fd := range append(found, removed...) {
 		detail := fd.Rule
 		if fd.Message != "" {
 			detail = fd.Message + " (" + fd.Rule + ")"
 		}
-		out.Findings = append(out.Findings, triggers.Finding{Rule: fd.Trigger, Path: fd.Path, Line: fd.Line, Detail: detail})
+		out.Findings = append(out.Findings, triggers.Finding{Rule: fd.Trigger, Path: fd.Path, Line: fd.Line, Detail: detail, Base: fd.Removed})
 	}
 	return out
 }
@@ -301,6 +325,34 @@ func rules(req Request) (content.Pack, error) {
 func scannable(f changeset.File) bool {
 	kind := f.Kind()
 	return f.AddedLines() > 0 && !f.Binary && !f.LFS && (kind == changeset.KindRegular || kind == changeset.KindExecutable)
+}
+
+// baseScannable reports whether f's base copy has removed text lines the
+// removal rules can read: the file existed before and still exists, is not
+// binary or an LFS pointer, and was a regular or executable file. A deleted
+// file is left out, since deleting the code a guard protects is not removing
+// the guard.
+func baseScannable(f changeset.File) bool {
+	return f.RemovedLines() > 0 && f.Status != changeset.StatusAdded && f.Status != changeset.StatusDeleted &&
+		!f.Binary && !f.LFS && (f.OldMode == changeset.ModeRegular || f.OldMode == changeset.ModeExecutable)
+}
+
+// basePath is f's path at the base: the old path of a rename or copy.
+func basePath(f changeset.File) string {
+	if f.OldPath != "" {
+		return f.OldPath
+	}
+	return f.Path
+}
+
+func removedLines(f changeset.File) []int {
+	var out []int
+	for _, h := range f.Hunks {
+		for _, l := range h.Removed {
+			out = append(out, l.Line)
+		}
+	}
+	return out
 }
 
 func addedLines(f changeset.File) []int {
