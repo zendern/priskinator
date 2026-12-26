@@ -16,6 +16,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/zendern/priskinator/internal/policy"
+	"github.com/zendern/priskinator/internal/scoring"
 	"github.com/zendern/priskinator/internal/testgit"
 	"github.com/zendern/priskinator/internal/verdict"
 )
@@ -105,38 +106,38 @@ func TestHeadChanges(t *testing.T) {
 	}
 	defaults := policy.Defaults()
 
-	hp, got := headChanges(nil, defaults, none, file(loose))
+	hp, got := headChanges(noGuard, nil, defaults, none, file(loose))
 	if len(got) != 1 || got[0].Path != "/limits/max_changed_lines" || hp.Deleted || hp.Err != nil || hp.Path != PolicyPath {
 		t.Errorf("new loosening = %+v, %+v", hp, got)
 	}
-	if hp, got := headChanges(nil, defaults, file(loose), file(loose)); got != nil || hp.Deleted || hp.Err != nil {
+	if hp, got := headChanges(noGuard, nil, defaults, file(loose), file(loose)); got != nil || hp.Deleted || hp.Err != nil {
 		t.Errorf("unchanged policy = %+v, %+v; want nothing", hp, got)
 	}
-	if hp, got := headChanges(nil, defaults, none, none); got != nil || hp.Deleted {
+	if hp, got := headChanges(noGuard, nil, defaults, none, none); got != nil || hp.Deleted {
 		t.Errorf("no policy on either side = %+v, %+v; want nothing", hp, got)
 	}
 
-	hp, got = headChanges(nil, tightEff.Policy, file(tight), none)
+	hp, got = headChanges(noGuard, nil, tightEff.Policy, file(tight), none)
 	if !hp.Deleted || hp.Err != nil || len(got) != 1 || got[0].Message != "raises 4000 to 5000" {
 		t.Errorf("deleted tight policy = %+v, %+v; want the lost limit", hp, got)
 	}
-	hp, got = headChanges(nil, defaults, file(loose), none)
+	hp, got = headChanges(noGuard, nil, defaults, file(loose), none)
 	if !hp.Deleted || len(got) != 0 {
 		t.Errorf("deleted loose policy = %+v, %+v; want deleted and nothing lost", hp, got)
 	}
 
 	for name, data := range map[string][]byte{"invalid": []byte("version: 99\n"), "empty file": {}} {
-		hp, got = headChanges(nil, tightEff.Policy, file(tight), file(data))
+		hp, got = headChanges(noGuard, nil, tightEff.Policy, file(tight), file(data))
 		if hp.Err == nil || hp.Deleted || len(got) != 1 || got[0].Message != "raises 4000 to 5000" {
 			t.Errorf("%s head policy = %+v, %+v; want its error and the lost limit", name, hp, got)
 		}
 	}
 	// An empty file is not the same as no file.
-	if hp, _ := headChanges(nil, defaults, none, file([]byte{})); hp.Err == nil {
+	if hp, _ := headChanges(noGuard, nil, defaults, none, file([]byte{})); hp.Err == nil {
 		t.Errorf("empty head policy over none = %+v; want its error", hp)
 	}
 
-	if hp, got := headChanges([]byte("version: 99\n"), defaults, none, file(loose)); hp.Err == nil || got != nil {
+	if hp, got := headChanges(noGuard, []byte("version: 99\n"), defaults, none, file(loose)); hp.Err == nil || got != nil {
 		t.Errorf("invalid org baseline = %+v, %+v; want it reported as an invalid head policy", hp, got)
 	}
 }
@@ -340,3 +341,6 @@ func TestEvaluateHashesThePolicyFiles(t *testing.T) {
 		t.Errorf("fileHash(empty file) = %q, want the empty SHA-256", got)
 	}
 }
+
+// noGuard leaves a resolved policy as it is.
+func noGuard(*policy.Result) scoring.Generated { return scoring.Generated{} }
