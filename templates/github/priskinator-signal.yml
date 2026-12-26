@@ -1,0 +1,27 @@
+name: priskinator-signal
+
+# Tells priskinator-gate that a pull request changed. A pull request runs its
+# own copy of this file, so nothing here is trusted: finishing is all it does
+# (priskinator ADR 0029). Give it no permissions and no secrets.
+on:
+  pull_request:
+    # `edited` covers a change of the base branch.
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions: {}
+
+# Per kind of event, so that an edit right after a push doesn't leave a
+# cancelled check on the same commit.
+concurrency:
+  group: priskinator-signal-${{ github.event.pull_request.number }}-${{ github.event_name }}-${{ github.event.action }}
+  cancel-in-progress: true
+
+jobs:
+  signal:
+    name: signal
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "The gate runs next, from the default branch."

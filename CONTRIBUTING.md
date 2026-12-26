@@ -30,5 +30,5 @@ The Go tools are built with the pinned Go, so they can analyze this module. `mis
 
 - Use the PR template and link the issue.
 - Stacked PRs are fine: base the PR on the branch it builds on.
-- The `priskinator` workflow posts priskinator's own report-only verdict on every PR to its job summary (risk, triggers and reasons). It never fails on the verdict. `BASE=<base> mise run verdict` runs it locally and writes the verdict to `bin/verdict`.
+- The `priskinator-gate` workflow rates every PR in advisory mode: a check, a risk label and one comment. It never blocks a merge. It runs the published gate version that the workflow names, so a rule you change counts only after that version moves. `BASE=<base> mise run verdict` rates your branch locally with your own code. [docs/setup.md](docs/setup.md) explains the workflow.
 - Changes under `.github/`, policy files, or `docs/adr/` require review from a code owner.

@@ -1,0 +1,42 @@
+name: action
+
+# Checks the gate action after a change to it: the image it names was built and
+# signed by the image workflow on main, and the action starts. On main it also
+# rates every open pull request. It posts nothing. This runs on push because the
+# gate refuses pull_request events (ADR 0029).
+on:
+  push:
+    paths:
+      - action.yml
+      - .github/workflows/action.yml
+
+permissions: {}
+
+concurrency:
+  group: action-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  run:
+    name: run action
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read # lists the open pull requests
+      attestations: read # reads the image's provenance
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the image's provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image=$(sed -n 's/^  image: docker:\/\///p' action.yml)
+          gh attestation verify "oci://$image" --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/image.yml" --source-ref refs/heads/main
+      - name: Start the gate action
+        uses: ./
+        with:
+          mode: print
