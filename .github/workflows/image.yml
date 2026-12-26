@@ -13,9 +13,9 @@ on:
       - .dockerignore
       - .github/workflows/image.yml
       - .github/workflows/actions.lock
-      - scripts/tools-from-lock.go
       - scripts/check-image.sh
       - mise.lock
+      - mise.toml
       - go.mod
       - go.sum
       - "cmd/**"

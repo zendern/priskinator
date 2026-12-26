@@ -3,7 +3,6 @@ package content
 import (
 	"context"
 	"errors"
-	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -59,7 +58,7 @@ func secretsAt(t *testing.T, files []File, c GitleaksConfig, base func(string) (
 	t.Helper()
 	found, err := ScanSecrets(context.Background(), files, c, base, Options{})
 	if err != nil {
-		t.Fatalf("these tests need gitleaks %s on PATH (mise install): %v", GitleaksVersion, err)
+		t.Fatalf("these tests need gitleaks on PATH (mise install): %v", err)
 	}
 	var out []at
 	for _, f := range found {
@@ -307,11 +306,10 @@ func TestScanSecretsRunsNothingWithoutFiles(t *testing.T) {
 	}
 }
 
-// fakeGitleaks stands in for gitleaks: it answers version, and runs scan for
-// anything else.
-func fakeGitleaks(t *testing.T, version, scan string) string {
+// fakeGitleaks is a script standing in for gitleaks.
+func fakeGitleaks(t *testing.T, scan string) string {
 	t.Helper()
-	return writeScript(t, "#!/bin/sh\nif [ \"$1\" = version ]; then\n  echo '"+version+"'\n  exit 0\nfi\n"+scan+"\n")
+	return writeScript(t, "#!/bin/sh\n"+scan+"\n")
 }
 
 func TestScanSecretsFailsClosed(t *testing.T) {
@@ -326,18 +324,16 @@ func TestScanSecretsFailsClosed(t *testing.T) {
 		want string
 	}{
 		"missing binary":  {Options{Binary: "/nonexistent/gitleaks"}, File{}, noBase, "find gitleaks"},
-		"other version":   {Options{Binary: fakeGitleaks(t, "8.0.0", "")}, File{}, noBase, `reports "8.0.0", want "` + GitleaksVersion + `"`},
-		"version fails":   {Options{Binary: writeScript(t, "#!/bin/sh\nexit 3\n")}, File{}, noBase, "gitleaks version: exit status 3"},
-		"scan fails":      {Options{Binary: fakeGitleaks(t, GitleaksVersion, "echo bad >&2; exit 1")}, File{}, noBase, "gitleaks dir: exit status 1: bad"},
-		"logged error":    {Options{Binary: fakeGitleaks(t, GitleaksVersion, "echo 'could not read' >&2; echo '[]'")}, File{}, noBase, "gitleaks dir: could not read"},
-		"timeout":         {Options{Binary: fakeGitleaks(t, GitleaksVersion, "exec /bin/sleep 5"), Timeout: 200 * time.Millisecond}, File{}, noBase, "timed out after 200ms"},
-		"too much output": {Options{Binary: fakeGitleaks(t, GitleaksVersion, report("a.go")), MaxOutputBytes: 10}, File{}, noBase, "output over 10 bytes"},
-		"not json":        {Options{Binary: fakeGitleaks(t, GitleaksVersion, "echo hush")}, File{}, noBase, "not the JSON report expected"},
-		"unknown file":    {Options{Binary: fakeGitleaks(t, GitleaksVersion, report("b.go"))}, File{}, noBase, `unknown file "b.go"`},
-		"unsafe path":     {Options{Binary: fakeGitleaks(t, GitleaksVersion, "echo '[]'")}, File{Path: "../x"}, noBase, "not a relative path"},
-		"oversize":        {Options{Binary: fakeGitleaks(t, GitleaksVersion, "echo '[]'")}, File{Path: "a.go", Content: make([]byte, MaxSecretFileBytes+1)}, noBase, "over the 16777217-byte limit"},
-		"base unreadable": {Options{Binary: fakeGitleaks(t, GitleaksVersion, report("a.go"))}, File{}, func(string) (File, bool, error) { return File{}, false, errors.New("no base") }, "no base"},
-		"base scan fails": {Options{Binary: fakeGitleaks(t, GitleaksVersion, `/bin/grep -q gitleaks:allow a.go && exit 9; `+report("a.go"))}, File{}, okBase, "gitleaks dir: exit status 9"},
+		"scan fails":      {Options{Binary: fakeGitleaks(t, "echo bad >&2; exit 1")}, File{}, noBase, "gitleaks dir: exit status 1: bad"},
+		"logged error":    {Options{Binary: fakeGitleaks(t, "echo 'could not read' >&2; echo '[]'")}, File{}, noBase, "gitleaks dir: could not read"},
+		"timeout":         {Options{Binary: fakeGitleaks(t, "exec /bin/sleep 5"), Timeout: 200 * time.Millisecond}, File{}, noBase, "timed out after 200ms"},
+		"too much output": {Options{Binary: fakeGitleaks(t, report("a.go")), MaxOutputBytes: 10}, File{}, noBase, "output over 10 bytes"},
+		"not json":        {Options{Binary: fakeGitleaks(t, "echo hush")}, File{}, noBase, "not the JSON report expected"},
+		"unknown file":    {Options{Binary: fakeGitleaks(t, report("b.go"))}, File{}, noBase, `unknown file "b.go"`},
+		"unsafe path":     {Options{Binary: fakeGitleaks(t, "echo '[]'")}, File{Path: "../x"}, noBase, "not a relative path"},
+		"oversize":        {Options{Binary: fakeGitleaks(t, "echo '[]'")}, File{Path: "a.go", Content: make([]byte, MaxSecretFileBytes+1)}, noBase, "over the 16777217-byte limit"},
+		"base unreadable": {Options{Binary: fakeGitleaks(t, report("a.go"))}, File{}, func(string) (File, bool, error) { return File{}, false, errors.New("no base") }, "no base"},
+		"base scan fails": {Options{Binary: fakeGitleaks(t, `/bin/grep -q gitleaks:allow a.go && exit 9; `+report("a.go"))}, File{}, okBase, "gitleaks dir: exit status 9"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if tc.file.Path == "" {
@@ -347,15 +343,12 @@ func TestScanSecretsFailsClosed(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "hush") {
 				t.Errorf("error = %v, want one with %q", err, tc.want)
 			}
-			if name == "other version" && !errors.Is(err, ErrGitleaksVersion) {
-				t.Errorf("error = %v, want ErrGitleaksVersion", err)
-			}
 		})
 	}
 }
 
 func TestScanSecretsReadsAFileAtTheLimit(t *testing.T) {
-	bin := fakeGitleaks(t, GitleaksVersion, "echo '[]'")
+	bin := fakeGitleaks(t, "echo '[]'")
 	files := []File{{Path: "a.go", Content: make([]byte, MaxSecretFileBytes), Added: []int{1}}}
 	if _, err := ScanSecrets(context.Background(), files, GitleaksConfig{}, noBase, Options{Binary: bin}); err != nil {
 		t.Error(err)
@@ -363,19 +356,9 @@ func TestScanSecretsReadsAFileAtTheLimit(t *testing.T) {
 }
 
 func TestScanSecretsNeedsATemporaryDirectory(t *testing.T) {
-	bin := fakeGitleaks(t, GitleaksVersion, "echo '[]'")
+	bin := fakeGitleaks(t, "echo '[]'")
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
 	if _, err := ScanSecrets(context.Background(), []File{{Path: "a.go"}}, GitleaksConfig{}, noBase, Options{Binary: bin}); err == nil {
 		t.Error("ScanSecrets succeeded without a temporary directory")
-	}
-}
-
-func TestGitleaksVersionMatchesMise(t *testing.T) {
-	data, err := os.ReadFile("../../mise.toml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := `"aqua:gitleaks/gitleaks" = "` + GitleaksVersion + `"`; !strings.Contains(string(data), want) {
-		t.Errorf("mise.toml does not pin %s; content.GitleaksVersion and the pin must match", want)
 	}
 }

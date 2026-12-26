@@ -35,7 +35,8 @@ Chosen option: "The gitleaks binary, run like ast-grep", because it brings maint
 - **`gitleaks:allow` comments** in the head are ignored. A secret stays accepted when the base's copy of the file (its old path, for a rename or a copy) holds the same secret under the same gitleaks rule, and there either its line has the comment or `.gitleaksignore` lists it. So moving or reformatting an accepted line stays quiet, and putting a new secret on that line does not. This is stricter than gitleaks, which accepts whatever is at an ignored line. `.gitleaksignore` entries that name a commit are for scans of history and have no effect here.
 - **G2 grows.** `**/*gitleaks*.toml` and `**/.gitleaksignore` join `G2.gate-governance`. Otherwise one low-risk pull request could loosen the settings and the next one use them.
 - **The secret stays inside.** Only the rule, its description, the path and the line leave `internal/content`. No error quotes the report.
-- **Running it.** The binary must report exactly `content.GitleaksVersion`, which `mise.toml` pins and a test keeps equal. It runs over copies in a temporary directory with an empty environment, a timeout and an output cap. Anything gitleaks logs as an error fails the scan, as does everything ADR 0026 lists, and the verdict is `degraded` with `content-unavailable`.
+- **One version pin.** `mise.toml` pins gitleaks, and the gate image installs it from there with mise. Unlike ast-grep, priskinator does not check the version it finds: ast-grep runs rules written for one release, while gitleaks brings its own. A second copy of the version in the code would only have to be kept in step.
+- **Running it.** gitleaks runs over copies in a temporary directory with an empty environment, a timeout and an output cap. Anything gitleaks logs as an error fails the scan, as does everything ADR 0026 lists, and the verdict is `degraded` with `content-unavailable`.
 - **Files gitleaks would skip.** `gitleaks dir` silently skips a file whose name contains an archive extension anywhere, such as `feature.branch.ts` (`.br`), and one whose first bytes look like a PDF. The copies are therefore named and started so that neither happens.
 - **Where it comes from.** `evaluate` and `gate` take `--gitleaks`, or use the one on `PATH`. The gate image ships it. This repository's pre-commit hook runs the same binary.
 
@@ -46,13 +47,15 @@ Chosen option: "The gitleaks binary, run like ast-grep", because it brings maint
 - Bad, because gitleaks misses weak passwords such as `password = "hunter2"`.
 - Bad, because gitleaks' own built-in allowlist still applies, for example to lockfiles and to paths ending in `gitleaks.toml`.
 - Bad, because a file `.gitleaks.toml` extends is only watched by G2 when `gitleaks` is in its name. A repository that names it otherwise should add it to its policy.
-- Bad, because every evaluation of a text change now needs a second binary and takes about a second longer.
+- Bad, because outside the image and this repository, a different gitleaks on `PATH` can find different things.
+- Bad, because every evaluation of a text change now needs a second binary and takes about half a second longer.
 
 ### Confirmation
 
 - `internal/content/gitleaks_test.go` runs the pinned binary: each way a pull request could silence the scan, the base's settings, secrets the base accepted, and a fake binary for every failure.
 - `internal/engine/secrets_test.go` replays a pull request that adds a secret and changes the settings to hide it.
-- `scripts/check-image.sh` checks the version in the gate image.
+- `scripts/check-image.sh` checks that the gate image has the version `mise.toml` pins.
+- A new gitleaks version arrives as a change to `mise.toml`, and the tests above run against it.
 
 ## Pros and Cons of the Options
 
@@ -63,7 +66,7 @@ Chosen option: "The gitleaks binary, run like ast-grep", because it brings maint
 
 ### The gitleaks binary
 
-- Good, because it is confined and version-checked the way ast-grep is.
+- Good, because it is confined the way ast-grep is.
 - Bad, because its silent skips have to be worked around, and a new release has to be checked for more.
 
 ### gitleaks as a Go library

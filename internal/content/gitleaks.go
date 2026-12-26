@@ -18,10 +18,6 @@ import (
 )
 
 const (
-	// GitleaksVersion is the gitleaks release ScanSecrets runs. It refuses any
-	// other, because the built-in rules change between releases (ADR 0039).
-	// mise.toml pins the same version.
-	GitleaksVersion = "8.30.1"
 	// SecretsTrigger is the policy rule a secret fires.
 	SecretsTrigger = "G7.secrets"
 	// MaxSecretFileBytes is the largest file ScanSecrets reads. It is larger
@@ -184,9 +180,6 @@ func ScanSecrets(ctx context.Context, files []File, config GitleaksConfig, base 
 	if opts.Binary, err = lookPath("gitleaks", opts.Binary); err != nil {
 		return nil, err
 	}
-	if err := checkGitleaksVersion(ctx, opts); err != nil {
-		return nil, err
-	}
 	leaks, err := findLeaks(ctx, files, config, opts)
 	if err != nil {
 		return nil, err
@@ -307,23 +300,6 @@ func findLeaks(ctx context.Context, files []File, config GitleaksConfig, opts Op
 		return nil, fmt.Errorf("gitleaks dir: %s", stderr)
 	}
 	return parseLeaks(out, realPath)
-}
-
-// ErrGitleaksVersion is returned when the gitleaks found is not
-// GitleaksVersion.
-var ErrGitleaksVersion = errors.New("gitleaks version mismatch")
-
-// checkGitleaksVersion fails unless the binary reports exactly
-// GitleaksVersion.
-func checkGitleaksVersion(ctx context.Context, opts Options) error {
-	out, _, err := runTool(ctx, "gitleaks", opts.Binary, os.TempDir(), opts.Timeout, smallLimit, "version")
-	if err != nil {
-		return err
-	}
-	if got := strings.TrimSpace(string(out)); got != GitleaksVersion {
-		return fmt.Errorf("%w: %s reports %q, want %q", ErrGitleaksVersion, opts.Binary, got, GitleaksVersion)
-	}
-	return nil
 }
 
 // skippedName matches the parts of a file name that make "gitleaks dir" treat

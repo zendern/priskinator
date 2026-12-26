@@ -5,5 +5,5 @@
 !go.mod
 !go.sum
 !mise.lock
-!scripts/tools-from-lock.go
+!mise.toml
 **/testdata

@@ -48,8 +48,8 @@ Until they do, every verdict lists them under "Not checked yet" (in JSON,
 `not_evaluated`). They never fire, so a reviewer should look for what they
 cover. A rule your own policy adds without paths is listed the same way.
 
-If the content rules can't run, for example because ast-grep or gitleaks is
-missing or is another version, the verdict fires `content-unavailable`, rates
+If the content rules can't run, for example because gitleaks is missing or
+ast-grep is another version, the verdict fires `content-unavailable`, rates
 the change high and says why. The rules it couldn't run stay listed as not checked.
 
 ## Score
