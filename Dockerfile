@@ -1,5 +1,5 @@
-# The gate action's runtime (ADR 0017): priskinator, the pinned ast-grep, and
-# git. The image workflow publishes it, and action.yml names it by digest.
+# The gate action's runtime (ADR 0017): priskinator, the pinned ast-grep and
+# gitleaks, and git. The image workflow publishes it, and action.yml names it by digest.
 #
 # Both stages pin their base by digest and nothing is installed with a package
 # manager, so a build uses only what this commit names.
@@ -10,8 +10,8 @@ FROM --platform=$BUILDPLATFORM dhi.io/golang:1.27.5-debian13-dev@sha256:d6297847
 ARG TARGETARCH
 ARG VERSION=dev
 WORKDIR /src
-COPY scripts/ast-grep-from-lock.go mise.lock /tmp/
-RUN mkdir /out && go run /tmp/ast-grep-from-lock.go /tmp/mise.lock "$TARGETARCH" /out/ast-grep
+COPY scripts/tools-from-lock.go mise.lock /tmp/
+RUN mkdir /out && go run /tmp/tools-from-lock.go /tmp/mise.lock "$TARGETARCH" /out
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd cmd

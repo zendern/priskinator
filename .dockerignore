@@ -5,5 +5,5 @@
 !go.mod
 !go.sum
 !mise.lock
-!scripts/ast-grep-from-lock.go
+!scripts/tools-from-lock.go
 **/testdata

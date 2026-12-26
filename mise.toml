@@ -23,6 +23,10 @@ gh = "2.106.0"
 # ast-grep runs the content rules (ADR 0026). internal/content's Version
 # must match this pin; a test checks it, and the content tests run it.
 "aqua:ast-grep/ast-grep" = "0.51.4"
+# gitleaks looks for secrets in a pull request (ADR 0039) and runs as this
+# repo's own pre-commit hook. internal/content's GitleaksVersion must match
+# this pin; a test checks it, and the content tests run it.
+"aqua:gitleaks/gitleaks" = "8.30.1"
 # The shellcheck hook runs this on the shell scripts, and arbitre on the
 # workflows' run: blocks.
 "aqua:koalaman/shellcheck" = "0.11.0"

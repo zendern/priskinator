@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"go.yaml.in/yaml/v3"
 
@@ -54,6 +55,9 @@ type Request struct {
 	// AstGrep is the ast-grep binary the content rules run with; empty means
 	// ast-grep on PATH.
 	AstGrep string
+	// Gitleaks is the gitleaks binary that looks for secrets; empty means
+	// gitleaks on PATH.
+	Gitleaks string
 	// Rules are the content rules to run; nil means the shipped packs
 	// (content.Default).
 	Rules *content.Pack
@@ -152,8 +156,82 @@ func evaluate(ctx context.Context, req Request, in *verdict.Inputs) (verdict.Ver
 		Generated: scoring.ParseAttributes(attrs),
 		Proposed:  proposed,
 		Head:      hp,
-		Content:   scanContent(ctx, req, res.Policy, cs, gopts),
+		Content:   mergeContent(scanContent(ctx, req, res.Policy, cs, gopts), scanSecrets(ctx, req, base, res.Policy, cs, gopts)),
 	}), nil
+}
+
+// mergeContent joins the results of two content scans. Either error fails both
+// closed, but what the other found still counts.
+func mergeContent(a, b verdict.Content) verdict.Content {
+	out := verdict.Content{Findings: slices.Concat(a.Findings, b.Findings), Err: errors.Join(a.Err, b.Err)}
+	if out.Err == nil {
+		out.Covered = slices.Concat(a.Covered, b.Covered)
+	}
+	return out
+}
+
+// scanSecrets looks for secrets in the change's added lines with gitleaks,
+// when the policy rule for them is enabled (ADR 0039). Every changed text file
+// is read, from the head commit's objects. The repository's gitleaks settings,
+// and the secrets it has already accepted, come from trusted: the base commit,
+// like the policy, so nothing in the change can hide its own secret. Failures
+// are handled as in scanContent.
+func scanSecrets(ctx context.Context, req Request, trusted string, p *policy.Policy, cs *changeset.ChangeSet, gopts changeset.Options) verdict.Content {
+	if t := p.Triggers[content.SecretsTrigger]; t == nil || !t.IsEnabled() {
+		return verdict.Content{}
+	}
+	read := func(commit, path string) ([]byte, bool, error) {
+		return changeset.ReadFile(ctx, req.Repo, commit, path, content.MaxSecretFileBytes, gopts)
+	}
+	var files []content.File
+	basePaths := map[string]string{}
+	for _, f := range cs.Files {
+		if !scannable(f) {
+			continue
+		}
+		data, ok, err := read(cs.Head, f.Path)
+		if err == nil && !ok {
+			err = fmt.Errorf("%s is missing at %s", f.Path, cs.Head)
+		}
+		if err != nil {
+			return verdict.Content{Err: err}
+		}
+		files = append(files, content.File{Path: f.Path, Content: data, Added: addedLines(f)})
+		basePaths[f.Path] = basePath(f)
+	}
+	config, err := content.LoadGitleaksConfig(func(path string) ([]byte, bool, error) { return read(trusted, path) })
+	if err != nil {
+		return verdict.Content{Err: err}
+	}
+	base := func(path string) (content.File, bool, error) {
+		data, ok, err := read(trusted, basePaths[path])
+		return content.File{Path: basePaths[path], Content: data}, ok, err
+	}
+	found, err := content.ScanSecrets(ctx, files, config, base, content.Options{Binary: req.Gitleaks})
+	if err != nil {
+		return verdict.Content{Err: err}
+	}
+	out := verdict.Content{Covered: []string{content.SecretsTrigger}}
+	for _, fd := range found {
+		out.Findings = append(out.Findings, triggers.Finding{Rule: fd.Trigger, Path: fd.Path, Line: fd.Line, Detail: detail(fd)})
+	}
+	return out
+}
+
+// basePath is f's path at the base: the old path of a rename or copy.
+func basePath(f changeset.File) string {
+	if f.OldPath != "" {
+		return f.OldPath
+	}
+	return f.Path
+}
+
+// detail is a finding's message and the rule that found it.
+func detail(fd content.Finding) string {
+	if fd.Message == "" {
+		return fd.Rule
+	}
+	return fd.Message + " (" + fd.Rule + ")"
 }
 
 // defaultRules loads the shipped content rules. Tests replace it to reach
@@ -198,11 +276,7 @@ func scanContent(ctx context.Context, req Request, p *policy.Policy, cs *changes
 	}
 	out := verdict.Content{Covered: pack.Triggers()}
 	for _, fd := range found {
-		detail := fd.Rule
-		if fd.Message != "" {
-			detail = fd.Message + " (" + fd.Rule + ")"
-		}
-		out.Findings = append(out.Findings, triggers.Finding{Rule: fd.Trigger, Path: fd.Path, Line: fd.Line, Detail: detail})
+		out.Findings = append(out.Findings, triggers.Finding{Rule: fd.Trigger, Path: fd.Path, Line: fd.Line, Detail: detail(fd)})
 	}
 	return out
 }

@@ -257,7 +257,7 @@ func TestMoveNamesEveryRuleThatWatchedTheOldPath(t *testing.T) {
 func TestUnevaluated(t *testing.T) {
 	got := Unevaluated(policy.Defaults())
 	want := []string{
-		"G7.security-content",
+		"G7.secrets", "G7.security-content",
 		"G8.base-image", "G8.install-hooks", "G8.new-dependency",
 		"G9.ci-escape-hatches", "G9.snapshot-only", "G9.suppressions", "G9.test-deletion", "G9.test-skips",
 	}

@@ -23,6 +23,18 @@ decided it.
 
 ### What runs today
 
+`G7.secrets` fires when an added line in any text file holds a secret such as
+a key or token. It runs a pinned gitleaks (ADR 0039). The verdict names the
+file, the line and the gitleaks rule, never the secret.
+
+- Your `.gitleaks.toml` and `.gitleaksignore` count as they are on the base
+  branch. Changes to them in the pull request don't, and changing them
+  fires `G2.gate-governance`.
+- A `gitleaks:allow` comment added in the pull request doesn't count either. A
+  secret the base branch already accepts stays accepted when its line moves.
+- To clear a false positive, have a reviewer approve it. Once merged with its
+  comment or `.gitleaksignore` entry, it won't fire again.
+
 The rules that match paths and the G10 rules run on every change:
 G1 to G6, `G7.security-paths`, `G8.registry-config` and all of G10. The rules
 that read the changed code run through a pinned ast-grep (ADR 0026), but no
@@ -36,9 +48,9 @@ Until they do, every verdict lists them under "Not checked yet" (in JSON,
 `not_evaluated`). They never fire, so a reviewer should look for what they
 cover. A rule your own policy adds without paths is listed the same way.
 
-If the content rules can't run, for example because ast-grep is missing or is
-another version, the verdict fires `content-unavailable`, rates the change
-high and says why. The rules it couldn't run stay listed as not checked.
+If the content rules can't run, for example because ast-grep or gitleaks is
+missing or is another version, the verdict fires `content-unavailable`, rates
+the change high and says why. The rules it couldn't run stay listed as not checked.
 
 ## Score
 
