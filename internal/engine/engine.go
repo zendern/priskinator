@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"go.yaml.in/yaml/v3"
 
@@ -162,14 +163,157 @@ func evaluate(ctx context.Context, req Request, in *verdict.Inputs) (verdict.Ver
 		}
 	}
 	hp, proposed := headChanges(guard, org, res.Policy, basePF, headPF)
+	markCommentOnly(ctx, req, cs, gopts)
+	markTests(ctx, req, cs, gopts)
 	return verdict.Evaluate(verdict.Input{
 		Policy:    res,
 		ChangeSet: *cs,
 		Generated: gen,
 		Proposed:  proposed,
 		Head:      hp,
-		Content:   scanContent(ctx, req, res.Policy, cs, gopts),
+		Content:   mergeContent(scanContent(ctx, req, res.Policy, cs, gopts), supplyChain(ctx, req, res.Policy, cs, gopts)),
 	}), nil
+}
+
+// mergeContent joins the ast-grep content rules' results with the
+// supply-chain checks'. Either error fails both closed.
+func mergeContent(a, b verdict.Content) verdict.Content {
+	if a.Err != nil || b.Err != nil {
+		return verdict.Content{Err: errors.Join(a.Err, b.Err)}
+	}
+	covered := append(slices.Clone(a.Covered), b.Covered...)
+	slices.Sort(covered)
+	return verdict.Content{Covered: slices.Compact(covered), Findings: append(slices.Clone(a.Findings), b.Findings...)}
+}
+
+// supplyChain runs the G8 manifest checks whose policy rule is enabled over
+// each changed manifest's base and head copies (ADR 0036). Copies that are
+// symlinks, binary or LFS pointers are not read, and a copy that can't be read
+// fails closed.
+func supplyChain(ctx context.Context, req Request, p *policy.Policy, cs *changeset.ChangeSet, gopts changeset.Options) verdict.Content {
+	var rules []string
+	for _, id := range content.SupplyChainRules {
+		if t := p.Triggers[id]; t != nil && t.IsEnabled() {
+			rules = append(rules, id)
+		}
+	}
+	if len(rules) == 0 {
+		return verdict.Content{}
+	}
+	var changes []content.Change
+	for _, f := range cs.Files {
+		if !content.IsManifest(f.Path) || f.Binary || f.LFS {
+			continue
+		}
+		c := content.Change{Path: f.Path}
+		var err error
+		if f.Status != changeset.StatusDeleted && regular(f.NewMode) {
+			if c.Head, err = readCopy(ctx, req, cs.Head, f.Path, gopts); err != nil {
+				return verdict.Content{Err: err}
+			}
+		}
+		if f.Status != changeset.StatusAdded && regular(f.OldMode) {
+			if c.Base, err = readCopy(ctx, req, cs.Base, basePath(f), gopts); err != nil {
+				return verdict.Content{Err: err}
+			}
+		}
+		changes = append(changes, c)
+	}
+	found, err := content.SupplyChain(changes)
+	if err != nil {
+		return verdict.Content{Err: err}
+	}
+	out := verdict.Content{Covered: rules}
+	for _, fd := range found {
+		if slices.Contains(rules, fd.Trigger) {
+			out.Findings = append(out.Findings, triggers.Finding{Rule: fd.Trigger, Path: fd.Path, Line: fd.Line, Detail: fd.Message})
+		}
+	}
+	return out
+}
+
+func regular(mode string) bool {
+	return mode == changeset.ModeRegular || mode == changeset.ModeExecutable
+}
+
+// readCopy reads path at commit, failing when it is missing or larger than
+// content.MaxFileBytes.
+func readCopy(ctx context.Context, req Request, commit, path string, gopts changeset.Options) ([]byte, error) {
+	data, ok, err := changeset.ReadFile(ctx, req.Repo, commit, path, content.MaxFileBytes, gopts)
+	if err == nil && !ok {
+		err = fmt.Errorf("%s is missing at %s", path, commit)
+	}
+	return data, err
+}
+
+// markCommentOnly sets CommentOnly on each file the change edits in place
+// whose edits are all to inert comments (ADR 0027). It reads both sides from
+// git's objects. A file it can't read or check, or a failed ast-grep run,
+// leaves the file at full risk, which is today's behaviour, so nothing here
+// fails the evaluation.
+func markCommentOnly(ctx context.Context, req Request, cs *changeset.ChangeSet, gopts changeset.Options) {
+	var changes []content.Change
+	for _, f := range cs.Files {
+		if !editedInPlace(f) || !content.CommentAware(f.Path) {
+			continue
+		}
+		// A file modified in place exists on both sides, so only an error,
+		// such as a side over the size limit, leaves it unread.
+		base, _, err := changeset.ReadFile(ctx, req.Repo, cs.Base, f.Path, content.MaxFileBytes, gopts)
+		if err != nil {
+			continue
+		}
+		head, _, err := changeset.ReadFile(ctx, req.Repo, cs.Head, f.Path, content.MaxFileBytes, gopts)
+		if err != nil {
+			continue
+		}
+		changes = append(changes, content.Change{Path: f.Path, Base: base, Head: head, Lines: changedLines(f)})
+	}
+	if len(changes) == 0 {
+		return
+	}
+	only, _ := content.CommentOnly(ctx, changes, content.Options{Binary: req.AstGrep})
+	for i := range cs.Files {
+		cs.Files[i].CommentOnly = only[cs.Files[i].Path]
+	}
+}
+
+// markTests sets Test on each file that is a test by scoring.TestFile's
+// fixed conventions, reading the head's copy to check for a build
+// constraint (ADR 0028). A file it can't read stays a non-test, so a floor
+// still covers it.
+func markTests(ctx context.Context, req Request, cs *changeset.ChangeSet, gopts changeset.Options) {
+	for i, f := range cs.Files {
+		if !scoring.TestFile(f, nil) {
+			continue
+		}
+		var head []byte
+		if f.Status != changeset.StatusDeleted {
+			data, _, err := changeset.ReadFile(ctx, req.Repo, cs.Head, f.Path, content.MaxFileBytes, gopts)
+			if err != nil {
+				continue
+			}
+			head = data
+		}
+		cs.Files[i].Test = scoring.TestFile(f, head)
+	}
+}
+
+// editedInPlace reports whether f is a text file modified at the same path
+// with the same mode: the only kind of change that can be comment-only.
+func editedInPlace(f changeset.File) bool {
+	return f.Status == changeset.StatusModified && !f.ModeChanged() && !f.Binary && !f.LFS &&
+		(f.Kind() == changeset.KindRegular || f.Kind() == changeset.KindExecutable) && len(f.Hunks) > 0
+}
+
+func changedLines(f changeset.File) []string {
+	var out []string
+	for _, h := range f.Hunks {
+		for _, l := range slices.Concat(h.Added, h.Removed) {
+			out = append(out, l.Text)
+		}
+	}
+	return out
 }
 
 // defaultRules loads the shipped content rules. Tests replace it to reach
@@ -194,31 +338,55 @@ func scanContent(ctx context.Context, req Request, p *policy.Policy, cs *changes
 	if len(pack.Rules) == 0 {
 		return verdict.Content{}
 	}
-	var files []content.File
-	for _, f := range cs.Files {
-		if !scannable(f) || !pack.Wants(f.Path) {
-			continue
-		}
-		data, ok, err := changeset.ReadFile(ctx, req.Repo, cs.Head, f.Path, content.MaxFileBytes, gopts)
+	adds, removals := pack.Additions(), pack.Removals()
+	read := func(commit, path string, lines []int) (content.File, error) {
+		data, ok, err := changeset.ReadFile(ctx, req.Repo, commit, path, content.MaxFileBytes, gopts)
 		if err == nil && !ok {
-			err = fmt.Errorf("%s is missing at %s", f.Path, cs.Head)
+			err = fmt.Errorf("%s is missing at %s", path, commit)
 		}
-		if err != nil {
-			return verdict.Content{Err: err}
-		}
-		files = append(files, content.File{Path: f.Path, Content: data, Added: addedLines(f)})
+		return content.File{Path: path, Content: data, Added: lines}, err
 	}
-	found, err := content.Scan(ctx, pack, files, content.Options{Binary: req.AstGrep})
+	var head, headForRemovals, base []content.File
+	for _, f := range cs.Files {
+		wantAdds, wantRemovals := scannable(f) && adds.Wants(f.Path), scannable(f) && removals.Wants(f.Path)
+		if wantAdds || wantRemovals {
+			file, err := read(cs.Head, f.Path, addedLines(f))
+			if err != nil {
+				return verdict.Content{Err: err}
+			}
+			if wantAdds {
+				head = append(head, file)
+			}
+			if wantRemovals {
+				headForRemovals = append(headForRemovals, file)
+			}
+		}
+		if baseScannable(f) && removals.Wants(f.Path) {
+			file, err := read(cs.Base, basePath(f), removedLines(f))
+			if err != nil {
+				return verdict.Content{Err: err}
+			}
+			// Under the head path, so both sides of a rename pair up.
+			file.Path = f.Path
+			base = append(base, file)
+		}
+	}
+	opts := content.Options{Binary: req.AstGrep}
+	found, err := content.Scan(ctx, adds, head, opts)
+	if err != nil {
+		return verdict.Content{Err: err}
+	}
+	removed, err := content.ScanRemovals(ctx, removals, base, headForRemovals, opts)
 	if err != nil {
 		return verdict.Content{Err: err}
 	}
 	out := verdict.Content{Covered: pack.Triggers()}
-	for _, fd := range found {
+	for _, fd := range append(found, removed...) {
 		detail := fd.Rule
 		if fd.Message != "" {
 			detail = fd.Message + " (" + fd.Rule + ")"
 		}
-		out.Findings = append(out.Findings, triggers.Finding{Rule: fd.Trigger, Path: fd.Path, Line: fd.Line, Detail: detail})
+		out.Findings = append(out.Findings, triggers.Finding{Rule: fd.Trigger, Path: fd.Path, Line: fd.Line, Detail: detail, Base: fd.Removed})
 	}
 	return out
 }
@@ -235,6 +403,34 @@ func rules(req Request) (content.Pack, error) {
 func scannable(f changeset.File) bool {
 	kind := f.Kind()
 	return f.AddedLines() > 0 && !f.Binary && !f.LFS && (kind == changeset.KindRegular || kind == changeset.KindExecutable)
+}
+
+// baseScannable reports whether f's base copy has removed text lines the
+// removal rules can read: the file existed before and still exists, is not
+// binary or an LFS pointer, and was a regular or executable file. A deleted
+// file is left out, since deleting the code a guard protects is not removing
+// the guard.
+func baseScannable(f changeset.File) bool {
+	return f.RemovedLines() > 0 && f.Status != changeset.StatusAdded && f.Status != changeset.StatusDeleted &&
+		!f.Binary && !f.LFS && (f.OldMode == changeset.ModeRegular || f.OldMode == changeset.ModeExecutable)
+}
+
+// basePath is f's path at the base: the old path of a rename or copy.
+func basePath(f changeset.File) string {
+	if f.OldPath != "" {
+		return f.OldPath
+	}
+	return f.Path
+}
+
+func removedLines(f changeset.File) []int {
+	var out []int
+	for _, h := range f.Hunks {
+		for _, l := range h.Removed {
+			out = append(out, l.Line)
+		}
+	}
+	return out
 }
 
 func addedLines(f changeset.File) []int {

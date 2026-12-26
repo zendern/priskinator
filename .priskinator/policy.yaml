@@ -32,3 +32,6 @@ scoring:
         - "internal/report/**"
         - "cmd/priskinator/**"
       risk: medium
+      # Tests don't run in the binary, so a test-only change isn't raised
+      # (ADR 0028). Shared helpers and testdata stay covered.
+      skip_tests: true

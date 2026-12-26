@@ -23,22 +23,74 @@ decided it.
 
 ### What runs today
 
-The rules that match paths and the G10 rules run on every change:
-G1 to G6, `G7.security-paths`, `G8.registry-config` and all of G10. The rules
-that read the changed code run through a pinned ast-grep (ADR 0026), but no
-rule packs ship for them yet:
+The rules that match paths, the G10 rules, `G9.test-deletion` and
+`G9.snapshot-only` run on every change: G1 to G6, `G7.security-paths`,
+`G8.registry-config` and all of G10. The rules that read the changed code run
+through a pinned ast-grep (ADR 0026), on added lines (removed lines for
+removed guards), so the same text inside a string or a plain comment never
+fires:
 
-- `G7.security-content`
-- `G8.new-dependency`, `G8.install-hooks` and `G8.base-image`
-- every G9 rule
+- `G9.suppressions`: `//nolint`, `# noqa`, `# type: ignore`, `eslint-disable`,
+  `@ts-ignore`, `istanbul ignore` and the like in Go, Python, JavaScript and
+  TypeScript
+- `G9.test-skips`: `t.Skip`, `pytest.mark.skip`, `pytest.mark.xfail`,
+  `unittest.skip`, `it.skip`, `xit` and the like
+- `G9.ci-escape-hatches`: `continue-on-error: true`, `allow_failure: true` and
+  `if: false` in CI files, and `|| true`, `exit 0`, `set +e` or `--no-verify`
+  in a CI step's commands
+- `G7.security-content`: TLS verification turned off, JWT verification
+  without an algorithm allow list, CORS that allows any origin with
+  credentials, cookie `Secure` or `HttpOnly` turned off and SQL built from
+  strings, in Go, Python, JavaScript and TypeScript (ADR 0035). Secrets in the
+  source aren't detected yet. It also fires when a change removes an
+  auth guard, such as `@login_required`, auth middleware in a route or
+  `@UseGuards`, and names the removed line; a guard that only moves or is
+  reworded doesn't count.
 
-Until they do, every verdict lists them under "Not checked yet" (in JSON,
-`not_evaluated`). They never fire, so a reviewer should look for what they
-cover. A rule your own policy adds without paths is listed the same way.
+`G9.test-deletion` fires when a test file is deleted or loses more assertion
+lines than it gains, and `G9.snapshot-only` when snapshot or golden files
+change with no source change (ADR 0034).
+
+The supply-chain rules compare each changed manifest's old and new copies
+(ADR 0036): `go.mod`, `package.json`, `requirements*.txt`, `pyproject.toml`,
+`Cargo.toml` and Dockerfiles.
+
+- `G8.new-dependency`: a direct dependency the change adds. A version bump
+  doesn't count, and neither does an indirect dependency.
+- `G8.install-hooks`: an npm `preinstall`, `install`, `postinstall` or
+  `prepare` script added or changed.
+- `G8.base-image`: an image a `FROM` line names that it didn't before.
+- `G8.registry-config`, besides the registry files it watches: a new `replace`
+  in `go.mod`, a new package index or source, or a Cargo dependency from git or
+  another registry.
+
+A manifest priskinator can't parse fails the content checks closed, as below.
+
+A rule your own policy adds without paths is listed under "Not checked yet"
+(in JSON, `not_evaluated`), since nothing checks it.
 
 If the content rules can't run, for example because ast-grep is missing or is
 another version, the verdict fires `content-unavailable`, rates the change
-high and says why. The rules it couldn't run stay listed as not checked.
+high and says why. The rules it couldn't run, such as `G9.suppressions`, stay
+listed as not checked.
+
+### Comment-only changes
+
+When a change only edits comments in a file, such as a typo fix or a reworded
+doc comment, the triggers that watch that file still fire and still name their
+reviewers, but at low risk, and the reason says "comment-only change". Floors
+skip the file, and its lines don't count toward size or the test signal
+(ADR 0027).
+
+priskinator only treats a file this way when it can show that nothing but
+comments changed: Go token by token, YAML as data, and Python, shell,
+JavaScript and TypeScript through ast-grep. Anything else stays at full risk:
+another language, a file it can't parse, a prompt file, a rename or mode
+change, and any change to a comment that tools act on, such as `//go:build`,
+`//nolint`, `# noqa`, `eslint-disable`, `@ts-ignore`, a shebang or an encoding
+line. A policy can raise the comment-only risk with `comment_only: {risk:
+medium}`, or keep a rule's full risk for every edit with `comment_only: full`
+on that rule.
 
 ## Score
 
@@ -57,6 +109,9 @@ The total sets the score's risk: under 20 points is low, 20 to 49 is medium,
 and 50 or more is high. Lockfiles, vendored code and files marked
 `linguist-generated` are left out of every factor. A floor in the policy can
 raise the risk for particular paths, and the comment names any that applied.
+A floor with `skip_tests: true` leaves out test files, which priskinator
+identifies itself (`*_test.go`, `test_*.py`, `*.test.ts` and the like) and a
+policy can't widen; shared helpers and testdata stay covered (ADR 0028).
 
 Leaving files out of the score never hides them from the rules or the
 floors. A repository can leave out more with `scoring.exclude_paths` in its

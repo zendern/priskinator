@@ -264,7 +264,7 @@ func TestScanReportsWriteFailures(t *testing.T) {
 	}
 }
 
-func TestParseSortsAndDeduplicates(t *testing.T) {
+func TestFindingsAreSortedAndDeduplicated(t *testing.T) {
 	pack := mustPack(t, nolintRule+"---\nid: a-rule\nlanguage: go\nmetadata: {trigger: G9.other}\n")
 	files := map[string]File{
 		"a.go": {Path: "a.go", Added: []int{1, 2, 3}},
@@ -282,10 +282,11 @@ func TestParseSortsAndDeduplicates(t *testing.T) {
 		line("a-rule", "a.go", 1, 1),
 		line("go-nolint", "a.go", 1, 4),
 	}, "\n")
-	got, err := parse([]byte(out), pack, files)
+	matches, err := decode([]byte(out), pack, files)
 	if err != nil {
 		t.Fatal(err)
 	}
+	got := findings(matches, files)
 	want := []Finding{
 		{Trigger: "G9.other", Rule: "a-rule", Path: "a.go", Line: 2, Message: "a-rule"},
 		{Trigger: "G9.suppressions", Rule: "go-nolint", Path: "a.go", Line: 2, Message: "go-nolint"},

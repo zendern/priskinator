@@ -47,6 +47,11 @@ type Rule struct {
 	Trigger string
 	// Language is the ast-grep language, lower case.
 	Language string
+	// OnRemoval is set by metadata.fires_on: removal. Such a rule matches
+	// something protective, such as an auth guard, and fires when a change
+	// removes more of its matches from a file than it adds (ScanRemovals).
+	// Scan leaves it out.
+	OnRemoval bool
 	// doc is the rule as YAML, passed to ast-grep as given.
 	doc string
 }
@@ -62,12 +67,14 @@ type header struct {
 	Severity string `yaml:"severity"`
 	Metadata struct {
 		Trigger string `yaml:"trigger"`
+		FiresOn string `yaml:"fires_on"`
 	} `yaml:"metadata"`
 }
 
 // ParsePack reads ast-grep rules from YAML documents separated by "---".
 // Each rule needs an id, a language Scan supports and metadata.trigger naming
-// the policy rule it fires; any severity but "error" is allowed. The rest of
+// the policy rule it fires; any severity but "error" is allowed, and
+// metadata.fires_on may be "removal" (Rule.OnRemoval). The rest of
 // the rule is ast-grep's to check when Scan runs it.
 func ParsePack(data []byte) (Pack, error) {
 	var p Pack
@@ -109,11 +116,14 @@ func parseRule(node *yaml.Node) (Rule, error) {
 	if !slices.Contains(severities, h.Severity) {
 		return Rule{}, fmt.Errorf("%s: severity %q not allowed (want hint, info or warning)", h.ID, h.Severity)
 	}
+	if h.Metadata.FiresOn != "" && h.Metadata.FiresOn != "removal" {
+		return Rule{}, fmt.Errorf("%s: metadata.fires_on %q not allowed (want removal or nothing)", h.ID, h.Metadata.FiresOn)
+	}
 	doc, err := yaml.Marshal(node)
 	if err != nil {
 		return Rule{}, fmt.Errorf("%s: %w", h.ID, err)
 	}
-	return Rule{ID: h.ID, Trigger: h.Metadata.Trigger, Language: lang, doc: string(doc)}, nil
+	return Rule{ID: h.ID, Trigger: h.Metadata.Trigger, Language: lang, OnRemoval: h.Metadata.FiresOn == "removal", doc: string(doc)}, nil
 }
 
 func (p *Pack) add(r Rule) error {
@@ -166,6 +176,22 @@ func (p Pack) Select(keep func(trigger string) bool) Pack {
 	var out Pack
 	for _, r := range p.Rules {
 		if keep(r.Trigger) {
+			out.Rules = append(out.Rules, r)
+		}
+	}
+	return out
+}
+
+// Removals returns the rules that fire on removal, and Additions the rest.
+func (p Pack) Removals() Pack { return p.where(true) }
+
+// Additions returns the rules that fire on added lines.
+func (p Pack) Additions() Pack { return p.where(false) }
+
+func (p Pack) where(onRemoval bool) Pack {
+	var out Pack
+	for _, r := range p.Rules {
+		if r.OnRemoval == onRemoval {
 			out.Rules = append(out.Rules, r)
 		}
 	}
