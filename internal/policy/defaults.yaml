@@ -60,6 +60,9 @@ triggers:
       - ".github/renovate.json*"
       - "**/.renovaterc*"
       - ".github/settings.yml"
+      # What the base's copies accept, the secret scan accepts (ADR 0039).
+      - "**/*gitleaks*.toml"
+      - "**/.gitleaksignore"
     reviewers: [platform]
     risk: high
 
@@ -186,6 +189,10 @@ triggers:
     risk: high
   G7.security-content:
     description: Security-sensitive logic changes found by content rules
+    reviewers: [security]
+    risk: high
+  G7.secrets:
+    description: Secret such as a key, token or password in an added line
     reviewers: [security]
     risk: high
 

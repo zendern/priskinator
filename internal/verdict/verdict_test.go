@@ -296,7 +296,7 @@ func TestEvaluateInvalidHeadPolicy(t *testing.T) {
 func TestEvaluateListsUnevaluatedRules(t *testing.T) {
 	v := Evaluate(Input{Policy: resolved(t, ""), ChangeSet: docs()})
 	want := []string{
-		"G7.security-content",
+		"G7.secrets", "G7.security-content",
 		"G8.base-image", "G8.install-hooks", "G8.new-dependency",
 		"G9.ci-escape-hatches", "G9.suppressions", "G9.test-skips",
 	}

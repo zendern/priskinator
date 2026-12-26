@@ -54,6 +54,7 @@ func runSimulate(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&req.PolicyPath, "policy", "", "repo policy file to score every pull request with (default: the policy its base commit had)")
 	fs.StringVar(&req.OrgPolicyPath, "org-policy", "", "org baseline policy file")
 	fs.StringVar(&req.AstGrep, "ast-grep", "", "ast-grep binary for the content rules (default: ast-grep on PATH)")
+	fs.StringVar(&req.Gitleaks, "gitleaks", "", "gitleaks binary that looks for secrets (default: gitleaks on PATH)")
 	fs.StringVar(&format, "format", string(report.Human), "output format: human, json or csv")
 	if err := fs.Parse(args); err != nil {
 		return exitUsage
