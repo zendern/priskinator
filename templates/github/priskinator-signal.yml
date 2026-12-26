@@ -12,6 +12,12 @@ on:
 
 permissions: {}
 
+# Per kind of event, so that an edit right after a push doesn't leave a
+# cancelled check on the same commit.
+concurrency:
+  group: priskinator-signal-${{ github.event.pull_request.number }}-${{ github.event_name }}-${{ github.event.action }}
+  cancel-in-progress: true
+
 jobs:
   signal:
     name: signal
