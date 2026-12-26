@@ -1,5 +1,5 @@
 ---
-status: accepted; amended by 0026, 0039
+status: accepted; amended by 0026, 0039, 0040
 date: 2026-10-13
 decision-makers: Nathan Zender
 ---
@@ -48,7 +48,9 @@ This ADR compares the candidates and records the choice.
 
 Amended by ADR 0026: the pinned ast-grep is found on `PATH` or given with `evaluate --ast-grep`, must report exactly the version the rule packs are written for, and runs over copies of the changed files in a temporary directory with an empty environment, never in the repository.
 
-Amended by ADR 0039: a pinned gitleaks binary finds secrets, run the same way. The original text is kept below for history.
+Amended by ADR 0039: a pinned gitleaks binary finds secrets, run the same way.
+
+Amended by ADR 0040: `mise.toml` alone pins ast-grep, and priskinator does not check the version it finds. The original text is kept below for history.
 
 Chosen option: "Go". Content rules run through a pinned ast-grep binary (a single MIT-licensed binary built on tree-sitter), shipped with the tool in the container image and the CLI release bundles. The core therefore needs no in-process tree-sitter and no cgo. If a future rule needs syntax trees in-process, the official Go tree-sitter bindings (cgo) are the fallback, decided in a new ADR. The token broker, octo-sts, is also written in Go (ADR 0017). palantir/go-githubapp remains the framework for the App-server fallback.
 

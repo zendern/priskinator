@@ -80,9 +80,9 @@ A manifest priskinator can't parse fails the content checks closed, as below.
 A rule your own policy adds without paths is listed under "Not checked yet"
 (in JSON, `not_evaluated`), since nothing checks it.
 
-If the content rules can't run, for example because gitleaks is missing or
-ast-grep is another version, the verdict fires `content-unavailable`, rates the
-change high and says why. The rules it couldn't run, such as `G9.suppressions`,
+If the content rules can't run, for example because gitleaks or ast-grep
+is missing, the verdict fires `content-unavailable`, rates the change high and
+says why. The rules it couldn't run, such as `G9.suppressions`,
 stay listed as not checked.
 
 ### Comment-only changes

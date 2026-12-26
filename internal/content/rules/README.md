@@ -1,8 +1,7 @@
 # Content rule packs
 
 Each `*.yml` file here is a pack of [ast-grep](https://ast-grep.github.io/)
-rules, written for the ast-grep version in `content.Version` (and pinned in
-`mise.toml`). priskinator embeds them, runs the rules whose policy rule is
+rules, tested with the ast-grep version `mise.toml` pins. priskinator embeds them, runs the rules whose policy rule is
 enabled over each change's added lines, and fires that policy rule for every
 match (ADR 0026).
 

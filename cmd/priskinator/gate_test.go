@@ -70,7 +70,7 @@ func TestGate(t *testing.T) {
 	args := []string{"gate", "--repository", "o/r", "--head-sha", head, "--repo", r.Dir, "--format", "json"}
 
 	stdout, stderr, code := runCLI(args...)
-	if code != exitOK || stderr != "" {
+	if code != exitOK || stderr != "o/r#7 at "+head+"\n" {
 		t.Fatalf("exit %d, stderr %q", code, stderr)
 	}
 	checkJSON(t, stdout)
@@ -78,6 +78,11 @@ func TestGate(t *testing.T) {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("output = %s, want %s", stdout, want)
 		}
+	}
+
+	var failure strings.Builder
+	if code := run(args, failingWriter{}, &failure); code != exitError || !strings.HasSuffix(failure.String(), "gate: disk full\n") {
+		t.Errorf("failing stdout: exit %d, stderr %q", code, failure.String())
 	}
 
 	byNumber := slices.Replace(slices.Clone(args), 3, 5, "--pr", "7")
@@ -135,7 +140,7 @@ func TestGatePublishes(t *testing.T) {
 		"--broker-url", "https://sts.example/x", "--broker-audience", "aud", "--broker-identity", "who",
 	}
 	stdout, stderr, code := runCLI(args...)
-	if code != exitOK || !strings.HasPrefix(stdout, "risk: low") || stderr != "posted check \"risk\": neutral\nwarning: add label priskinator/low to o/r#7: POST https://api.github.com/repos/o/r/issues/7/labels: 404 Not Found []\nwarning: comments on o/r#7: GET https://api.github.com/repos/o/r/issues/7/comments?per_page=100: 404 Not Found []\n" {
+	if code != exitOK || !strings.HasPrefix(stdout, "risk: low") || stderr != "o/r#7 at "+head+"\nposted check \"risk\": neutral\nwarning: add label priskinator/low to o/r#7: POST https://api.github.com/repos/o/r/issues/7/labels: 404 Not Found []\nwarning: comments on o/r#7: GET https://api.github.com/repos/o/r/issues/7/comments?per_page=100: 404 Not Found []\n" {
 		t.Errorf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
 	want := []string{"https://runner.example/token?audience=aud", "https://sts.example/x/sts/exchange?identity=who&scope=o%2Fr"}
@@ -172,11 +177,11 @@ func TestGateFromAnEvent(t *testing.T) {
 	run := func(name, payload string) (stdout, stderr string, code int) {
 		t.Setenv("GITHUB_EVENT_NAME", name)
 		t.Setenv("GITHUB_EVENT_PATH", writeFile(t, payload))
-		return runCLI("gate", "--github-event", "--repo", r.Dir)
+		return runCLI("gate", "--github-event", "--repo", r.Dir, "--mode", "print")
 	}
 
 	stdout, stderr, code := run("workflow_run", fmt.Sprintf(`{"workflow_run":{"head_sha":%q}}`, head))
-	if code != exitOK || stderr != "" || !strings.HasPrefix(stdout, "risk: low") {
+	if code != exitOK || stderr != "o/r#7 at "+head+"\n" || !strings.HasPrefix(stdout, "risk: low") {
 		t.Errorf("workflow_run: exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
 	// The first pull request's commit is missing; the second is still gated.
@@ -216,6 +221,7 @@ func TestGateUsage(t *testing.T) {
 		{"--repository", "o/r", "--head-sha", "abc", "--format", "yaml"},
 		{"--repository", "o/r", "--head-sha", "abc", "extra"},
 		{"--repository", "o/r", "--head-sha", "abc", "--mode", "loud"},
+		{"--repository", "o/r", "--head-sha", "abc", "--mode", ""},
 		{"--repository", "o/r", "--head-sha", "abc", "--mode", "shadow", "--check-name", ""},
 		{"--bogus"},
 	} {

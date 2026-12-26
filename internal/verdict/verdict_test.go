@@ -491,9 +491,9 @@ func TestContentFindingsFireLikePathRules(t *testing.T) {
 func TestContentErrorFailsClosed(t *testing.T) {
 	v := Evaluate(Input{Policy: resolved(t, ""), ChangeSet: docs(), Content: Content{
 		Covered: []string{"G9.suppressions"},
-		Err:     errors.New("ast-grep 0.40.0, want 0.51.4"),
+		Err:     errors.New("ast-grep scan: exit status 8"),
 	}})
-	want := "content rules did not run: ast-grep 0.40.0, want 0.51.4"
+	want := "content rules did not run: ast-grep scan: exit status 8"
 	if v.Risk != policy.RiskHigh || v.Evaluation != EvaluationDegraded || v.Error != want || v.EvaluationFailed() {
 		t.Fatalf("verdict = %+v", v)
 	}
