@@ -126,13 +126,27 @@ func (t *Trigger) IsEnabled() bool { return t.Enabled == nil || *t.Enabled }
 func (t *Trigger) KeepsFullRisk() bool { return t.CommentOnly == CommentOnlyFull }
 
 type Scoring struct {
-	Thresholds   *Thresholds `yaml:"thresholds"`
-	Factors      Factors     `yaml:"factors"`
-	Floors       []Floor     `yaml:"floors"`
-	ExcludePaths []string    `yaml:"exclude_paths"`
+	Thresholds    *Thresholds   `yaml:"thresholds"`
+	Factors       Factors       `yaml:"factors"`
+	Floors        []Floor       `yaml:"floors"`
+	ExcludePaths  []string      `yaml:"exclude_paths"`
+	ExcludeLimits ExcludeLimits `yaml:"exclude_limits"`
 	// RepoSkipTests, when false, stops a repo policy from setting skip_tests
 	// on any floor (ADR 0028). Unset means repos may.
 	RepoSkipTests *bool `yaml:"repo_skip_tests"`
+}
+
+// ExcludeLimits bound what a repository can leave out of scoring through its
+// repo policy's exclude_paths and its .gitattributes linguist marks (ADR
+// 0037). A repo policy can lower them; only the org baseline can raise them.
+type ExcludeLimits struct {
+	// MaxExcludedPercent is the percentage of the files tracked at the base
+	// commit that repo exclude_paths and linguist marks may cover together.
+	// Unset means no limit.
+	MaxExcludedPercent *int `yaml:"max_excluded_percent"`
+	// MaxRepoPatterns caps how many exclude_paths patterns a repo policy may
+	// add; 0 forbids repo exclusions. Unset means no cap.
+	MaxRepoPatterns *int `yaml:"max_repo_patterns"`
 }
 
 // Thresholds are the total points at which the score tier becomes medium and high.

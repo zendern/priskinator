@@ -22,7 +22,7 @@ func TestRepoPolicy(t *testing.T) {
 	}
 	want := []Weakening{
 		{Path: "/scoring/floors", Message: `floor "the evaluation core and CLI decide every verdict" skips test files`, Applied: true},
-		{Path: "/scoring/exclude_paths", Message: "excludes paths the baseline scores: [assets/verdict/**]", Applied: true},
+		{Path: "/scoring/exclude_paths", Message: "excludes paths the baseline scores: assets/verdict/**", Applied: true},
 	}
 	if res.ConfigErr != nil || !slices.Equal(res.Weakenings, want) || len(res.Triggers) > 0 {
 		t.Errorf("repo policy: config error %v, weakenings %+v, triggers %v", res.ConfigErr, res.Weakenings, res.Triggers)
