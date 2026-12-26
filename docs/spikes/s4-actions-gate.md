@@ -1,6 +1,6 @@
 # Spike S4: does the Actions gate with octo-sts hold?
 
-- Dates: 2026-10-14 and 2026-12-24
+- Dates: 2026-10-14, 2026-12-24 and 2026-12-26
 - Test repos: `toro-fast-CHI/s4-target` (the covered repository) and `toro-fast-CHI/gate-spike` (the central workflow), both public, in a GitHub Free organization
 - Token broker: Chainguard's public octo-sts (`octo-sts.dev`)
 - Referenced by: ADR 0017 (Confirmation)
@@ -51,6 +51,24 @@ An unprivileged `riskinator-signal` workflow runs on `pull_request` and `pull_re
 | PR into another branch | **Pass.** The gate ran and posted no check ([gate](https://github.com/toro-fast-CHI/s4-target/actions/runs/51663041128)) |
 | That PR retargeted to `main`, with a signal that ignores retargeting | **Pass.** Nothing ran, and the commit still had no check. The next commit got one. |
 
+## Results for the shipped gate
+
+On 2026-12-26 the files in `templates/github` replaced the spike's workflows in `s4-target`, in `shadow` mode, with the real `gate.yml` and image.
+
+| Case | Result |
+|---|---|
+| Same-repo PR opened | **Pass.** Check posted ([gate](https://github.com/toro-fast-CHI/s4-target/actions/runs/51968336562)) |
+| Review submitted on it | **Pass.** Rated again ([signal](https://github.com/toro-fast-CHI/s4-target/actions/runs/51968439630), [gate](https://github.com/toro-fast-CHI/s4-target/actions/runs/51968465632)) |
+| Retargeted to another branch | **Pass.** Nothing posted: "not the head of an open pull request into the default branch" ([gate](https://github.com/toro-fast-CHI/s4-target/actions/runs/51968683613)) |
+| Retargeted back to `main` | **Pass.** Rated again ([gate](https://github.com/toro-fast-CHI/s4-target/actions/runs/51968757888)) |
+| Fork PR, `/priskinator rerun` from someone with write access | **Pass.** Check posted on the fork's head SHA ([gate](https://github.com/toro-fast-CHI/s4-target/actions/runs/51968906498)) |
+| Any other comment | **Pass.** The job was skipped ([run](https://github.com/toro-fast-CHI/s4-target/actions/runs/51968438095)) |
+| Push to `main` with no PR open | **Pass.** Nothing to rate ([gate](https://github.com/toro-fast-CHI/s4-target/actions/runs/51968233439)) |
+| Push to `main` with PRs open, in this repository | **Pass.** Every open PR got a check ([gate](https://github.com/zendern/priskinator/actions/runs/51966345707)) |
+| PR adds a job that requests a token | **Pass.** 403 from octo-sts ([run](https://github.com/toro-fast-CHI/s4-target/actions/runs/51968289219)) |
+| PR calls the real `gate.yml` on `pull_request` | **Pass.** Refused: `the gate does not run on "pull_request" events` ([same run](https://github.com/toro-fast-CHI/s4-target/actions/runs/51968289219)) |
+| The same PR switches its copy of the caller to `enforcing` and switches off rule G1 | **Pass.** The gate used the caller and policy on `main`, stayed in `shadow`, and rated the PR high with `policy-loosening` ([gate](https://github.com/toro-fast-CHI/s4-target/actions/runs/51968317530)) |
+
 ## Findings
 
 - **GitHub now blocks the gate's trigger by default.** Since 2026-12-02, public repositories [block `pull_request_target`](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/) unless an Actions policy allows it. The caller that worked in October [failed at startup](https://github.com/toro-fast-CHI/s4-target/actions/runs/51657904776), with no jobs and no log. After a repository policy allowed the event, the same caller [worked again](https://github.com/toro-fast-CHI/s4-target/actions/runs/51660625539).
@@ -65,6 +83,7 @@ An unprivileged `riskinator-signal` workflow runs on `pull_request` and `pull_re
 ## Not tested
 
 - A fork PR from an account outside the organization, or from a first-time contributor. GitHub may hold the unprivileged review workflow for approval there, which would delay the relay.
-- A review, an honest retarget (`edited`) and a label change on the `workflow_run` version. The review relay tested in step 5 uses the same `workflow_run` path.
+- A label change. The shipped signal does not listen for one.
 - The check as a required status check pinned to the App, and a self-hosted octo-sts.
-- The `issue_comment`, `push` and `schedule` triggers.
+- `/priskinator evaluate`, a command from someone without write access, and a dismissed review on the shipped gate. Unit tests cover the first two.
+- The `schedule` trigger, which the shipped caller does not have.
