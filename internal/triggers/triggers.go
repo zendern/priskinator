@@ -23,9 +23,11 @@ const (
 	RuleWatchedPathMove = "G10.watched-path-moved"
 )
 
-// shapeRules are the G10 rules matchShape evaluates.
+// shapeRules are the rules without paths this package evaluates: the G10
+// rules and two G9 rules.
 var shapeRules = []string{
 	RuleSubmodule, RuleSymlink, RuleExecutableMode, RuleBinary, RuleLFS, RuleOversizeFile, RuleWatchedPathMove,
+	RuleTestDeletion, RuleSnapshotOnly,
 }
 
 // Unevaluated returns, sorted, every enabled rule in p that no engine here
@@ -58,6 +60,9 @@ type Evidence struct {
 	Path    string
 	OldPath string
 	Reason  string
+	// CommentOnly is true when a path rule matched a file whose change only
+	// edits inert comments (ADR 0027).
+	CommentOnly bool
 }
 
 // Finding is one content-rule match on an added line, found outside this
@@ -66,10 +71,13 @@ type Finding struct {
 	// Rule is the policy rule the match fires, such as G9.suppressions.
 	Rule string
 	Path string
-	// Line is the head-side line number of the added line that matched.
+	// Line is the head-side line number of the added line that matched, or
+	// for Base, the base-side number of the removed line.
 	Line int
 	// Detail says what matched, such as the content rule's message and ID.
 	Detail string
+	// Base marks a match on a removed line, such as a removed auth guard.
+	Base bool
 }
 
 // ContentHits groups findings into one Hit per rule, routed by p like the path
@@ -84,7 +92,11 @@ func ContentHits(p *policy.Policy, findings []Finding) []Hit {
 		if t := p.Triggers[f.Rule]; t != nil && !t.IsEnabled() {
 			continue
 		}
-		files[f.Rule] = append(files[f.Rule], Evidence{Path: f.Path, Reason: fmt.Sprintf("line %d: %s", f.Line, f.Detail)})
+		where := "line"
+		if f.Base {
+			where = "removed line"
+		}
+		files[f.Rule] = append(files[f.Rule], Evidence{Path: f.Path, Reason: fmt.Sprintf("%s %d: %s", where, f.Line, f.Detail)})
 	}
 	ids := make([]string, 0, len(files))
 	for id := range files {
@@ -102,11 +114,16 @@ func ContentHits(p *policy.Policy, findings []Finding) []Hit {
 	return hits
 }
 
-// Evaluate runs every enabled path rule and G10 rule in p over cs. Path rules
+// Evaluate runs every enabled path rule, G10 rule and the G9 rules in this
+// package (g9.go) in p over cs. Path rules
 // match both the old and new path of a rename, so a move out of a watched path
 // still fires. Rules without paths other than G10 are content rules and are
 // left to their own engines. Hits are sorted by rule ID, and each lists its
 // files in change-set order.
+//
+// When every file a path rule matched is comment-only, the rule still fires
+// and names its reviewers, but at p's comment_only.risk if that is lower than
+// its own, unless the rule sets comment_only: full (ADR 0027).
 func Evaluate(p *policy.Policy, cs changeset.ChangeSet) []Hit {
 	e := evaluator{
 		policy: p,
@@ -124,7 +141,9 @@ func Evaluate(p *policy.Policy, cs changeset.ChangeSet) []Hit {
 	for _, f := range cs.Files {
 		e.matchPaths(f)
 		e.matchShape(f)
+		e.matchTests(f)
 	}
+	e.matchSnapshots(cs.Files)
 
 	ids := make([]string, 0, len(e.files))
 	for id := range e.files {
@@ -134,9 +153,25 @@ func Evaluate(p *policy.Policy, cs changeset.ChangeSet) []Hit {
 	hits := make([]Hit, 0, len(ids))
 	for _, id := range ids {
 		t := p.Triggers[id]
-		hits = append(hits, Hit{Rule: id, Risk: t.Risk, Reviewers: slices.Clone(t.Reviewers), Files: e.files[id]})
+		hits = append(hits, Hit{Rule: id, Risk: risk(p, t, e.files[id]), Reviewers: slices.Clone(t.Reviewers), Files: e.files[id]})
 	}
 	return hits
+}
+
+// risk is the risk rule t fires at for the files that fired it: its own,
+// or p's comment-only risk when that is lower and every file is
+// comment-only.
+func risk(p *policy.Policy, t *policy.Trigger, files []Evidence) policy.Risk {
+	reduced := p.CommentOnly.Risk
+	if reduced == "" || t.KeepsFullRisk() || reduced.Rank() >= t.Risk.Rank() {
+		return t.Risk
+	}
+	for _, f := range files {
+		if !f.CommentOnly {
+			return t.Risk
+		}
+	}
+	return reduced
 }
 
 type evaluator struct {
@@ -163,7 +198,11 @@ func (e *evaluator) matchPaths(f changeset.File) {
 			if i > 0 {
 				side = "old path "
 			}
+			if f.CommentOnly {
+				side = "comment-only change, " + side
+			}
 			e.fire(id, f, "%s%s %q%s", side, why, glob, suffix(why))
+			e.files[id][len(e.files[id])-1].CommentOnly = f.CommentOnly
 			break
 		}
 	}

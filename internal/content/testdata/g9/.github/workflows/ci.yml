@@ -1,0 +1,21 @@
+jobs:
+  test:
+    continue-on-error: true
+    steps:
+      - run: make test
+        continue-on-error: ${{ true }}
+      - name: "continue-on-error: true in a name does not fire"
+        if: false
+      - name: runs
+        if: ${{ github.event_name == 'push' }}
+        continue-on-error: false
+      - run: make test || true
+      - name: "|| true in a name does not fire"
+        run: echo ok
+      - run: |
+          make lint
+          git push --no-verify
+      - run: 'exit 0'
+      - run: make; exit 01
+        env:
+          NOTE: "set +e in an env value does not fire"

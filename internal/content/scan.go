@@ -36,8 +36,11 @@ type Options struct {
 	MaxOutputBytes int
 }
 
-// File is one changed file to scan: its head content and the head-side line
-// numbers the change added.
+// File is one changed file to scan: its content and the lines that count,
+// in ascending order. For Scan, and the head side of ScanRemovals, that is
+// the head's content and the lines the change added. For the base side of
+// ScanRemovals it is the base's content and the lines the change removed,
+// under the file's head path, so both sides of a rename pair up.
 type File struct {
 	// Path is the file's path in the repository, slash-separated.
 	Path    string
@@ -45,25 +48,34 @@ type File struct {
 	Added   []int
 }
 
-// Finding is one rule match on an added line.
+// Finding is one rule match on an added line, or for a removal rule, on a
+// removed line.
 type Finding struct {
 	// Trigger is the policy rule the match fires.
 	Trigger string
 	// Rule is the ast-grep rule that matched.
 	Rule string
 	Path string
-	// Line is the first added line the match covers.
+	// Line is the first added line the match covers, or for Removed, the
+	// first removed line, numbered in the base.
 	Line int
 	// Message is the rule's message.
 	Message string
+	// Removed marks a finding from ScanRemovals.
+	Removed bool
+
+	// text is the matched source, which ScanRemovals pairs on.
+	text string
 }
 
 // ErrVersion is returned when the ast-grep found is not Version.
 var ErrVersion = errors.New("ast-grep version mismatch")
 
-// Scan runs pack over files with ast-grep and returns the matches that cover
-// an added line, sorted by path, line and rule. A match only in removed or
-// unchanged lines is ignored. With no rules or no files it runs nothing.
+// Scan runs pack's rules that fire on added lines over files with ast-grep
+// and returns the matches that cover an added line, sorted by path, line and
+// rule. A match only in removed or unchanged lines is ignored, and so are
+// removal rules (see ScanRemovals). With no rules or no files it runs
+// nothing.
 //
 // The files are written to a fresh temporary directory, so ast-grep never
 // sees the repository, its configuration or its ignore files, and it runs
@@ -71,33 +83,135 @@ var ErrVersion = errors.New("ast-grep version mismatch")
 // including a version other than Version, is an error, so a rule that could
 // not run is never read as a rule that found nothing (ADR 0003, ADR 0026).
 func Scan(ctx context.Context, pack Pack, files []File, opts Options) ([]Finding, error) {
+	found, err := scan(ctx, pack.Additions(), files, opts)
+	return withoutText(found), err
+}
+
+// withoutText clears the matched text, which only pairing needs.
+func withoutText(found []Finding) []Finding {
+	for i := range found {
+		found[i].text = ""
+	}
+	return found
+}
+
+// ScanRemovals runs pack's removal rules over both sides of a change: base
+// holds the base's copies of files with removed lines, and head the head's
+// copies with added lines. For each file and rule, matches on added lines
+// cancel matches on removed lines, so moving a guard is not removing it;
+// the removed matches left over are returned, numbered in the base, sorted
+// by path, line and rule. Like Scan, any failure is an error. With no removal
+// rules or no base files it runs nothing.
+func ScanRemovals(ctx context.Context, pack Pack, base, head []File, opts Options) ([]Finding, error) {
+	pack = pack.Removals()
+	if len(pack.Rules) == 0 || len(base) == 0 {
+		return nil, nil
+	}
+	removed, err := scan(ctx, pack, base, opts)
+	if err != nil {
+		return nil, err
+	}
+	added, err := scan(ctx, pack, head, opts)
+	if err != nil {
+		return nil, err
+	}
+	return withoutText(netRemovals(removed, added)), nil
+}
+
+// netRemovals pairs each added finding with a removed one of the same file
+// and rule, first by matched text (a guard moved, or kept on an edited
+// line), then any left over by count (a guard reworded), and marks the
+// removed findings left unpaired Removed.
+func netRemovals(removed, added []Finding) []Finding {
+	type key struct{ path, rule string }
+	byText := map[key]map[string]int{}
+	for _, f := range added {
+		k := key{f.Path, f.Rule}
+		if byText[k] == nil {
+			byText[k] = map[string]int{}
+		}
+		byText[k][f.text]++
+	}
+	var left []Finding
+	for _, f := range removed {
+		if n := byText[key{f.Path, f.Rule}][f.text]; n > 0 {
+			byText[key{f.Path, f.Rule}][f.text] = n - 1
+			continue
+		}
+		left = append(left, f)
+	}
+	spare := map[key]int{}
+	for k, texts := range byText {
+		for _, n := range texts {
+			spare[k] += n
+		}
+	}
+	var out []Finding
+	for _, f := range left {
+		k := key{f.Path, f.Rule}
+		if spare[k] > 0 {
+			spare[k]--
+			continue
+		}
+		f.Removed = true
+		out = append(out, f)
+	}
+	return out
+}
+
+func scan(ctx context.Context, pack Pack, files []File, opts Options) ([]Finding, error) {
 	if len(pack.Rules) == 0 || len(files) == 0 {
 		return nil, nil
 	}
-	opts = withDefaults(opts)
-	bin, err := locate(opts.Binary)
+	matches, byPath, err := runRules(ctx, pack, files, opts)
 	if err != nil {
 		return nil, err
 	}
+	return findings(matches, byPath), nil
+}
+
+// findings keeps the matches that cover an added line, sorted by path, line
+// and rule, without duplicates.
+func findings(matches []match, files map[string]File) []Finding {
+	var out []Finding
+	for _, m := range matches {
+		f := files[m.path]
+		if line, ok := firstAdded(f.Added, m.Range.Start.Line+1, m.Range.End.Line+1); ok {
+			out = append(out, Finding{Trigger: m.trigger, Rule: m.RuleID, Path: m.path, Line: line, Message: m.Message, text: strings.Join(strings.Fields(m.Text), " ")})
+		}
+	}
+	slices.SortFunc(out, compare)
+	return slices.CompactFunc(out, func(a, b Finding) bool { return compare(a, b) == 0 })
+}
+
+// runRules writes files to a fresh temporary directory, runs pack's rules
+// over them with ast-grep there, and returns every match with the files by
+// path. See Scan for how ast-grep is confined.
+func runRules(ctx context.Context, pack Pack, files []File, opts Options) ([]match, map[string]File, error) {
+	opts = withDefaults(opts)
+	bin, err := locate(opts.Binary)
+	if err != nil {
+		return nil, nil, err
+	}
 	dir, err := os.MkdirTemp("", "priskinator-content-")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 
 	if err := checkVersion(ctx, bin, dir, opts); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	src := filepath.Join(dir, "src")
-	byPath, err := writeFiles(src, files)
+	byPath, err := writeFiles(src, files, MaxFileBytes)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// An empty project config, so ast-grep looks for none in the
 	// directories above the temporary one.
 	config := filepath.Join(dir, "sgconfig.yml")
 	if err := os.WriteFile(config, []byte("ruleDirs: []\n"), 0o600); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	args := []string{
 		"scan", "--config", config, "--inline-rules", pack.inline(), "--json=stream",
@@ -110,9 +224,10 @@ func Scan(ctx context.Context, pack Pack, files []File, opts Options) ([]Finding
 	}
 	out, err := run(ctx, bin, src, opts.Timeout, opts.MaxOutputBytes, args...)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return parse(out, pack, byPath)
+	matches, err := decode(out, pack, byPath)
+	return matches, byPath, err
 }
 
 func withDefaults(opts Options) Options {
@@ -130,9 +245,14 @@ func locate(bin string) (string, error) {
 	if bin == "" {
 		bin = "ast-grep"
 	}
+	return lookPath("ast-grep", bin)
+}
+
+// lookPath finds bin, calling it tool in the error.
+func lookPath(tool, bin string) (string, error) {
 	path, err := exec.LookPath(bin)
 	if err != nil {
-		return "", fmt.Errorf("find ast-grep: %w", err)
+		return "", fmt.Errorf("find %s: %w", tool, err)
 	}
 	return path, nil
 }
@@ -151,8 +271,9 @@ func checkVersion(ctx context.Context, bin, dir string, opts Options) error {
 }
 
 // writeFiles writes each file under dir at its repository path and returns
-// the files by path. A path that would land outside dir is an error.
-func writeFiles(dir string, files []File) (map[string]File, error) {
+// the files by path. A path that would land outside dir or a file over limit
+// bytes is an error.
+func writeFiles(dir string, files []File, limit int) (map[string]File, error) {
 	byPath := make(map[string]File, len(files))
 	for _, f := range files {
 		name := filepath.FromSlash(f.Path)
@@ -162,8 +283,8 @@ func writeFiles(dir string, files []File) (map[string]File, error) {
 		if _, dup := byPath[f.Path]; dup {
 			return nil, fmt.Errorf("scan %q: listed twice", f.Path)
 		}
-		if len(f.Content) > MaxFileBytes {
-			return nil, fmt.Errorf("scan %q: %d bytes, over the %d-byte limit", f.Path, len(f.Content), MaxFileBytes)
+		if len(f.Content) > limit {
+			return nil, fmt.Errorf("scan %q: %d bytes, over the %d-byte limit", f.Path, len(f.Content), limit)
 		}
 		full := filepath.Join(dir, name)
 		if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
@@ -197,41 +318,54 @@ func (c *cappedBuffer) Write(p []byte) (int, error) {
 	return n, nil
 }
 
-// smallLimit bounds how much of ast-grep's stderr an error quotes, and its
+// smallLimit bounds how much of a scanner's stderr an error quotes, and its
 // --version output.
 const smallLimit = 4096
 
-// run runs bin in dir with an empty environment and returns its output. A
-// non-zero exit, a timeout or output past the cap is an error.
+// run runs ast-grep in dir and returns its output.
 func run(ctx context.Context, bin, dir string, timeout time.Duration, limit int, args ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, bin, args...) //nolint:gosec // G204: bin is the configured ast-grep and args are built here, not taken from the repository
-	cmd.Dir = dir
-	cmd.Env = []string{}
-	stdout := &cappedBuffer{limit: limit}
-	stderr := &cappedBuffer{limit: smallLimit}
-	cmd.Stdout, cmd.Stderr = stdout, stderr
-	err := cmd.Run()
-	if ctx.Err() != nil {
-		return nil, fmt.Errorf("ast-grep %s: timed out after %s", args[0], timeout)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("ast-grep %s: %w: %s", args[0], err, strings.TrimSpace(stderr.buf.String()))
-	}
-	if stdout.over {
-		return nil, fmt.Errorf("ast-grep %s: output over %d bytes", args[0], limit)
-	}
-	return stdout.buf.Bytes(), nil
+	out, _, err := runTool(ctx, "ast-grep", bin, dir, timeout, limit, args...)
+	return out, err
 }
 
-// match is the part of one ast-grep JSON match Scan reads. Lines are
-// 0-based.
+// runTool runs bin, called tool in errors, in dir with an empty environment.
+// It returns what bin wrote to stdout and the start of what it wrote to
+// stderr. A non-zero exit, a timeout or output past the cap is an error.
+func runTool(ctx context.Context, tool, bin, dir string, timeout time.Duration, limit int, args ...string) (stdout []byte, stderr string, err error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bin, args...) //nolint:gosec // G204: bin is the configured scanner and args are built here, not taken from the repository
+	cmd.Dir = dir
+	cmd.Env = []string{}
+	outBuf := &cappedBuffer{limit: limit}
+	errBuf := &cappedBuffer{limit: smallLimit}
+	cmd.Stdout, cmd.Stderr = outBuf, errBuf
+	err = cmd.Run()
+	stderr = strings.TrimSpace(errBuf.buf.String())
+	if ctx.Err() != nil {
+		return nil, stderr, fmt.Errorf("%s %s: timed out after %s", tool, args[0], timeout)
+	}
+	if err != nil {
+		return nil, stderr, fmt.Errorf("%s %s: %w: %s", tool, args[0], err, stderr)
+	}
+	if outBuf.over {
+		return nil, stderr, fmt.Errorf("%s %s: output over %d bytes", tool, args[0], limit)
+	}
+	return outBuf.buf.Bytes(), stderr, nil
+}
+
+// match is the part of one ast-grep JSON match the package reads. Lines are
+// 0-based; byte offsets are a half-open range into the file.
 type match struct {
 	RuleID  string `json:"ruleId"`
 	File    string `json:"file"`
 	Message string `json:"message"`
+	Text    string `json:"text"`
 	Range   struct {
+		ByteOffset struct {
+			Start int `json:"start"`
+			End   int `json:"end"`
+		} `json:"byteOffset"`
 		Start struct {
 			Line int `json:"line"`
 		} `json:"start"`
@@ -239,17 +373,19 @@ type match struct {
 			Line int `json:"line"`
 		} `json:"end"`
 	} `json:"range"`
+
+	// path is File as a repository path, and trigger the matched rule's.
+	path, trigger string
 }
 
-// parse reads ast-grep's --json=stream output and keeps the matches that
-// cover an added line. A match for a rule or file Scan didn't pass is an
-// error, since the output can't then be trusted.
-func parse(out []byte, pack Pack, files map[string]File) ([]Finding, error) {
+// decode reads ast-grep's --json=stream output. A match for a rule or file
+// that wasn't passed is an error, since the output can't then be trusted.
+func decode(out []byte, pack Pack, files map[string]File) ([]match, error) {
 	triggers := make(map[string]string, len(pack.Rules))
 	for _, r := range pack.Rules {
 		triggers[r.ID] = r.Trigger
 	}
-	var findings []Finding
+	var matches []match
 	sc := bufio.NewScanner(bytes.NewReader(out))
 	sc.Buffer(nil, len(out)+1)
 	for sc.Scan() {
@@ -264,17 +400,13 @@ func parse(out []byte, pack Pack, files map[string]File) ([]Finding, error) {
 		if !ok {
 			return nil, fmt.Errorf("ast-grep reported unknown rule %q", m.RuleID)
 		}
-		path := filepath.ToSlash(filepath.Clean(m.File))
-		f, ok := files[path]
-		if !ok {
+		m.path, m.trigger = filepath.ToSlash(filepath.Clean(m.File)), trigger
+		if _, ok := files[m.path]; !ok {
 			return nil, fmt.Errorf("ast-grep reported unknown file %q", m.File)
 		}
-		if line, ok := firstAdded(f.Added, m.Range.Start.Line+1, m.Range.End.Line+1); ok {
-			findings = append(findings, Finding{Trigger: trigger, Rule: m.RuleID, Path: path, Line: line, Message: m.Message})
-		}
+		matches = append(matches, m)
 	}
-	slices.SortFunc(findings, compare)
-	return slices.CompactFunc(findings, func(a, b Finding) bool { return compare(a, b) == 0 }), nil
+	return matches, nil
 }
 
 // firstAdded returns the first added line from first to last, inclusive.

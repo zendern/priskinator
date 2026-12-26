@@ -226,9 +226,9 @@ func TestGateUsage(t *testing.T) {
 	}
 }
 
-func TestGateTakesTheAstGrepFlag(t *testing.T) {
+func TestGateTakesTheScannerFlags(t *testing.T) {
 	_, stderr, _ := runCLI("gate", "--bogus")
-	if !strings.Contains(stderr, "-ast-grep string") {
-		t.Errorf("usage = %q, want the --ast-grep flag listed", stderr)
+	if !strings.Contains(stderr, "-ast-grep string") || !strings.Contains(stderr, "-gitleaks string") {
+		t.Errorf("usage = %q, want the --ast-grep and --gitleaks flags listed", stderr)
 	}
 }

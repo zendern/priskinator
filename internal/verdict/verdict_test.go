@@ -296,9 +296,9 @@ func TestEvaluateInvalidHeadPolicy(t *testing.T) {
 func TestEvaluateListsUnevaluatedRules(t *testing.T) {
 	v := Evaluate(Input{Policy: resolved(t, ""), ChangeSet: docs()})
 	want := []string{
-		"G7.security-content",
+		"G7.secrets", "G7.security-content",
 		"G8.base-image", "G8.install-hooks", "G8.new-dependency",
-		"G9.ci-escape-hatches", "G9.snapshot-only", "G9.suppressions", "G9.test-deletion", "G9.test-skips",
+		"G9.ci-escape-hatches", "G9.suppressions", "G9.test-skips",
 	}
 	if !slices.Equal(v.NotEvaluated, want) {
 		t.Errorf("NotEvaluated = %v, want %v", v.NotEvaluated, want)
@@ -518,5 +518,57 @@ func TestDegradedErrorsAreJoined(t *testing.T) {
 	want := "content rules did not run: no ast-grep; AI assessment did not return a result: timeout"
 	if v.Error != want || v.Evaluation != EvaluationDegraded {
 		t.Fatalf("Error = %q (%q), want %q", v.Error, v.Evaluation, want)
+	}
+}
+
+func TestCommentOnlyReasonNamesTheRule(t *testing.T) {
+	res := resolved(t, "version: 1\ntriggers:\n  G2.gate-governance: {add_paths: [\"internal/policy/defaults.yaml\"]}\n")
+	cs := changeset.ChangeSet{Files: []changeset.File{{Path: "internal/policy/defaults.yaml", Status: changeset.StatusModified, CommentOnly: true}}}
+	v := Evaluate(Input{Policy: res, ChangeSet: cs})
+	want := Reason{Rule: "G2.gate-governance", File: "internal/policy/defaults.yaml", Detail: `comment-only change, matches "internal/policy/defaults.yaml"`}
+	if v.Risk != policy.RiskLow || !hasReason(v, want) {
+		t.Fatalf("verdict risk %s, reasons %+v; want low with %+v", v.Risk, v.Reasons, want)
+	}
+}
+
+// TestCommentOnlyNeverRaisesRisk is a property test (ADR 0027): marking any
+// files of a change comment-only never raises its risk.
+func TestCommentOnlyNeverRaisesRisk(t *testing.T) {
+	res := resolved(t, "version: 1\ntriggers:\n  G3.lint-config: {comment_only: full}\nscoring:\n  floors:\n    - {description: core, paths: [\"internal/**\"], risk: high}\n")
+	paths := []string{".github/workflows/ci.yml", ".golangci.yml", "internal/a/a.go", "internal/a/a_test.go", "docs/a.md", "cmd/x/main.go", "auth/login.py"}
+	rng := rand.New(rand.NewPCG(1, 2))
+	for range 500 {
+		var plain, marked changeset.ChangeSet
+		for _, p := range paths {
+			if rng.IntN(2) == 0 {
+				continue
+			}
+			f := file(p, rng.IntN(300))
+			plain.Files = append(plain.Files, f)
+			f.CommentOnly = rng.IntN(2) == 0
+			marked.Files = append(marked.Files, f)
+		}
+		a := Evaluate(Input{Policy: res, ChangeSet: plain})
+		b := Evaluate(Input{Policy: res, ChangeSet: marked})
+		if b.Risk.Rank() > a.Risk.Rank() {
+			t.Fatalf("marking files comment-only raised %s to %s:\n%+v", a.Risk, b.Risk, marked.Files)
+		}
+	}
+}
+
+func TestFloorSkipTestsKeepsNonTestFiles(t *testing.T) {
+	res := resolved(t, "version: 1\nscoring:\n  floors:\n    - {description: core, paths: [\"internal/**\"], risk: high, skip_tests: true}\n")
+	test := file("internal/engine/engine_test.go", 10)
+	test.Test = true
+	v := Evaluate(Input{Policy: res, ChangeSet: changeset.ChangeSet{Files: []changeset.File{test, file("internal/testgit/testgit.go", 10)}}})
+	if v.Risk != policy.RiskHigh || !hasReason(v, Reason{Rule: "floor", File: "internal/testgit/testgit.go", Detail: "high floor: core"}) {
+		t.Fatalf("risk %s, reasons %+v; want the helper still floored", v.Risk, v.Reasons)
+	}
+	if hasReason(v, Reason{Rule: "floor", File: "internal/engine/engine_test.go", Detail: "high floor: core"}) {
+		t.Fatal("the test file still reached a floor that skips tests")
+	}
+	only := Evaluate(Input{Policy: res, ChangeSet: changeset.ChangeSet{Files: []changeset.File{test}}})
+	if only.Risk != policy.RiskLow {
+		t.Fatalf("a test-only change = %s, want low", only.Risk)
 	}
 }

@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted; amended by 0027, 0034, 0035, 0036, 0039
 date: 2026-10-13
 decision-makers: Nathan Zender
 ---
@@ -25,6 +25,8 @@ Some changes must always get human review regardless of their size or risk score
 
 ## Decision Outcome
 
+Amended by ADR 0027: a path rule whose matched files only edit inert comments fires at the policy's `comment_only.risk` when that is lower than its own risk, unless the rule sets `comment_only: full`; it still names its reviewers.
+
 Chosen option: "Path rules plus content rules", because path rules alone cannot see suppressions, test tampering, or script redirection, and AI-only detection is not deterministic. Native forge path rules stay in place as defense in depth.
 
 ### Trigger groups (default baseline)
@@ -34,7 +36,7 @@ Each rule has a stable ID used in verdicts, evidence, routing, and waivers.
 **G1 — CI/CD pipeline definitions** (T1, T2)
 `.github/workflows/**`, `.github/actions/**`, `action.yml`, `.gitlab-ci.yml`, `.gitlab/**`, `Jenkinsfile`, `.circleci/**`, `azure-pipelines.yml`, `.buildkite/**`, `bitbucket-pipelines.yml`
 
-**G2 — Gate and governance files** (T1)
+**G2 — Gate and governance files** (T1). Amended by ADR 0039: gitleaks settings are watched too.
 priskinator policy and prompt files, octo-sts trust policies (`.github/chainguard/**`, ADR 0017), `CODEOWNERS` in any supported location, `.gitattributes`, `.gitmodules`, `.github/dependabot.yml`, `renovate.json*`, settings-as-code files
 
 **G3 — Lint, format, and type-check configuration** (T2)
@@ -49,11 +51,11 @@ priskinator policy and prompt files, octo-sts trust policies (`.github/chainguar
 **G6 — Build and task scripts that CI invokes** (T2)
 `Makefile`, `justfile`, `Taskfile.y*ml`, `mise.toml` tasks, the `scripts` key in `package.json`, `scripts/ci/**`, test-skipping build options such as Maven Surefire `skipTests`
 
-**G7 — Security-sensitive code** (T5)
+**G7 — Security-sensitive code** (T5). Amended by ADR 0035: which content rules run and how; and by ADR 0039: gitleaks finds hardcoded credentials, as `G7.secrets`.
 - Paths, configured per repo, for example `**/auth/**`, `**/authz/**`, `**/security/**`, `**/crypto/**`, `**/session*/**`, `**/middleware/*auth*`
 - Content rules, per language: removed auth decorators or guards, disabled TLS verification, JWT verification without an algorithm allow-list, wildcard CORS with credentials, cookie security flags turned off, hardcoded credentials, new raw SQL construction
 
-**G8 — Supply chain** (T6)
+**G8 — Supply chain** (T6). Amended by ADR 0036: how each is detected and which manifests are read.
 - A new direct dependency in any manifest
 - Registry or index configuration: `.npmrc`, `.yarnrc.yml`, `pip.conf`, index URLs in `pyproject.toml` or `uv.toml`, `.cargo/config.toml`, `replace` directives in `go.mod`
 - Package install hooks: `preinstall`, `install`, `postinstall`, `prepare`
@@ -61,7 +63,7 @@ priskinator policy and prompt files, octo-sts trust policies (`.github/chainguar
 
 Version bumps of existing dependencies are scored as risk (ADR 0007), not mandatory triggers, so Renovate and Dependabot PRs do not flood reviewers. A repo can make them mandatory.
 
-**G9 — Gaming signals in added lines** (T3, T4)
+**G9 — Gaming signals in added lines** (T3, T4). Amended by ADR 0034: how each is detected and which languages run first.
 Evaluated on added lines only, using tree-sitter so matches inside string literals are ignored:
 - Suppressions: `# noqa`, `# type: ignore`, `# pylint: disable`, `# pragma: no cover`, `eslint-disable*`, `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`, `istanbul ignore`, `//nolint`, `#[allow(...)]`, `@SuppressWarnings`, `rubocop:disable`
 - Skips: `pytest.mark.skip`, `pytest.mark.xfail`, `pytest.skip(`, `unittest.skip`, `it.skip`, `describe.skip`, `test.skip`, `xit`, `xdescribe`, `t.Skip(`, `#[ignore]`, `@Disabled`, `@Ignore`

@@ -120,11 +120,11 @@ func TestRunEvaluatesTheChange(t *testing.T) {
 
 func TestEvaluationTakesEveryInput(t *testing.T) {
 	got := evaluation(Request{
-		Repository: "o/r", HeadSHA: "head", Dir: "dir", OrgPolicyPath: "org.yaml", AstGrep: "sg", ToolVersion: "v1",
+		Repository: "o/r", HeadSHA: "head", Dir: "dir", OrgPolicyPath: "org.yaml", AstGrep: "sg", Gitleaks: "gl", ToolVersion: "v1",
 	}, "tip", "parent")
 	want := engine.Request{
 		Repo: "dir", Base: "tip", Parent: "parent", Head: "head", FromMergeBase: true,
-		OrgPolicyPath: "org.yaml", AstGrep: "sg", ToolVersion: "v1",
+		OrgPolicyPath: "org.yaml", AstGrep: "sg", Gitleaks: "gl", ToolVersion: "v1",
 	}
 	if got != want {
 		t.Errorf("evaluation = %+v, want %+v", got, want)

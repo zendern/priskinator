@@ -46,7 +46,7 @@ Layout:
 | `internal/changeset` | Change set from git, read as data |
 | `internal/policy` | Policy schema, validation, layering |
 | `internal/triggers` | Mandatory human-review rules (G1-G10) |
-| `internal/content` | ast-grep rule packs over added lines |
+| `internal/content` | ast-grep rule packs and gitleaks over added lines |
 | `internal/scoring` | Risk score and factor breakdown |
 | `internal/verdict` | Fail-closed verdict |
 | `internal/evidence` | Evidence records and sinks |
