@@ -2,12 +2,12 @@
 #
 # For Go, Python, JavaScript and TypeScript: TLS verification turned off, JWT
 # verification without an algorithm allow list, CORS that allows any origin
-# with credentials, cookie security flags turned off, credentials in the
-# source and SQL built from strings. The rules match syntax nodes, so the
-# same text in a plain comment or an unrelated string never fires. The
-# javascript, typescript and tsx rules are the same rule for each grammar;
-# TestG7RulesMatchAcrossGrammars keeps them in step. Removed auth guards are
-# checked separately (#26).
+# with credentials, cookie security flags turned off and SQL built from
+# strings. The rules match syntax nodes, so the same text in a plain comment
+# or an unrelated string never fires. The javascript, typescript and tsx rules
+# are the same rule for each grammar; TestG7RulesMatchAcrossGrammars keeps
+# them in step. Removed auth guards are checked separately (#26), and
+# hardcoded credentials belong to a secret scanner, not to ast-grep (ADR 0035).
 
 id: go-tls-verify-off
 language: go
@@ -55,33 +55,6 @@ rule:
       inside: {stopBy: end, kind: composite_literal, has: {field: type, regex: 'Cookie$'}}
     - pattern: '$C.Secure = false'
     - pattern: '$C.HttpOnly = false'
----
-id: go-credential-token
-language: go
-message: credential in the source
-metadata: {trigger: G7.security-content}
-rule:
-  kind: interpreted_string_literal
-  regex: '^"(AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36,}|xox[abprs]-[A-Za-z0-9-]{10,}|sk_live_[A-Za-z0-9]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)'
----
-id: go-hardcoded-credential
-language: go
-message: hardcoded credential
-metadata: {trigger: G7.security-content}
-ignores: ["**/*_test.go", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*", "**/__tests__/**", "**/testdata/**", "**/fixtures/**"]
-rule:
-  any:
-    - any: [{kind: const_spec}, {kind: var_spec}]
-      all:
-        - has: {field: name, regex: '(?i)(passw(or)?d|secret|api_?key|access_?key|private_?key|auth_?token|client_?secret)$'}
-        - has: {field: value, stopBy: end, kind: interpreted_string_literal, regex: '^"[^"]{4,}"$'}
-    - kind: short_var_declaration
-      all:
-        - has: {field: left, regex: '(?i)(passw(or)?d|secret|api_?key|access_?key|private_?key|auth_?token|client_?secret)$'}
-        - has: {field: right, stopBy: end, kind: interpreted_string_literal, regex: '^"[^"]{4,}"$'}
-    - kind: keyed_element
-      regex: '(?i)^\w*(passw(or)?d|secret|api_?key|access_?key|private_?key|auth_?token|client_?secret):\s*"[^"]{4,}"$'
-  not: {has: {stopBy: end, kind: interpreted_string_literal, regex: '^"(AKIA|gh[pousr]_|xox[abprs]-|sk_live_|-----BEGIN)'}}
 ---
 id: go-sql-from-strings
 language: go
@@ -156,31 +129,6 @@ rule:
       inside: {stopBy: end, kind: call, has: {field: function, regex: '(?i)cookie'}}
     - {kind: assignment, regex: '^(SESSION|CSRF|LANGUAGE)_COOKIE_(SECURE|HTTPONLY)\s*=\s*False$'}
 ---
-id: python-credential-token
-language: python
-message: credential in the source
-metadata: {trigger: G7.security-content}
-rule:
-  kind: string_content
-  regex: '^(AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36,}|xox[abprs]-[A-Za-z0-9-]{10,}|sk_live_[A-Za-z0-9]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)'
----
-id: python-hardcoded-credential
-language: python
-message: hardcoded credential
-metadata: {trigger: G7.security-content}
-ignores: ["**/*_test.go", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*", "**/__tests__/**", "**/testdata/**", "**/fixtures/**"]
-rule:
-  any:
-    - kind: assignment
-      all:
-        - has: {field: left, regex: '(?i)(passw(or)?d|secret|api_?key|access_?key|private_?key|auth_?token|client_?secret)$'}
-        - has: {field: right, kind: string, regex: '^["''][^"'']{4,}["'']$'}
-    - kind: keyword_argument
-      all:
-        - has: {field: name, regex: '(?i)(passw(or)?d|secret|api_?key|access_?key|private_?key|auth_?token|client_?secret)$'}
-        - has: {field: value, kind: string, regex: '^["''][^"'']{4,}["'']$'}
-  not: {has: {stopBy: end, kind: string_content, regex: '^(AKIA|gh[pousr]_|xox[abprs]-|sk_live_|-----BEGIN)'}}
----
 id: python-sql-from-strings
 language: python
 message: SQL built from strings
@@ -233,35 +181,6 @@ rule:
   regex: '^["'']?(secure|httpOnly)["'']?\s*:\s*false$'
   inside: {stopBy: end, kind: call_expression, has: {field: function, regex: '(?i)(cookie|session)'}}
 ---
-id: javascript-credential-token
-language: javascript
-message: credential in the source
-metadata: {trigger: G7.security-content}
-rule:
-  kind: string_fragment
-  regex: '^(AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36,}|xox[abprs]-[A-Za-z0-9-]{10,}|sk_live_[A-Za-z0-9]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)'
----
-id: javascript-hardcoded-credential
-language: javascript
-message: hardcoded credential
-metadata: {trigger: G7.security-content}
-ignores: ["**/*_test.go", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*", "**/__tests__/**", "**/testdata/**", "**/fixtures/**"]
-rule:
-  any:
-    - kind: variable_declarator
-      all:
-        - has: {field: name, regex: '(?i)(passw(or)?d|secret|api_?key|access_?key|private_?key|auth_?token|client_?secret)$'}
-        - has: {field: value, kind: string, regex: '^["''][^"'']{4,}["'']$'}
-    - kind: pair
-      all:
-        - has: {field: key, regex: '(?i)^["'']?\w*(passw(or)?d|secret|api_?key|access_?key|private_?key|auth_?token|client_?secret)["'']?$'}
-        - has: {field: value, kind: string, regex: '^["''][^"'']{4,}["'']$'}
-    - kind: assignment_expression
-      all:
-        - has: {field: left, regex: '(?i)(passw(or)?d|secret|api_?key|access_?key|private_?key|auth_?token|client_?secret)$'}
-        - has: {field: right, kind: string, regex: '^["''][^"'']{4,}["'']$'}
-  not: {has: {stopBy: end, kind: string_fragment, regex: '^(AKIA|gh[pousr]_|xox[abprs]-|sk_live_|-----BEGIN)'}}
----
 id: javascript-sql-from-strings
 language: javascript
 message: SQL built from strings
@@ -312,35 +231,6 @@ rule:
   regex: '^["'']?(secure|httpOnly)["'']?\s*:\s*false$'
   inside: {stopBy: end, kind: call_expression, has: {field: function, regex: '(?i)(cookie|session)'}}
 ---
-id: typescript-credential-token
-language: typescript
-message: credential in the source
-metadata: {trigger: G7.security-content}
-rule:
-  kind: string_fragment
-  regex: '^(AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36,}|xox[abprs]-[A-Za-z0-9-]{10,}|sk_live_[A-Za-z0-9]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)'
----
-id: typescript-hardcoded-credential
-language: typescript
-message: hardcoded credential
-metadata: {trigger: G7.security-content}
-ignores: ["**/*_test.go", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*", "**/__tests__/**", "**/testdata/**", "**/fixtures/**"]
-rule:
-  any:
-    - kind: variable_declarator
-      all:
-        - has: {field: name, regex: '(?i)(passw(or)?d|secret|api_?key|access_?key|private_?key|auth_?token|client_?secret)$'}
-        - has: {field: value, kind: string, regex: '^["''][^"'']{4,}["'']$'}
-    - kind: pair
-      all:
-        - has: {field: key, regex: '(?i)^["'']?\w*(passw(or)?d|secret|api_?key|access_?key|private_?key|auth_?token|client_?secret)["'']?$'}
-        - has: {field: value, kind: string, regex: '^["''][^"'']{4,}["'']$'}
-    - kind: assignment_expression
-      all:
-        - has: {field: left, regex: '(?i)(passw(or)?d|secret|api_?key|access_?key|private_?key|auth_?token|client_?secret)$'}
-        - has: {field: right, kind: string, regex: '^["''][^"'']{4,}["'']$'}
-  not: {has: {stopBy: end, kind: string_fragment, regex: '^(AKIA|gh[pousr]_|xox[abprs]-|sk_live_|-----BEGIN)'}}
----
 id: typescript-sql-from-strings
 language: typescript
 message: SQL built from strings
@@ -390,35 +280,6 @@ rule:
   kind: pair
   regex: '^["'']?(secure|httpOnly)["'']?\s*:\s*false$'
   inside: {stopBy: end, kind: call_expression, has: {field: function, regex: '(?i)(cookie|session)'}}
----
-id: tsx-credential-token
-language: tsx
-message: credential in the source
-metadata: {trigger: G7.security-content}
-rule:
-  kind: string_fragment
-  regex: '^(AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36,}|xox[abprs]-[A-Za-z0-9-]{10,}|sk_live_[A-Za-z0-9]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)'
----
-id: tsx-hardcoded-credential
-language: tsx
-message: hardcoded credential
-metadata: {trigger: G7.security-content}
-ignores: ["**/*_test.go", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*", "**/__tests__/**", "**/testdata/**", "**/fixtures/**"]
-rule:
-  any:
-    - kind: variable_declarator
-      all:
-        - has: {field: name, regex: '(?i)(passw(or)?d|secret|api_?key|access_?key|private_?key|auth_?token|client_?secret)$'}
-        - has: {field: value, kind: string, regex: '^["''][^"'']{4,}["'']$'}
-    - kind: pair
-      all:
-        - has: {field: key, regex: '(?i)^["'']?\w*(passw(or)?d|secret|api_?key|access_?key|private_?key|auth_?token|client_?secret)["'']?$'}
-        - has: {field: value, kind: string, regex: '^["''][^"'']{4,}["'']$'}
-    - kind: assignment_expression
-      all:
-        - has: {field: left, regex: '(?i)(passw(or)?d|secret|api_?key|access_?key|private_?key|auth_?token|client_?secret)$'}
-        - has: {field: right, kind: string, regex: '^["''][^"'']{4,}["'']$'}
-  not: {has: {stopBy: end, kind: string_fragment, regex: '^(AKIA|gh[pousr]_|xox[abprs]-|sk_live_|-----BEGIN)'}}
 ---
 id: tsx-sql-from-strings
 language: tsx

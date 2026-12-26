@@ -25,7 +25,7 @@ cases in `internal/content`'s tests.
   `TestG9Rules` lists every match they must give.
 - `g7.yml`: G7 security-sensitive logic (ADR 0035): TLS verification off, JWT
   without an algorithm allow list, CORS for any origin with credentials,
-  cookie flags off, credentials in the source and SQL built from strings.
+  cookie flags off and SQL built from strings.
   Fixtures are in `../testdata/g7`; `TestG7Rules` lists every match they
   must give, and the JavaScript, TypeScript and TSX copies of each rule must
   stay identical.

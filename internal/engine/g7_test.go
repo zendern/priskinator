@@ -11,13 +11,12 @@ import (
 
 // TestEvaluateRunsTheShippedG7Rules replays a pull request that turns off
 // TLS verification outside the security paths, through the shipped rules
-// (ADR 0035, #26). A fake password in a test file doesn't fire.
+// (ADR 0035, #26).
 func TestEvaluateRunsTheShippedG7Rules(t *testing.T) {
 	r := testgit.New(t)
 	r.Write("client/client.go", "package client\n\nimport \"crypto/tls\"\n\nvar Config = &tls.Config{}\n")
 	base := r.Commit("base")
 	r.Write("client/client.go", "package client\n\nimport \"crypto/tls\"\n\nvar Config = &tls.Config{InsecureSkipVerify: true}\n")
-	r.Write("client/client_test.go", "package client\n\nconst testPassword = \"hunter22\"\n")
 	head := r.Commit("head")
 
 	v := Evaluate(context.Background(), Request{Repo: r.Dir, Base: base, Head: head})

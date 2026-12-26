@@ -22,12 +22,14 @@ ADR 0006 makes security-sensitive logic a mandatory trigger wherever it appears,
 ## Considered Options
 
 1. All seven patterns at once, including removed guards
-2. The six patterns visible in added lines now; removed guards next, with a base-side scan
+2. The five syntax patterns visible in added lines now; removed guards next, with a base-side scan; hardcoded credentials left to a secret scanner
 3. Path rules only
 
 ## Decision Outcome
 
-Chosen option: "The six patterns visible in added lines now; removed guards next, with a base-side scan", because those six are plain syntax in the head, while removed guards need the engine to scan the base's copy of removed lines, which is a change of its own.
+Chosen option: "The five syntax patterns visible in added lines now; removed guards next, with a base-side scan; hardcoded credentials left to a secret scanner", because those five are plain syntax in the head, while removed guards need the engine to scan the base's copy of removed lines, which is a change of its own.
+
+Hardcoded credentials are not a syntax problem. What marks them is the shape and randomness of the value, in any file type, and a secret scanner such as gitleaks maintains hundreds of those rules. A few token shapes and variable names written as ast-grep rules would find less and flag more harmless literals. Finding them is a separate change that runs gitleaks.
 
 The pack `internal/content/rules/g7.yml` fires `G7.security-content` for Go, Python, JavaScript, TypeScript and TSX:
 
@@ -35,7 +37,6 @@ The pack `internal/content/rules/g7.yml` fires `G7.security-content` for Go, Pyt
 - **JWT without an algorithm allow list:** golang-jwt `jwt.Parse`/`ParseWithClaims` without `jwt.WithValidMethods`; PyJWT `jwt.decode` without `algorithms=`, and `"verify_signature": False`; `jwt.verify` and jose `jwtVerify` without an `algorithms` option.
 - **CORS for any origin with credentials:** Go `cors.Options`/`cors.Config` literals that combine credentials with `"*"`, all origins or an origin function, and handlers that set `Access-Control-Allow-Credentials: true` beside a `*` or reflected origin; flask-cors with `supports_credentials=True` and no specific origins, FastAPI's middleware with `allow_origins=["*"]` and credentials, Django's allow-all setting in a module that allows credentials; JS/TS objects with `credentials: true` and `origin: "*"` or `true`.
 - **Cookie flags off:** `Secure` or `HttpOnly` false on a Go `http.Cookie`; `secure=False` or `httponly=False` in a cookie call and Django's `*_COOKIE_SECURE`/`*_COOKIE_HTTPONLY = False`; `secure: false` or `httpOnly: false` inside a call named like cookie or session (so a mailer's `secure: false` doesn't fire).
-- **Credentials in the source:** string literals with a known token shape (AWS access key IDs, GitHub and Slack tokens, `sk_live_` keys, private key headers), everywhere. Named credentials (a variable, constant, field, key or keyword argument named like a password, secret, API key, access or private key, auth token or client secret, set to a literal of at least four characters) everywhere except test files, `testdata/` and `fixtures/`, where fake passwords are normal.
 - **SQL built from strings:** a string that starts like a statement (`SELECT ... FROM`, `INSERT INTO`, `UPDATE ... SET`, `DELETE FROM`) joined with `+`, Go `fmt.Sprintf` with a verb, Python f-strings, `%` and `.format`, and JS/TS template literals with substitutions. Parameterised queries don't fire.
 
 The JavaScript, TypeScript and TSX rules are one rule written for each grammar, and a test keeps the three copies identical.
@@ -45,7 +46,8 @@ The JavaScript, TypeScript and TSX rules are one rule written for each grammar, 
 - Good, because `G7.security-content` now runs on every change, with file and line evidence for each hit.
 - Good, because each rule has positive and negative fixtures in `internal/content/testdata/g7`.
 - Bad, because removed auth decorators, guards and middleware are not detected yet; #26 stays open for them.
-- Bad, because a pattern list can't be complete: other JWT, CORS and SQL libraries go unseen until a rule names them, and named-credential matching will flag some harmless literals. Shadow mode (ADR 0013) and calibration on past PRs are how the rules get tuned.
+- Bad, because these rules don't find hardcoded credentials, so that part of G7 waits for the secret scanner.
+- Bad, because a pattern list can't be complete: other JWT, CORS and SQL libraries go unseen until a rule names them, and some matches will be harmless. Shadow mode (ADR 0013) and calibration on past PRs are how the rules get tuned.
 
 ### Confirmation
 

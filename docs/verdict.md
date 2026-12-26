@@ -39,10 +39,9 @@ inside a string or a plain comment never fires:
   in a CI step's commands
 - `G7.security-content`: TLS verification turned off, JWT verification
   without an algorithm allow list, CORS that allows any origin with
-  credentials, cookie `Secure` or `HttpOnly` turned off, credentials in the
-  source and SQL built from strings, in Go, Python, JavaScript and TypeScript
-  (ADR 0035). Named credentials such as `password = "..."` don't count in test
-  files, `testdata/` or `fixtures/`. Removed auth guards aren't detected yet.
+  credentials, cookie `Secure` or `HttpOnly` turned off and SQL built from
+  strings, in Go, Python, JavaScript and TypeScript (ADR 0035). Removed auth
+  guards aren't detected yet, and neither are secrets in the source.
 
 `G9.test-deletion` fires when a test file is deleted or loses more assertion
 lines than it gains, and `G9.snapshot-only` when snapshot or golden files
