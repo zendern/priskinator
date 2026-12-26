@@ -203,7 +203,7 @@ func runRules(ctx context.Context, pack Pack, files []File, opts Options) ([]mat
 		return nil, nil, err
 	}
 	src := filepath.Join(dir, "src")
-	byPath, err := writeFiles(src, files)
+	byPath, err := writeFiles(src, files, MaxFileBytes)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -245,9 +245,14 @@ func locate(bin string) (string, error) {
 	if bin == "" {
 		bin = "ast-grep"
 	}
+	return lookPath("ast-grep", bin)
+}
+
+// lookPath finds bin, calling it tool in the error.
+func lookPath(tool, bin string) (string, error) {
 	path, err := exec.LookPath(bin)
 	if err != nil {
-		return "", fmt.Errorf("find ast-grep: %w", err)
+		return "", fmt.Errorf("find %s: %w", tool, err)
 	}
 	return path, nil
 }
@@ -266,8 +271,9 @@ func checkVersion(ctx context.Context, bin, dir string, opts Options) error {
 }
 
 // writeFiles writes each file under dir at its repository path and returns
-// the files by path. A path that would land outside dir is an error.
-func writeFiles(dir string, files []File) (map[string]File, error) {
+// the files by path. A path that would land outside dir or a file over limit
+// bytes is an error.
+func writeFiles(dir string, files []File, limit int) (map[string]File, error) {
 	byPath := make(map[string]File, len(files))
 	for _, f := range files {
 		name := filepath.FromSlash(f.Path)
@@ -277,8 +283,8 @@ func writeFiles(dir string, files []File) (map[string]File, error) {
 		if _, dup := byPath[f.Path]; dup {
 			return nil, fmt.Errorf("scan %q: listed twice", f.Path)
 		}
-		if len(f.Content) > MaxFileBytes {
-			return nil, fmt.Errorf("scan %q: %d bytes, over the %d-byte limit", f.Path, len(f.Content), MaxFileBytes)
+		if len(f.Content) > limit {
+			return nil, fmt.Errorf("scan %q: %d bytes, over the %d-byte limit", f.Path, len(f.Content), limit)
 		}
 		full := filepath.Join(dir, name)
 		if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
@@ -312,32 +318,40 @@ func (c *cappedBuffer) Write(p []byte) (int, error) {
 	return n, nil
 }
 
-// smallLimit bounds how much of ast-grep's stderr an error quotes, and its
+// smallLimit bounds how much of a scanner's stderr an error quotes, and its
 // --version output.
 const smallLimit = 4096
 
-// run runs bin in dir with an empty environment and returns its output. A
-// non-zero exit, a timeout or output past the cap is an error.
+// run runs ast-grep in dir and returns its output.
 func run(ctx context.Context, bin, dir string, timeout time.Duration, limit int, args ...string) ([]byte, error) {
+	out, _, err := runTool(ctx, "ast-grep", bin, dir, timeout, limit, args...)
+	return out, err
+}
+
+// runTool runs bin, called tool in errors, in dir with an empty environment.
+// It returns what bin wrote to stdout and the start of what it wrote to
+// stderr. A non-zero exit, a timeout or output past the cap is an error.
+func runTool(ctx context.Context, tool, bin, dir string, timeout time.Duration, limit int, args ...string) (stdout []byte, stderr string, err error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, bin, args...) //nolint:gosec // G204: bin is the configured ast-grep and args are built here, not taken from the repository
+	cmd := exec.CommandContext(ctx, bin, args...) //nolint:gosec // G204: bin is the configured scanner and args are built here, not taken from the repository
 	cmd.Dir = dir
 	cmd.Env = []string{}
-	stdout := &cappedBuffer{limit: limit}
-	stderr := &cappedBuffer{limit: smallLimit}
-	cmd.Stdout, cmd.Stderr = stdout, stderr
-	err := cmd.Run()
+	outBuf := &cappedBuffer{limit: limit}
+	errBuf := &cappedBuffer{limit: smallLimit}
+	cmd.Stdout, cmd.Stderr = outBuf, errBuf
+	err = cmd.Run()
+	stderr = strings.TrimSpace(errBuf.buf.String())
 	if ctx.Err() != nil {
-		return nil, fmt.Errorf("ast-grep %s: timed out after %s", args[0], timeout)
+		return nil, stderr, fmt.Errorf("%s %s: timed out after %s", tool, args[0], timeout)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("ast-grep %s: %w: %s", args[0], err, strings.TrimSpace(stderr.buf.String()))
+		return nil, stderr, fmt.Errorf("%s %s: %w: %s", tool, args[0], err, stderr)
 	}
-	if stdout.over {
-		return nil, fmt.Errorf("ast-grep %s: output over %d bytes", args[0], limit)
+	if outBuf.over {
+		return nil, stderr, fmt.Errorf("%s %s: output over %d bytes", tool, args[0], limit)
 	}
-	return stdout.buf.Bytes(), nil
+	return outBuf.buf.Bytes(), stderr, nil
 }
 
 // match is the part of one ast-grep JSON match the package reads. Lines are
