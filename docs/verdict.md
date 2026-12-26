@@ -96,6 +96,17 @@ A floor with `skip_tests: true` leaves out test files, which priskinator
 identifies itself (`*_test.go`, `test_*.py`, `*.test.ts` and the like) and a
 policy can't widen; shared helpers and testdata stay covered (ADR 0028).
 
+Leaving files out of the score never hides them from the rules or the
+floors. A repository can leave out more with `scoring.exclude_paths` in its
+policy or `linguist-generated` marks in `.gitattributes`, within limits
+(ADR 0037). A pattern such as `**` that names no directory, file name or
+extension is ignored. So is one that would take the repository's own
+exclusions past half of the files it tracks at the base commit; an org
+baseline can lower that share, cap the number of patterns, or forbid repo
+exclusions. Each ignored pattern is listed under `policy-weakening-attempt`
+and the rest still apply. A pull request that adds or widens an exclusion
+fires `policy-loosening`.
+
 ## Your repository's numbers
 
 These are the built-in defaults from `internal/policy/defaults.yaml`. A
