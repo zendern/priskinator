@@ -172,7 +172,7 @@ func TestGateFromAnEvent(t *testing.T) {
 	run := func(name, payload string) (stdout, stderr string, code int) {
 		t.Setenv("GITHUB_EVENT_NAME", name)
 		t.Setenv("GITHUB_EVENT_PATH", writeFile(t, payload))
-		return runCLI("gate", "--github-event", "--repo", r.Dir)
+		return runCLI("gate", "--github-event", "--repo", r.Dir, "--mode", "print")
 	}
 
 	stdout, stderr, code := run("workflow_run", fmt.Sprintf(`{"workflow_run":{"head_sha":%q}}`, head))
@@ -216,6 +216,7 @@ func TestGateUsage(t *testing.T) {
 		{"--repository", "o/r", "--head-sha", "abc", "--format", "yaml"},
 		{"--repository", "o/r", "--head-sha", "abc", "extra"},
 		{"--repository", "o/r", "--head-sha", "abc", "--mode", "loud"},
+		{"--repository", "o/r", "--head-sha", "abc", "--mode", ""},
 		{"--repository", "o/r", "--head-sha", "abc", "--mode", "shadow", "--check-name", ""},
 		{"--bogus"},
 	} {

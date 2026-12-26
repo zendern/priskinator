@@ -1,0 +1,44 @@
+name: gate dogfood
+
+# Runs the gate action on this repository's own pull requests, as an adopter
+# would, so every pull request exercises it. It prints the verdict in the job's
+# log and posts nothing: posting needs the caller workflow and the trust policy.
+#
+# It follows ADR 0029. The `priskinator` workflow runs on every pull request
+# event and is the unprivileged signal; only its head commit is used. GitHub
+# takes this file from the default branch, and the checkout is the default
+# branch too, so a pull request can't change what rates it.
+on:
+  workflow_run:
+    workflows: [priskinator]
+    types: [completed]
+  # A push to main can change the policy, so it rates every open pull request.
+  push:
+    branches: [main]
+
+run-name: Rate ${{ github.event.workflow_run.head_branch || 'every open pull request' }}
+
+permissions: {}
+
+concurrency:
+  group: gate-dogfood-${{ github.event.workflow_run.head_sha || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rate:
+    name: rate pull requests
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read # finds the pull request by its head commit
+    steps:
+      # Only for action.yml. The gate downloads the commits it rates itself.
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Rate pull requests with the gate action
+        uses: ./
+        with:
+          mode: print
