@@ -40,9 +40,9 @@ Decisions for priskinator, recorded per [ADR 0001](0001-record-architecture-deci
 | [0035](0035-detect-g7-security-content.md) | Detect G7 security-sensitive logic with ast-grep rules | accepted |
 | [0036](0036-detect-g8-supply-chain-changes.md) | Detect G8 supply-chain changes by comparing parsed manifests | accepted |
 | [0037](0037-guard-repo-scoring-exclusions.md) | Guard what a repository leaves out of scoring | accepted |
-| [0038](0038-gate-every-pull-request-in-a-stack.md) | Gate every pull request in a stack, and rate each on its own changes | proposed |
-| [0039](0039-find-secrets-with-gitleaks.md) | Find secrets with a pinned gitleaks, configured only by the base branch | proposed |
-| [0040](0040-pin-ast-grep-only-in-mise.md) | Pin ast-grep only in `mise.toml` | proposed |
+| [0038](0038-gate-every-pull-request-in-a-stack.md) | Gate every pull request in a stack, and rate each on its own changes | accepted |
+| [0039](0039-find-secrets-with-gitleaks.md) | Find secrets with a pinned gitleaks, configured only by the base branch | accepted |
+| [0040](0040-pin-ast-grep-only-in-mise.md) | Pin ast-grep only in `mise.toml` | accepted |
 
 ## Open decisions
 
