@@ -37,15 +37,18 @@ inside a string or a plain comment never fires:
 - `G9.ci-escape-hatches`: `continue-on-error: true`, `allow_failure: true` and
   `if: false` in CI files, and `|| true`, `exit 0`, `set +e` or `--no-verify`
   in a CI step's commands
+- `G7.security-content`: TLS verification turned off, JWT verification
+  without an algorithm allow list, CORS that allows any origin with
+  credentials, cookie `Secure` or `HttpOnly` turned off and SQL built from
+  strings, in Go, Python, JavaScript and TypeScript (ADR 0035). Removed auth
+  guards aren't detected yet, and neither are secrets in the source.
 
 `G9.test-deletion` fires when a test file is deleted or loses more assertion
 lines than it gains, and `G9.snapshot-only` when snapshot or golden files
-change with no source change (ADR 0034). No rule packs ship yet for:
+change with no source change (ADR 0034). No rule packs ship yet for
+`G8.new-dependency`, `G8.install-hooks` and `G8.base-image`.
 
-- `G7.security-content`
-- `G8.new-dependency`, `G8.install-hooks` and `G8.base-image`
-
-Until they do, every verdict lists them under "Not checked yet" (in JSON,
+Until they do, every verdict lists those under "Not checked yet" (in JSON,
 `not_evaluated`). They never fire, so a reviewer should look for what they
 cover. A rule your own policy adds without paths is listed the same way.
 

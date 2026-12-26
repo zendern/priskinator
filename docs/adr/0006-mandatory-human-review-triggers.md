@@ -1,5 +1,5 @@
 ---
-status: accepted; amended by 0027, 0034
+status: accepted; amended by 0027, 0034, 0035
 date: 2026-10-13
 decision-makers: Nathan Zender
 ---
@@ -51,7 +51,7 @@ priskinator policy and prompt files, octo-sts trust policies (`.github/chainguar
 **G6 — Build and task scripts that CI invokes** (T2)
 `Makefile`, `justfile`, `Taskfile.y*ml`, `mise.toml` tasks, the `scripts` key in `package.json`, `scripts/ci/**`, test-skipping build options such as Maven Surefire `skipTests`
 
-**G7 — Security-sensitive code** (T5)
+**G7 — Security-sensitive code** (T5). Amended by ADR 0035: which content rules run and how.
 - Paths, configured per repo, for example `**/auth/**`, `**/authz/**`, `**/security/**`, `**/crypto/**`, `**/session*/**`, `**/middleware/*auth*`
 - Content rules, per language: removed auth decorators or guards, disabled TLS verification, JWT verification without an algorithm allow-list, wildcard CORS with credentials, cookie security flags turned off, hardcoded credentials, new raw SQL construction
 
