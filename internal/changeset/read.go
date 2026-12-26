@@ -106,3 +106,28 @@ func ReadFile(ctx context.Context, dir, commit, path string, limit int64, opts O
 	}
 	return data, true, nil
 }
+
+// ListFiles returns the paths of every file tracked at commit, in git's
+// order. Submodules and symlinks are listed too; only trees are left out.
+// The engine uses it to judge how much of a repository a scoring exclusion
+// covers (ADR 0037).
+func ListFiles(ctx context.Context, dir, commit string, opts Options) ([]string, error) {
+	g, err := newGit(ctx, dir, opts)
+	if err != nil {
+		return nil, err
+	}
+	if err := g.verifyCommit(ctx, commit); err != nil {
+		return nil, err
+	}
+	out, err := g.run(ctx, nil, "ls-tree", "-r", "-z", "--name-only", "--full-tree", commit)
+	if err != nil {
+		return nil, fmt.Errorf("list files at %s: %w", commit, err)
+	}
+	var files []string
+	for _, name := range bytes.Split(out, []byte{0}) {
+		if len(name) > 0 {
+			files = append(files, string(name))
+		}
+	}
+	return files, nil
+}
