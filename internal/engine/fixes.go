@@ -94,11 +94,7 @@ func (f *fix) trace(ctx context.Context, repo string, gopts changeset.Options) {
 		if file.Status == changeset.StatusAdded || file.Status == changeset.StatusCopied || !scoring.IsCode(file) {
 			continue
 		}
-		path := file.Path
-		if file.OldPath != "" {
-			path = file.OldPath
-		}
-		found, err := changeset.Blame(ctx, repo, f.commit.Parent, f.since, path, removedLines(file), gopts)
+		found, err := changeset.Blame(ctx, repo, f.commit.Parent, f.since, basePath(file), nonBlankRemovedLines(file), gopts)
 		if err != nil {
 			f.err = err
 			return
@@ -107,8 +103,8 @@ func (f *fix) trace(ctx context.Context, repo string, gopts changeset.Options) {
 	}
 }
 
-// removedLines returns the numbers of f's removed lines that aren't blank.
-func removedLines(f changeset.File) []int {
+// nonBlankRemovedLines returns the numbers of f's removed lines that aren't blank.
+func nonBlankRemovedLines(f changeset.File) []int {
 	var out []int
 	for _, h := range f.Hunks {
 		for _, l := range h.Removed {

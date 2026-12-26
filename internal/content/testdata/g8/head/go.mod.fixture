@@ -1,0 +1,21 @@
+module example.com/app
+
+go 1.25
+
+require (
+	github.com/a/kept v1.0.0
+	github.com/b/bumped v1.2.0
+	github.com/c/was-indirect v1.0.0
+	github.com/d/new v0.1.0
+	github.com/e/new-indirect v0.1.0 // indirect
+)
+
+require github.com/f/single v1.0.0
+
+tool github.com/g/tool
+
+replace github.com/a/kept => github.com/a/kept v1.0.1
+
+replace (
+	github.com/b/bumped => ../bumped
+)
