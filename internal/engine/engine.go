@@ -183,6 +183,12 @@ func mergeContent(results ...verdict.Content) verdict.Content {
 		out.Covered = append(out.Covered, r.Covered...)
 		out.Findings = append(out.Findings, r.Findings...)
 		out.Err = errors.Join(out.Err, r.Err)
+		for _, f := range r.Unread {
+			// Several checks can skip the same file; name it once.
+			if !slices.ContainsFunc(out.Unread, func(have verdict.UnreadFile) bool { return have.Path == f.Path }) {
+				out.Unread = append(out.Unread, f)
+			}
+		}
 	}
 	if out.Err != nil {
 		out.Covered = nil
@@ -192,9 +198,31 @@ func mergeContent(results ...verdict.Content) verdict.Content {
 	return out
 }
 
+// skipLarge records path in unread and returns true when err says a copy of it
+// is over the size limit, so one large file doesn't stop the checks on the
+// others (ADR 0041). Any other error still fails the whole check.
+func skipLarge(unread *[]verdict.UnreadFile, path string, err error) bool {
+	if !errors.Is(err, changeset.ErrTooLarge) {
+		return false
+	}
+	*unread = append(*unread, verdict.UnreadFile{Path: path, Reason: err.Error()})
+	return true
+}
+
+// coveredUnless returns rules, or none when a file was skipped: a check that
+// missed a file hasn't covered the change, so its rules stay listed as not
+// checked.
+func coveredUnless(unread []verdict.UnreadFile, rules []string) []string {
+	if len(unread) > 0 {
+		return nil
+	}
+	return rules
+}
+
 // supplyChain runs the G8 manifest checks whose policy rule is enabled over
 // each changed manifest's base and head copies (ADR 0036). Copies that are
-// symlinks, binary or LFS pointers are not read, and a copy that can't be read
+// symlinks, binary or LFS pointers are not read. A manifest with a copy over the
+// size limit is skipped and listed as unread; any other copy that can't be read
 // fails closed.
 func supplyChain(ctx context.Context, req Request, p *policy.Policy, cs *changeset.ChangeSet, gopts changeset.Options) verdict.Content {
 	var rules []string
@@ -207,6 +235,7 @@ func supplyChain(ctx context.Context, req Request, p *policy.Policy, cs *changes
 		return verdict.Content{}
 	}
 	var changes []content.Change
+	var unread []verdict.UnreadFile
 	for _, f := range cs.Files {
 		if !content.IsManifest(f.Path) || f.Binary || f.LFS {
 			continue
@@ -215,11 +244,17 @@ func supplyChain(ctx context.Context, req Request, p *policy.Policy, cs *changes
 		var err error
 		if f.Status != changeset.StatusDeleted && regular(f.NewMode) {
 			if c.Head, err = readCopy(ctx, req, cs.Head, f.Path, gopts); err != nil {
+				if skipLarge(&unread, f.Path, err) {
+					continue
+				}
 				return verdict.Content{Err: err}
 			}
 		}
 		if f.Status != changeset.StatusAdded && regular(f.OldMode) {
 			if c.Base, err = readCopy(ctx, req, cs.Base, basePath(f), gopts); err != nil {
+				if skipLarge(&unread, f.Path, err) {
+					continue
+				}
 				return verdict.Content{Err: err}
 			}
 		}
@@ -229,7 +264,7 @@ func supplyChain(ctx context.Context, req Request, p *policy.Policy, cs *changes
 	if err != nil {
 		return verdict.Content{Err: err}
 	}
-	out := verdict.Content{Covered: rules}
+	out := verdict.Content{Covered: coveredUnless(unread, rules), Unread: unread}
 	for _, fd := range found {
 		if slices.Contains(rules, fd.Trigger) {
 			out.Findings = append(out.Findings, triggers.Finding{Rule: fd.Trigger, Path: fd.Path, Line: fd.Line, Detail: fd.Message})
@@ -252,6 +287,7 @@ func scanSecrets(ctx context.Context, req Request, trusted string, p *policy.Pol
 		return changeset.ReadFile(ctx, req.Repo, commit, path, content.MaxSecretFileBytes, gopts)
 	}
 	var files []content.File
+	var unread []verdict.UnreadFile
 	basePaths := map[string]string{}
 	for _, f := range cs.Files {
 		if !scannable(f) {
@@ -260,6 +296,9 @@ func scanSecrets(ctx context.Context, req Request, trusted string, p *policy.Pol
 		data, ok, err := read(cs.Head, f.Path)
 		if err == nil && !ok {
 			err = fmt.Errorf("%s is missing at %s", f.Path, cs.Head)
+		}
+		if skipLarge(&unread, f.Path, err) {
+			continue
 		}
 		if err != nil {
 			return verdict.Content{Err: err}
@@ -279,7 +318,7 @@ func scanSecrets(ctx context.Context, req Request, trusted string, p *policy.Pol
 	if err != nil {
 		return verdict.Content{Err: err}
 	}
-	out := verdict.Content{Covered: []string{content.SecretsTrigger}}
+	out := verdict.Content{Covered: coveredUnless(unread, []string{content.SecretsTrigger}), Unread: unread}
 	for _, fd := range found {
 		out.Findings = append(out.Findings, triggers.Finding{Rule: fd.Trigger, Path: fd.Path, Line: fd.Line, Detail: detail(fd)})
 	}
@@ -385,7 +424,8 @@ var defaultRules = content.Default
 // scanContent runs the content rules whose policy rule is enabled over the
 // change's added lines and returns the result as data for the verdict (ADR
 // 0026). Only text files in a language some rule reads are read, from the
-// head commit's objects; with no such rule or file, ast-grep never runs. Any
+// head commit's objects; with no such rule or file, ast-grep never runs. A
+// file over the size limit is skipped and listed as unread. Any other
 // failure comes back as the result's Err, which the verdict fails closed on,
 // so the rest of the verdict is still computed.
 func scanContent(ctx context.Context, req Request, p *policy.Policy, cs *changeset.ChangeSet, gopts changeset.Options) verdict.Content {
@@ -409,10 +449,16 @@ func scanContent(ctx context.Context, req Request, p *policy.Policy, cs *changes
 		return content.File{Path: path, Content: data, Added: lines}, err
 	}
 	var head, headForRemovals, base []content.File
+	var unread []verdict.UnreadFile
 	for _, f := range cs.Files {
 		wantAdds, wantRemovals := scannable(f) && adds.Wants(f.Path), scannable(f) && removals.Wants(f.Path)
 		if wantAdds || wantRemovals {
 			file, err := read(cs.Head, f.Path, addedLines(f))
+			if skipLarge(&unread, f.Path, err) {
+				// Without the head, the removal rules can't tell a guard that
+				// moved from one that's gone, so skip the base copy too.
+				continue
+			}
 			if err != nil {
 				return verdict.Content{Err: err}
 			}
@@ -425,6 +471,9 @@ func scanContent(ctx context.Context, req Request, p *policy.Policy, cs *changes
 		}
 		if baseScannable(f) && removals.Wants(f.Path) {
 			file, err := read(cs.Base, basePath(f), removedLines(f))
+			if skipLarge(&unread, f.Path, err) {
+				continue
+			}
 			if err != nil {
 				return verdict.Content{Err: err}
 			}
@@ -442,7 +491,7 @@ func scanContent(ctx context.Context, req Request, p *policy.Policy, cs *changes
 	if err != nil {
 		return verdict.Content{Err: err}
 	}
-	out := verdict.Content{Covered: pack.Triggers()}
+	out := verdict.Content{Covered: coveredUnless(unread, pack.Triggers()), Unread: unread}
 	for _, fd := range append(found, removed...) {
 		out.Findings = append(out.Findings, triggers.Finding{Rule: fd.Trigger, Path: fd.Path, Line: fd.Line, Detail: detail(fd), Base: fd.Removed})
 	}
