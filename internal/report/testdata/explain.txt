@@ -1,0 +1,86 @@
+risk: medium
+human review: required
+evaluation: degraded
+
+rules that fired: 3
+
+  G7.security-paths
+    Security *paths*
+    risk: medium, reviewers: security, platform
+    - auth/login.go: matches "auth/**"
+
+  oversize
+    - 9 changed files, over the limit of 5
+
+  repo.no-risk
+    risk: high, reviewers: none
+
+floors and score:
+  - score.size: 60 added and 0 removed lines in 1 file
+  - floor: auth/login.go: medium floor: auth code
+
+not checked yet:
+  - G7.security-content
+  - G9.test-skips
+
+policy layers:
+  built-in defaults: priskinator 1.2.3
+  org baseline: sha256 dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+  repo policy: sha256 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+
+effective policy (sha256 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc):
+
+version: 1
+extends: ""
+match:
+    case_sensitive: null
+limits:
+    max_file_bytes: null
+    max_changed_files: null
+    max_changed_lines: null
+triggers:
+    G7.security-paths:
+        description: ""
+        enabled: null
+        paths:
+            - auth/**
+        add_paths: []
+        reviewers:
+            - security
+            - platform
+        risk: medium
+        comment_only: ""
+    repo.no-risk:
+        description: ""
+        enabled: null
+        paths:
+            - x/**
+        add_paths: []
+        reviewers: []
+        risk: ""
+        comment_only: ""
+scoring:
+    thresholds: null
+    factors:
+        size: []
+        files: []
+        diffusion: []
+        complexity_delta: []
+        test_signal: []
+    floors: []
+    exclude_paths: []
+    exclude_limits:
+        max_excluded_percent: null
+        max_repo_patterns: null
+    repo_skip_tests: null
+ai:
+    enabled: null
+    required: null
+    provider: ""
+    model: ""
+    endpoint: ""
+    max_input_tokens: 0
+    timeout_seconds: 0
+    allowed: []
+comment_only:
+    risk: ""

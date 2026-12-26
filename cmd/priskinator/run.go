@@ -12,6 +12,7 @@ const usage = `usage: priskinator <command>
 
 Commands:
   evaluate  Evaluate a change and print its verdict
+  explain   Print the effective policy and every rule that fired for a change
   gate      Evaluate the pull request a commit belongs to, on GitHub
   test      Check the policy against its fixtures
   version   Print the priskinator version
@@ -34,6 +35,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "evaluate":
 		return runEvaluate(args[1:], stdout, stderr)
+	case "explain":
+		return runExplain(args[1:], stdout, stderr)
 	case "gate":
 		return runGate(args[1:], stdout, stderr)
 	case "test":
