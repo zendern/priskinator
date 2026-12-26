@@ -36,6 +36,7 @@ jobs:
           image=$(sed -n 's/^  image: docker:\/\///p' action.yml)
           gh attestation verify "oci://$image" --repo "$GITHUB_REPOSITORY" \
             --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/image.yml" --source-ref refs/heads/main
-      - uses: ./
+      - name: Start the gate action
+        uses: ./
         with:
           mode: ""
