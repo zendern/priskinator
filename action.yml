@@ -31,14 +31,12 @@ runs:
   using: docker
   # Published and signed by .github/workflows/image.yml. The tag names the commit
   # it was built from, and the digest is what runs.
-  image: docker://ghcr.io/zendern/priskinator:sha-263e686a7d8eac88c5aa93654346d9ed84d40761@sha256:7e367b2b8c7b17b8d64e22a6144f6e7de251f8ac8cc0ba950cb19304c50470d7
+  image: docker://ghcr.io/zendern/priskinator:sha-a29b3ec5abc12cbf14ab8d48804f7b98375be088@sha256:69e5fcc7a0a24dce77a8d0de338a1cdc0120aec66b828bc6e1eccb26febd341a
   args:
     - gate
     - --github-event
     - --fetch
-    # The published image spells print as an empty --mode, so an empty input is
-    # turned into a value it refuses.
-    - --mode=${{ inputs.mode == '' && 'missing' || inputs.mode != 'print' && inputs.mode || '' }}
+    - --mode=${{ inputs.mode }}
     - --broker-url=${{ inputs.broker-url }}
     - --broker-audience=${{ inputs.broker-audience }}
     - --broker-identity=${{ inputs.broker-identity }}
