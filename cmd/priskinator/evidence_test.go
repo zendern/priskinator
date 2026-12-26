@@ -12,10 +12,10 @@ import (
 	"github.com/zendern/priskinator/internal/testgit"
 )
 
-// stored returns the only evaluation record under dir for gitlab.com/acme/app.
-func stored(t *testing.T, dir string) (name string, data []byte) {
+// stored returns the only evaluation record under dir for repo, as host/owner/name.
+func stored(t *testing.T, dir, repo string) (name string, data []byte) {
 	t.Helper()
-	paths, err := filepath.Glob(filepath.Join(dir, "gitlab.com", "acme", "app", "evaluations", "*.json"))
+	paths, err := filepath.Glob(filepath.Join(dir, filepath.FromSlash(repo), "evaluations", "*.json"))
 	if err != nil || len(paths) != 1 {
 		t.Fatalf("records = %v, %v; want one", paths, err)
 	}
@@ -30,6 +30,7 @@ func TestEvaluateStoresEvidence(t *testing.T) {
 	now = func() time.Time { return time.Date(2026, 12, 24, 1, 2, 3, 0, time.UTC) }
 	t.Cleanup(func() { now = time.Now })
 	r := testgit.New(t)
+	r.Git("remote", "add", "origin", "git@gitlab.com:acme/app.git")
 	r.Write("a.md", "one\n")
 	base := r.Commit("base")
 	r.Write("a.md", "two\n")
@@ -41,14 +42,14 @@ func TestEvaluateStoresEvidence(t *testing.T) {
 	}{{"computed", base, exitOK}, {"failed", "nope", exitError}} {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
-			args := []string{"evaluate", "--repo", r.Dir, "--base", tt.base, "--head", head, "--format", "json", "--evidence-dir", dir, "--host", "gitlab.com", "--repo-name", "acme/app", "--change-id", "12"}
+			args := []string{"evaluate", "--repo", r.Dir, "--base", tt.base, "--head", head, "--format", "json", "--evidence-dir", dir, "--change-id", "12"}
 			// The second run is a retry within the same second.
 			for range 2 {
 				stdout, stderr, code := runCLI(args...)
 				if code != tt.code || stderr != "" {
 					t.Fatalf("exit %d, stderr %q; want %d", code, stderr, tt.code)
 				}
-				name, data := stored(t, dir)
+				name, data := stored(t, dir, "gitlab.com/acme/app")
 				if !strings.HasPrefix(name, "20261224T010203Z-") {
 					t.Errorf("record name = %s", name)
 				}
@@ -78,24 +79,19 @@ func TestEvaluateEvidenceErrors(t *testing.T) {
 	r := testgit.New(t)
 	head := r.Commit("head")
 	args := []string{"evaluate", "--repo", r.Dir, "--base", head, "--head", head}
-	for name, tt := range map[string]struct {
-		args []string
-		code int
-		want string
-	}{
-		"no repo name":     {[]string{"--evidence-dir", t.TempDir(), "--host", "git"}, exitUsage, "usage: priskinator evaluate"},
-		"no host":          {[]string{"--evidence-dir", t.TempDir(), "--repo-name", "acme/app"}, exitUsage, "usage: priskinator evaluate"},
-		"bad repo name":    {[]string{"--evidence-dir", t.TempDir(), "--host", "git", "--repo-name", "../app"}, exitError, "evaluation record: "},
-		"missing dir":      {[]string{"--evidence-dir", filepath.Join(t.TempDir(), "missing"), "--host", "git", "--repo-name", "acme/app"}, exitError, "store evidence git/acme/app/"},
-		"name without dir": {[]string{"--repo-name", "acme/app"}, exitOK, ""},
+	for _, tt := range []struct{ name, origin, dir, want string }{
+		{"no origin", "", t.TempDir(), "evaluate: find which repository the evidence is for: find the origin remote: "},
+		{"SSH alias", "git@work:acme/app.git", t.TempDir(), "evaluate: find which repository the evidence is for: the origin remote doesn't give"},
+		{"bad repo name", "https://git.example.com/acme/a+b", t.TempDir(), "evaluate: evaluation record: "},
+		{"missing dir", "https://git.example.com/acme/app", filepath.Join(t.TempDir(), "missing"), "evaluate: store evidence git.example.com/acme/app/"},
 	} {
-		t.Run(name, func(t *testing.T) {
-			stdout, stderr, code := runCLI(append(args, tt.args...)...)
-			if code != tt.code || !strings.Contains(stderr, tt.want) || (stderr == "") != (tt.want == "") {
-				t.Errorf("exit %d, stderr %q; want %d, %q", code, stderr, tt.code, tt.want)
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.origin != "" {
+				r.Git("config", "remote.origin.url", tt.origin)
 			}
-			if printed := strings.HasPrefix(stdout, "risk: "); printed != (tt.code != exitUsage) {
-				t.Errorf("stdout = %q", stdout)
+			stdout, stderr, code := runCLI(append(args, "--evidence-dir", tt.dir)...)
+			if code != exitError || !strings.HasPrefix(stderr, tt.want) || !strings.HasPrefix(stdout, "risk: ") {
+				t.Errorf("exit %d, stdout %q, stderr %q; want the verdict and %q", code, stdout, stderr, tt.want)
 			}
 		})
 	}
