@@ -6,8 +6,8 @@ name: gate dogfood
 #
 # It follows ADR 0029. The `priskinator` workflow runs on every pull request
 # event and is the unprivileged signal; only its head commit is used. GitHub
-# takes this file from the default branch, and the checkout is the default
-# branch too, so a pull request can't change what rates it.
+# takes this file and the action (`$/`) from the default branch, so a pull
+# request can't change what rates it.
 on:
   workflow_run:
     workflows: [priskinator]
@@ -33,12 +33,7 @@ jobs:
       contents: read
       pull-requests: read # finds the pull request by its head commit
     steps:
-      # Only for action.yml. The gate downloads the commits it rates itself.
-      - uses: actions/checkout@v7.0.1
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          persist-credentials: false
       - name: Rate pull requests with the gate action
-        uses: ./
+        uses: $/
         with:
           mode: print
