@@ -79,13 +79,13 @@ func (g Generated) Matches(p string) bool {
 // baseline's limits (ADR 0037), and returns gen without the marks it refuses.
 // A catch-all mark is refused. Then marks, followed by res.RepoExcludes, are
 // admitted in order while together they cover at most
-// scoring.exclude_limits.max_tracked_share percent of tracked, the files at
+// scoring.exclude_limits.max_excluded_percent of tracked, the files at
 // the base commit. Breadth is judged against the repository, not the change,
 // because a change that only touches assets is all assets. Each refusal is
 // reported on res and fires policy-weakening-attempt. Org and default
 // exclusions are trusted, so they are neither judged nor counted.
 func Guard(res *policy.Result, gen Generated, tracked []string) Generated {
-	share := res.Policy.Scoring.ExcludeLimits.MaxTrackedShare
+	share := res.Policy.Scoring.ExcludeLimits.MaxExcludedPercent
 	covered := map[string]bool{}
 	// admit adds the tracked files match covers when the total stays within
 	// the share, and otherwise says why not.

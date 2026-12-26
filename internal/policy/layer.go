@@ -190,7 +190,7 @@ func Overlay(base, org *Policy) *Policy {
 	if org.Scoring.ExcludePaths != nil {
 		out.Scoring.ExcludePaths = slices.Clone(org.Scoring.ExcludePaths)
 	}
-	setPtr(&out.Scoring.ExcludeLimits.MaxTrackedShare, org.Scoring.ExcludeLimits.MaxTrackedShare)
+	setPtr(&out.Scoring.ExcludeLimits.MaxExcludedPercent, org.Scoring.ExcludeLimits.MaxExcludedPercent)
 	setPtr(&out.Scoring.ExcludeLimits.MaxRepoPatterns, org.Scoring.ExcludeLimits.MaxRepoPatterns)
 
 	setPtr(&out.AI.Enabled, org.AI.Enabled)
@@ -329,7 +329,7 @@ func mergeExcludes(out *Scoring, repo Scoring, weaken weakenFn, refuse refuseFn)
 		repo *int
 		name string
 	}{
-		{&out.ExcludeLimits.MaxTrackedShare, repo.ExcludeLimits.MaxTrackedShare, "max_tracked_share"},
+		{&out.ExcludeLimits.MaxExcludedPercent, repo.ExcludeLimits.MaxExcludedPercent, "max_excluded_percent"},
 		{&out.ExcludeLimits.MaxRepoPatterns, repo.ExcludeLimits.MaxRepoPatterns, "max_repo_patterns"},
 	}
 	for _, l := range limits {
@@ -632,7 +632,7 @@ func clone(p *Policy) *Policy {
 	}
 	out.Scoring.Floors = appendFloors([]Floor{}, p.Scoring.Floors)
 	out.Scoring.ExcludePaths = slices.Clone(p.Scoring.ExcludePaths)
-	out.Scoring.ExcludeLimits.MaxTrackedShare = clonePtr(p.Scoring.ExcludeLimits.MaxTrackedShare)
+	out.Scoring.ExcludeLimits.MaxExcludedPercent = clonePtr(p.Scoring.ExcludeLimits.MaxExcludedPercent)
 	out.Scoring.ExcludeLimits.MaxRepoPatterns = clonePtr(p.Scoring.ExcludeLimits.MaxRepoPatterns)
 	out.AI.Enabled = cloneBoolPtr(p.AI.Enabled)
 	out.AI.Required = cloneBoolPtr(p.AI.Required)

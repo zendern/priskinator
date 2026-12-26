@@ -59,7 +59,7 @@ func TestGuardAdmitsExclusionsWithinTheShare(t *testing.T) {
 }
 
 func TestGuardRefusesWhatCoversTooMuch(t *testing.T) {
-	org := "version: 1\nscoring: {exclude_limits: {max_tracked_share: 25}}\n"
+	org := "version: 1\nscoring: {exclude_limits: {max_excluded_percent: 25}}\n"
 	t.Run("a repo pattern", func(t *testing.T) {
 		res := resolve(t, org, "version: 1\nscoring: {exclude_paths: [\"assets/**\", \"src/f1.svg\"]}\n")
 		Guard(res, Generated{}, repo100())
@@ -79,13 +79,13 @@ func TestGuardRefusesWhatCoversTooMuch(t *testing.T) {
 	})
 	t.Run("patterns together", func(t *testing.T) {
 		// 20 and 10 files: each alone fits 25%, both together don't.
-		res := resolve(t, "", "version: 1\nscoring: {exclude_limits: {max_tracked_share: 25}, exclude_paths: [\"assets/f1*\", \"assets/f2*\"]}\n")
+		res := resolve(t, "", "version: 1\nscoring: {exclude_limits: {max_excluded_percent: 25}, exclude_paths: [\"assets/f1*\", \"assets/f2*\"]}\n")
 		Guard(res, Generated{}, append(trackedFiles("assets", 30), trackedFiles("src", 70)...))
 		// assets/f1* is f1 and f10-f19 (11 files); assets/f2* is f2 and f20-f29 (11 files).
 		if !slices.Equal(res.RepoExcludes, []string{"assets/f1*", "assets/f2*"}) {
 			t.Errorf("RepoExcludes = %v", res.RepoExcludes)
 		}
-		res = resolve(t, "", "version: 1\nscoring: {exclude_limits: {max_tracked_share: 15}, exclude_paths: [\"assets/f1*\", \"assets/f2*\"]}\n")
+		res = resolve(t, "", "version: 1\nscoring: {exclude_limits: {max_excluded_percent: 15}, exclude_paths: [\"assets/f1*\", \"assets/f2*\"]}\n")
 		Guard(res, Generated{}, repo100())
 		if !slices.Equal(res.RepoExcludes, []string{"assets/f1*"}) {
 			t.Errorf("RepoExcludes = %v, want only the first within 15%%", res.RepoExcludes)
@@ -115,7 +115,7 @@ func TestGuardRefusesWhatCoversTooMuch(t *testing.T) {
 		}
 	})
 	t.Run("the share rounds up", func(t *testing.T) {
-		res := resolve(t, "", "version: 1\nscoring: {exclude_limits: {max_tracked_share: 0}, exclude_paths: [\"a\"]}\n")
+		res := resolve(t, "", "version: 1\nscoring: {exclude_limits: {max_excluded_percent: 0}, exclude_paths: [\"a\"]}\n")
 		Guard(res, Generated{}, append([]string{"a"}, trackedFiles("src", 199)...))
 		if got := messages(res.Weakenings); !slices.Contains(got, "/scoring/exclude_paths refuses a: with it, the repository's exclusions cover 1 of the 200 files tracked at the base commit (1%), over the 0% limit false") {
 			t.Errorf("weakenings = %q", got)
@@ -139,7 +139,7 @@ func TestGuardRefusesACatchAllMark(t *testing.T) {
 func TestGuardLeavesTrustedExclusionsAlone(t *testing.T) {
 	// The org's own exclusion covers everything and is neither judged nor
 	// counted against the repo's share.
-	res := resolve(t, "version: 1\nscoring: {exclude_paths: [\"src/**\"], exclude_limits: {max_tracked_share: 30}}\n", "version: 1\n")
+	res := resolve(t, "version: 1\nscoring: {exclude_paths: [\"src/**\"], exclude_limits: {max_excluded_percent: 30}}\n", "version: 1\n")
 	Guard(res, ParseAttributes([]byte("assets/** linguist-generated\n")), repo100())
 	if len(res.Weakenings) != 0 || !slices.Contains(res.Policy.Scoring.ExcludePaths, "src/**") {
 		t.Errorf("weakenings %+v, exclude_paths %v", res.Weakenings, res.Policy.Scoring.ExcludePaths)
@@ -148,12 +148,12 @@ func TestGuardLeavesTrustedExclusionsAlone(t *testing.T) {
 	// With no share set, breadth is not limited, and with no tracked files
 	// nothing is covered.
 	res = resolve(t, "", "version: 1\nscoring: {exclude_paths: [\"assets/**\"]}\n")
-	res.Policy.Scoring.ExcludeLimits.MaxTrackedShare = nil
+	res.Policy.Scoring.ExcludeLimits.MaxExcludedPercent = nil
 	Guard(res, Generated{}, repo100())
 	if !slices.Equal(res.RepoExcludes, []string{"assets/**"}) {
 		t.Errorf("no share: RepoExcludes = %v", res.RepoExcludes)
 	}
-	res = resolve(t, "", "version: 1\nscoring: {exclude_limits: {max_tracked_share: 0}, exclude_paths: [\"assets/**\"]}\n")
+	res = resolve(t, "", "version: 1\nscoring: {exclude_limits: {max_excluded_percent: 0}, exclude_paths: [\"assets/**\"]}\n")
 	Guard(res, Generated{}, nil)
 	if !slices.Equal(res.RepoExcludes, []string{"assets/**"}) {
 		t.Errorf("no tracked files: RepoExcludes = %v", res.RepoExcludes)

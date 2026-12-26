@@ -325,7 +325,7 @@ scoring:
   # .gitattributes linguist marks together: at most half the files tracked at
   # the base commit (ADR 0037). Only the org baseline can raise it.
   exclude_limits:
-    max_tracked_share: 50
+    max_excluded_percent: 50
 
 ai:
   enabled: false

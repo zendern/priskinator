@@ -95,7 +95,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "max_tracked_share": {
+            "max_excluded_percent": {
               "description": "Percentage of the files tracked at the base commit that the repo's exclude_paths and .gitattributes linguist marks may cover together.",
               "type": "integer",
               "minimum": 0,

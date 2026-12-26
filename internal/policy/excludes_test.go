@@ -77,8 +77,8 @@ func TestRepoExcludesAreJudgedOneByOne(t *testing.T) {
 		},
 		{
 			name: "a refused raise leaves the other limit in force",
-			org:  "version: 1\nscoring: {exclude_limits: {max_tracked_share: 20}}\n",
-			repo: "version: 1\nscoring: {exclude_limits: {max_tracked_share: 90, max_repo_patterns: 0}, exclude_paths: [\"a/**\"]}\n",
+			org:  "version: 1\nscoring: {exclude_limits: {max_excluded_percent: 20}}\n",
+			repo: "version: 1\nscoring: {exclude_limits: {max_excluded_percent: 90, max_repo_patterns: 0}, exclude_paths: [\"a/**\"]}\n",
 			want: map[string]bool{"refuses a/**: the baseline forbids repo exclusions": false},
 		},
 		{
@@ -151,23 +151,23 @@ func TestDropExclude(t *testing.T) {
 }
 
 func TestExcludeLimitsLayer(t *testing.T) {
-	org := mustParse(t, "version: 1\nscoring: {exclude_limits: {max_tracked_share: 20, max_repo_patterns: 3}}\n")
+	org := mustParse(t, "version: 1\nscoring: {exclude_limits: {max_excluded_percent: 20, max_repo_patterns: 3}}\n")
 	got := Overlay(Defaults(), org)
-	intsEq(t, "max_tracked_share", got.Scoring.ExcludeLimits.MaxTrackedShare, 20)
+	intsEq(t, "max_excluded_percent", got.Scoring.ExcludeLimits.MaxExcludedPercent, 20)
 	intsEq(t, "max_repo_patterns", got.Scoring.ExcludeLimits.MaxRepoPatterns, 3)
 	c := clone(got)
-	*c.Scoring.ExcludeLimits.MaxTrackedShare = 99
+	*c.Scoring.ExcludeLimits.MaxExcludedPercent = 99
 	*c.Scoring.ExcludeLimits.MaxRepoPatterns = 99
-	intsEq(t, "max_tracked_share after a clone changes", got.Scoring.ExcludeLimits.MaxTrackedShare, 20)
+	intsEq(t, "max_excluded_percent after a clone changes", got.Scoring.ExcludeLimits.MaxExcludedPercent, 20)
 	intsEq(t, "max_repo_patterns after a clone changes", got.Scoring.ExcludeLimits.MaxRepoPatterns, 3)
 	if d := Defaults(); d.Scoring.ExcludeLimits.MaxRepoPatterns != nil {
 		t.Errorf("default cap = %v, want none", *d.Scoring.ExcludeLimits.MaxRepoPatterns)
 	}
-	intsEq(t, "default max_tracked_share", Defaults().Scoring.ExcludeLimits.MaxTrackedShare, 50)
+	intsEq(t, "default max_excluded_percent", Defaults().Scoring.ExcludeLimits.MaxExcludedPercent, 50)
 
-	merged, ws := Merge(got, mustParse(t, "version: 1\nscoring: {exclude_limits: {max_tracked_share: 20, max_repo_patterns: 3}}\n"))
+	merged, ws := Merge(got, mustParse(t, "version: 1\nscoring: {exclude_limits: {max_excluded_percent: 20, max_repo_patterns: 3}}\n"))
 	if len(ws) != 0 {
 		t.Errorf("repeating the org's limits reports %+v", ws)
 	}
-	intsEq(t, "max_tracked_share kept", merged.Scoring.ExcludeLimits.MaxTrackedShare, 20)
+	intsEq(t, "max_excluded_percent kept", merged.Scoring.ExcludeLimits.MaxExcludedPercent, 20)
 }

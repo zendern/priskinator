@@ -107,10 +107,10 @@ type Scoring struct {
 // repo policy's exclude_paths and its .gitattributes linguist marks (ADR
 // 0037). A repo policy can lower them; only the org baseline can raise them.
 type ExcludeLimits struct {
-	// MaxTrackedShare is the percentage of the files tracked at the base
+	// MaxExcludedPercent is the percentage of the files tracked at the base
 	// commit that repo exclude_paths and linguist marks may cover together.
 	// Unset means no limit.
-	MaxTrackedShare *int `yaml:"max_tracked_share"`
+	MaxExcludedPercent *int `yaml:"max_excluded_percent"`
 	// MaxRepoPatterns caps how many exclude_paths patterns a repo policy may
 	// add; 0 forbids repo exclusions. Unset means no cap.
 	MaxRepoPatterns *int `yaml:"max_repo_patterns"`

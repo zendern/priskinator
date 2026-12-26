@@ -371,17 +371,17 @@ func fieldCases() []fieldCase {
 			},
 		},
 		{
-			field: "scoring.exclude_limits.max_tracked_share", dir: weaken, name: "raise the default share", held: true,
-			repo: "version: 1\nscoring: {exclude_limits: {max_tracked_share: 90}}\n", paths: []string{"/scoring/exclude_limits/max_tracked_share"},
+			field: "scoring.exclude_limits.max_excluded_percent", dir: weaken, name: "raise the default share", held: true,
+			repo: "version: 1\nscoring: {exclude_limits: {max_excluded_percent: 90}}\n", paths: []string{"/scoring/exclude_limits/max_excluded_percent"},
 			check: func(t *testing.T, got *Policy) {
-				intsEq(t, "max_tracked_share", got.Scoring.ExcludeLimits.MaxTrackedShare, 50)
+				intsEq(t, "max_excluded_percent", got.Scoring.ExcludeLimits.MaxExcludedPercent, 50)
 			},
 		},
 		{
-			field: "scoring.exclude_limits.max_tracked_share", dir: tighten, name: "lower the share",
-			repo: "version: 1\nscoring: {exclude_limits: {max_tracked_share: 10}}\n",
+			field: "scoring.exclude_limits.max_excluded_percent", dir: tighten, name: "lower the share",
+			repo: "version: 1\nscoring: {exclude_limits: {max_excluded_percent: 10}}\n",
 			check: func(t *testing.T, got *Policy) {
-				intsEq(t, "max_tracked_share", got.Scoring.ExcludeLimits.MaxTrackedShare, 10)
+				intsEq(t, "max_excluded_percent", got.Scoring.ExcludeLimits.MaxExcludedPercent, 10)
 			},
 		},
 		{
@@ -983,7 +983,7 @@ scoring:
     complexity_delta: [{points: 1}]
     test_signal: [{points: 1}]
   exclude_paths: []
-  exclude_limits: {max_tracked_share: 1, max_repo_patterns: 1}
+  exclude_limits: {max_excluded_percent: 1, max_repo_patterns: 1}
 ai: {enabled: true, required: true, provider: bedrock, model: m, endpoint: "https://e.example", max_input_tokens: 1, timeout_seconds: 1, allowed: [{provider: vertex, models: [m]}]}
 `)
 	locked := setBy(org)

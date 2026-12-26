@@ -7,7 +7,7 @@
   "base_sha": "a3e0e209471ce8987f78a40a6b163efe01e6c338",
   "head_sha": "9613a01ca174bd20506394b3c8598ce22e2d5266",
   "policy": {
-    "sha256": "9c639989455e150924c3189a919e5faecb414d404066f6439882462eb40da347"
+    "sha256": "9e400b6146a30bfa6daa28d0f8bb900f04327640b76b2da63f2681bb67378873"
   },
   "risk": "low",
   "human_review": "required",
