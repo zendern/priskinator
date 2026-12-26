@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted; amended by 0039
 date: 2026-12-24
 decision-makers: Nathan Zender
 ---
@@ -27,6 +27,8 @@ ADR 0006 defines content rules: G7 security logic, most of G8 and every G9 gamin
 3. Each content rule becomes a path rule with a content regex
 
 ## Decision Outcome
+
+Amended by ADR 0039: a second scanner, gitleaks, looks for secrets in every changed text file up to 16 MiB, under the same confinement. The original text is kept below for history.
 
 Chosen option: "The engine runs the content rules and passes the findings to the verdict as data", because it keeps the verdict pure and testable, mirrors how the AI result already arrives (ADR 0008), and lets the content engine fail without failing the rest of the verdict.
 

@@ -185,6 +185,17 @@ func TestEvaluateTakesTheAstGrepFlag(t *testing.T) {
 	}
 }
 
+func TestEvaluateTakesTheGitleaksFlag(t *testing.T) {
+	r := testgit.New(t)
+	base := r.Commit("base")
+	r.Write("a.txt", "a\n")
+	head := r.Commit("head")
+	stdout, _, code := runCLI("evaluate", "--repo", r.Dir, "--base", base, "--head", head, "--gitleaks", "/nonexistent/gitleaks")
+	if code != exitOK || !strings.Contains(stdout, "find gitleaks") {
+		t.Fatalf("exit %d, output %q; want the given gitleaks looked for", code, stdout)
+	}
+}
+
 type failingWriter struct{}
 
 func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("disk full") }
