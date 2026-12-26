@@ -1,7 +1,7 @@
 # End state
 
 What priskinator looks like when the decisions in the [ADRs](../adr/README.md)
-are all built. Checked against `main` and the open pull requests on 2026-12-25.
+are all built. Checked against `main` and the open pull requests on 2026-12-26.
 [README.md](README.md) shows today.
 
 ## The system
@@ -56,8 +56,8 @@ flowchart TD
   classDef built fill:#d3f3d8,stroke:#2a7a3b,color:#10301a
   classDef review fill:#fff1c2,stroke:#9a7400,color:#3a2c00
   classDef planned fill:#ececec,stroke:#777,color:#333
-  class pr,repopolicy,image,gate,engine,broker,check built
-  class action,rules,evidence review
+  class pr,repopolicy,image,gate,engine,rules,broker,check built
+  class action,evidence review
   class signal,caller,trust,orgpolicy,drift,auditor,workflow,ai,approvals,provider,store planned
 ```
 
@@ -68,10 +68,10 @@ is green for the public octo-sts only.
 
 ## What each release adds
 
-| Part | ADR | State on 2026-12-25 | Release |
+| Part | ADR | State on 2026-12-26 | Release |
 |---|---|---|---|
 | Change set, path and shape triggers, score, verdict | [0003](../adr/0003-verdict-model.md), [0006](../adr/0006-mandatory-human-review-triggers.md), [0007](../adr/0007-risk-and-complexity-scoring.md) | On `main` | v0.1.0 |
-| Content rules G7, G8 and G9 | [0006](../adr/0006-mandatory-human-review-triggers.md), [0026](../adr/0026-run-content-rules-outside-the-verdict.md) | Engine on `main`, rules in #189, #205, #209, #212 | v0.1.0 |
+| Content rules G7, G8 and G9 | [0006](../adr/0006-mandatory-human-review-triggers.md), [0026](../adr/0026-run-content-rules-outside-the-verdict.md), [0034](../adr/0034-detect-g9-gaming-signals.md), [0035](../adr/0035-detect-g7-security-content.md), [0036](../adr/0036-detect-g8-supply-chain-changes.md), [0039](../adr/0039-find-secrets-with-gitleaks.md) | On `main` | v0.1.0 |
 | `test`, `explain`, `simulate` | [0010](../adr/0010-policy-configuration-and-inheritance.md) | In #178, #179, #187 | v0.1.0 |
 | Evaluation and merge record formats | [0009](../adr/0009-compliance-evidence-and-segregation-of-duties.md) | In #174 to #176 | v0.1.0 |
 | Gate in shadow and advisory modes | [0017](../adr/0017-actions-gate-with-oidc-token-broker.md), [0029](../adr/0029-start-the-gate-from-workflow-run.md) | Command and image on `main`, action in #217, workflows not started (#38, #39) | v0.1.0 |

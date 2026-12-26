@@ -54,10 +54,11 @@ flowchart TD
   request["Base commit, head commit,<br/>optional org baseline file"] --> commits["Resolve both commits"]
   commits --> changes["changeset: what changed,<br/>read from git objects"]
   commits --> policy["policy: defaults, then org baseline,<br/>then the base commit's repo policy"]
-  changes --> triggers["triggers: path rules G1 to G8,<br/>shape rules G10"]
+  changes --> triggers["triggers: path rules G1 to G8,<br/>shape rules G9 and G10"]
   policy --> triggers
-  changes --> content["content: ast-grep on added lines<br/>no rule packs ship yet"]
+  changes --> content["content: G7 to G9 by ast-grep,<br/>manifests and gitleaks"]
   policy --> content
+  content -->|"comment-only files"| scoring
   changes --> scoring["scoring: points, then floors"]
   policy --> scoring
   policy --> loosening["Compare the head's policy<br/>and name each loosening"]
@@ -116,13 +117,13 @@ flowchart LR
     signal["Signal workflow"]
   end
   subgraph trusted["Trusted: a reviewed merge controls it"]
-    base["Base policy and .gitattributes"]
+    base["Base policy, .gitattributes<br/>and gitleaks settings"]
     caller["Caller workflow and trust policy"]
     org["Org baseline"]
   end
   subgraph process["Gate job"]
     git["git, from changeset and fetch<br/>no hooks, no repository config"]
-    grep["ast-grep, from content<br/>copies in a temporary directory"]
+    grep["ast-grep and gitleaks, from content<br/>copies in a temporary directory"]
     decide["Engine and report<br/>no network"]
     post["Adapters: GitHub and the broker"]
   end
