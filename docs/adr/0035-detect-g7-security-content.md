@@ -21,13 +21,15 @@ ADR 0006 makes security-sensitive logic a mandatory trigger wherever it appears,
 
 ## Considered Options
 
-1. All seven patterns as ast-grep rules, with removed guards found by scanning the base's copy of removed lines and netting them against the head
+1. Six patterns as ast-grep rules, with removed guards found by scanning the base's copy of removed lines and netting them against the head, and hardcoded credentials left to a secret scanner
 2. Removed guards by text: a removed line that mentions auth
 3. Path rules only
 
 ## Decision Outcome
 
-Chosen option: "All seven patterns as ast-grep rules, with removed guards found by scanning the base's copy of removed lines and netting them against the head", because a guard is syntax on both sides, and netting the two sides keeps a moved or edited guard from reading as a removed one.
+Chosen option: "Six patterns as ast-grep rules, with removed guards found by scanning the base's copy of removed lines and netting them against the head, and hardcoded credentials left to a secret scanner", because a guard is syntax on both sides, and netting the two sides keeps a moved or edited guard from reading as a removed one.
+
+Hardcoded credentials are not a syntax problem. What marks them is the shape and randomness of the value, in any file type, and a secret scanner such as gitleaks maintains hundreds of those rules. A few token shapes and variable names written as ast-grep rules would find less and flag more harmless literals. Finding them is a separate change that runs gitleaks.
 
 The pack `internal/content/rules/g7.yml` fires `G7.security-content` for Go, Python, JavaScript, TypeScript and TSX:
 
@@ -35,7 +37,6 @@ The pack `internal/content/rules/g7.yml` fires `G7.security-content` for Go, Pyt
 - **JWT without an algorithm allow list:** golang-jwt `jwt.Parse`/`ParseWithClaims` without `jwt.WithValidMethods`; PyJWT `jwt.decode` without `algorithms=`, and `"verify_signature": False`; `jwt.verify` and jose `jwtVerify` without an `algorithms` option.
 - **CORS for any origin with credentials:** Go `cors.Options`/`cors.Config` literals that combine credentials with `"*"`, all origins or an origin function, and handlers that set `Access-Control-Allow-Credentials: true` beside a `*` or reflected origin; flask-cors with `supports_credentials=True` and no specific origins, FastAPI's middleware with `allow_origins=["*"]` and credentials, Django's allow-all setting in a module that allows credentials; JS/TS objects with `credentials: true` and `origin: "*"` or `true`.
 - **Cookie flags off:** `Secure` or `HttpOnly` false on a Go `http.Cookie`; `secure=False` or `httponly=False` in a cookie call and Django's `*_COOKIE_SECURE`/`*_COOKIE_HTTPONLY = False`; `secure: false` or `httpOnly: false` inside a call named like cookie or session (so a mailer's `secure: false` doesn't fire).
-- **Credentials in the source:** string literals with a known token shape (AWS access key IDs, GitHub and Slack tokens, `sk_live_` keys, private key headers), everywhere. Named credentials (a variable, constant, field, key or keyword argument named like a password, secret, API key, access or private key, auth token or client secret, set to a literal of at least four characters) everywhere except test files, `testdata/` and `fixtures/`, where fake passwords are normal.
 - **SQL built from strings:** a string that starts like a statement (`SELECT ... FROM`, `INSERT INTO`, `UPDATE ... SET`, `DELETE FROM`) joined with `+`, Go `fmt.Sprintf` with a verb, Python f-strings, `%` and `.format`, and JS/TS template literals with substitutions. Parameterised queries don't fire.
 
 - **Removed auth guards** (rules with `metadata.fires_on: removal`): Python decorators such as `@login_required`, `@permission_required`, `@jwt_required` and `@user_passes_test`, and FastAPI `Depends(...)` on a user or token; Express and router calls that pass auth middleware (`requireAuth`, `isAuthenticated`, `passport.authenticate(...)`), NestJS `@UseGuards`, Angular `canActivate`; Go `Use`, `With`, `Group`, route and `Handle` calls that pass auth middleware. The engine runs these rules over the base's copy of each file with removed lines (under the file's head path, so a rename pairs up) and over the head's added lines. Per file and rule, an added match cancels a removed one with the same text, then any left over cancel by count, so a guard that moves or is reworded doesn't fire. Each removed match left fires on its base line, shown as "removed line N". A deleted file is not scanned, since deleting the code a guard protects is not removing the guard.
@@ -48,7 +49,8 @@ The JavaScript, TypeScript and TSX rules are one rule written for each grammar, 
 - Good, because each rule has positive and negative fixtures in `internal/content/testdata/g7`.
 - Bad, because a change that removes a guard from one route and adds the same guard to another in the same file nets to nothing.
 - Neutral, because the removal scan is a second ast-grep run per side, only for files with removed lines.
-- Bad, because a pattern list can't be complete: other JWT, CORS and SQL libraries go unseen until a rule names them, and named-credential matching will flag some harmless literals. Shadow mode (ADR 0013) and calibration on past PRs are how the rules get tuned.
+- Bad, because these rules don't find hardcoded credentials, so that part of G7 waits for the secret scanner.
+- Bad, because a pattern list can't be complete: other JWT, CORS and SQL libraries go unseen until a rule names them, and some matches will be harmless. Shadow mode (ADR 0013) and calibration on past PRs are how the rules get tuned.
 
 ### Confirmation
 

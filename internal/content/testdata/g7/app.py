@@ -2,10 +2,6 @@ import jwt, os, requests, ssl
 from flask_cors import CORS
 from fastapi.middleware.cors import CORSMiddleware
 
-API_KEY = "sk_live_abcdef1234567890"
-db_password = "hunter22"
-password = ""
-token = os.environ["TOKEN"]
 requests.get(url, verify=False)
 requests.get(url, verify=True)
 ctx = ssl._create_unverified_context()
@@ -27,7 +23,5 @@ cur.execute("DELETE FROM t WHERE id = {}".format(i))
 cur.execute("SELECT * FROM users WHERE name = '" + name + "'")
 cur.execute("SELECT * FROM users WHERE name = %s", (name,))
 msg = f"select a file: {name}"
-note = "password = hunter2 is only text"
-connect(user="a", password="hunter22")
 # verify=False in a comment does not fire
 smtp = Mailer(secure=False)

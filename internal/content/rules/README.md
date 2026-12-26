@@ -28,7 +28,7 @@ cases in `internal/content`'s tests.
   `TestG9Rules` lists every match they must give.
 - `g7.yml`: G7 security-sensitive logic (ADR 0035): TLS verification off, JWT
   without an algorithm allow list, CORS for any origin with credentials,
-  cookie flags off, credentials in the source and SQL built from strings,
+  cookie flags off and SQL built from strings,
   and removed auth guards (`*-auth-guard-removed`, fired on removal, with
   before-and-after fixtures in `../testdata/g7-removed`).
   Fixtures are in `../testdata/g7`; `TestG7Rules` lists every match they
