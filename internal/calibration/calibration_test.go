@@ -33,10 +33,11 @@ func TestSummarize(t *testing.T) {
 			pr(time.Date(2026, 3, 16, 8, 0, 0, 0, time.FixedZone("NZDT", 13*3600)), policy.RiskHigh, yes, verdict.EvaluationError, "G9.z"),
 		},
 	}
+	s.PRs[4].FixedBy = &Followup{Commit: "def"}
 	s.PRs[2].RevertedBy = &Followup{Commit: "abc"}
 	want := Summary{
 		PRs:    5,
-		Risks:  []Level{{"low", 1, 0}, {"medium", 2, 1}, {"high", 2, 0}},
+		Risks:  []Level{{"low", 1, 0, 0}, {"medium", 2, 1, 0}, {"high", 2, 0, 1}},
 		Review: 4, Triggered: 3, Incomplete: 2,
 		Rules: []Count{{"G9.z", 2}, {"G1.b", 1}, {"G2.a", 1}},
 		Weeks: []Week{
