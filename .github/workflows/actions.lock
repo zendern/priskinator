@@ -8,8 +8,8 @@ workflows:
     '.github/workflows/ci.yml':
         - 're-actors/alls-green@v1.3.0'
         - 'zendern/gha-shared@v4.0.0'
-    '.github/workflows/dogfood-gate.yml':
-        - 'actions/checkout@v7.0.1'
+    '.github/workflows/dogfood-gate.yml': []
+    '.github/workflows/gate.yml': []
     '.github/workflows/image.yml':
         - 'actions/attest@v4.2.2'
         - 'actions/checkout@v7.0.1'
