@@ -12,10 +12,11 @@ run found are elsewhere, and are listed under "What to look at next".
 
 ## What was scored
 
-4,050 pull requests, scored on 2026-12-25 with
+4,050 pull requests, scored on 2026-12-26 with the rules behind
 [`priskinator simulate`](adr/0032-simulate-reads-merged-prs-from-git.md) and
-the default policy, which leaves common generated files out of the score. Every period ends on 2026-11-24, so each pull request had at
-least 30 days in which a fix could follow. The periods differ in length because
+the default policy, including the rules that read changed code and the secret
+scan. Every period ends on 2026-11-24, so each pull request had at least 30 days
+in which a fix could follow. The periods differ in length because
 the larger repositories merge much more and take longer to score.
 
 | Repository | From | Pull requests | Last commit read |
@@ -41,28 +42,52 @@ By score alone, yes, in every repository:
 |---|--:|--:|--:|
 | cli/cli | 2.3% of 474 | 10.6% of 66 | 26.9% of 26 |
 | vercel/next.js | 0.2% of 424 | 3.4% of 233 | 8.1% of 111 |
-| grafana/grafana | 1.3% of 760 | 6.1% of 310 | 7.4% of 122 |
-| kubernetes/kubernetes | 0.8% of 476 | 3.1% of 163 | 8.9% of 79 |
+| grafana/grafana | 1.3% of 759 | 6.1% of 312 | 7.4% of 121 |
+| kubernetes/kubernetes | 0.8% of 477 | 3.1% of 162 | 8.9% of 79 |
 | getsentry/sentry | 6.9% of 535 | 21.9% of 228 | 44.2% of 43 |
 
 The final level also counts triggers, which can only raise it:
 
 | Share that proved risky | Low | Medium | High |
 |---|--:|--:|--:|
-| cli/cli | 1.8% of 332 | 2.0% of 50 | 9.8% of 184 |
-| vercel/next.js | 0.3% of 383 | 2.9% of 239 | 6.8% of 146 |
-| grafana/grafana | 1.4% of 633 | 5.5% of 345 | 4.7% of 214 |
-| kubernetes/kubernetes | 0.9% of 462 | 3.0% of 168 | 8.0% of 88 |
-| getsentry/sentry | 8.0% of 450 | 20.0% of 240 | 19.0% of 116 |
+| cli/cli | 1.5% of 327 | 3.8% of 53 | 9.7% of 186 |
+| vercel/next.js | 0.3% of 373 | 3.2% of 221 | 5.7% of 174 |
+| grafana/grafana | 1.4% of 573 | 5.9% of 321 | 3.7% of 298 |
+| kubernetes/kubernetes | 0.9% of 425 | 2.2% of 178 | 7.0% of 115 |
+| getsentry/sentry | 8.1% of 420 | 18.8% of 266 | 18.3% of 120 |
 
-Medium and high are about level in Grafana and Sentry. Pull requests that are
-high only because of a trigger proved risky 4.4% of the time (367 of them),
-against 13.4% for those that score 50 or more (381). That does not make the
+High is no riskier than medium in Grafana and Sentry. Pull requests that are
+high only because of a trigger proved risky 3.5% of the time (513 of them),
+against 13.4% for those that score 50 or more (380). That does not make the
 triggers wrong. They guard against things a revert or a quick fix rarely shows,
-such as a weakened CI workflow.
+such as a weakened CI workflow. But 103 of the 513 are high only because their
+content could not be checked, which is a fault (see the next section).
 
-Of the 203 risky pull requests, 147 (72%) were rated medium or high. The rest
+Of the 203 risky pull requests, 151 (74%) were rated medium or high. The rest
 are covered under "Risky pull requests rated low".
+
+## What the rules that read code add
+
+These rules raise a level but never change a score. Compared with an earlier
+run, made before they shipped, they raised the level of 275 pull requests. Of the 143 that would otherwise be
+low, 4 proved risky (2.8%), about the same as the rest of low.
+
+| Rule | Pull requests | Proved risky |
+|---|--:|--:|
+| `G9.test-deletion` | 290 | 7.6% |
+| `G9.suppressions` | 164 | 15.9% |
+| `G8.new-dependency` | 78 | 12.8% |
+| `G9.test-skips` | 67 | 4.5% |
+| `G9.ci-escape-hatches` | 27 | 7.4% |
+| `G7.security-content` | 12 | 2 of 12 |
+| `G7.secrets` | 11 | 2 of 11 |
+| `content-unavailable` | 163 | 3.7% |
+
+**One big file turns all of them off.** 163 pull requests changed a file over
+1 MiB, and then no content rule ran on any of their files, the secret scan
+included. priskinator rates those high, which alone raised 103 of them. The file
+was nearly always one nobody reviews by hand: `pnpm-lock.yaml` in 91 of them,
+including 79 in Grafana, and generated or compiled code in most of the others.
 
 ## Other thresholds
 
@@ -70,11 +95,11 @@ Score alone, all five repositories together:
 
 | Medium at | High at | Low / medium / high | Risky in each | Risky ones at medium or above | At high |
 |--:|--:|---|---|--:|--:|
-| 10 | 50 | 50% / 41% / 9% | 2.0% / 6.8% / 13.4% | 80% | 25% |
+| 10 | 50 | 50% / 40% / 9% | 2.0% / 6.8% / 13.4% | 80% | 25% |
 | 15 | 50 | 59% / 31% / 9% | 2.2% / 7.8% / 13.4% | 74% | 25% |
 | **20** | **50** | **66% / 25% / 9%** | **2.4% / 8.9% / 13.4%** | **69%** | **25%** |
 | 25 | 50 | 74% / 17% / 9% | 2.7% / 10.4% / 13.4% | 60% | 25% |
-| 30 | 50 | 77% / 14% / 9% | 3.0% / 10.5% / 13.4% | 54% | 25% |
+| 30 | 50 | 77% / 14% / 9% | 3.0% / 10.4% / 13.4% | 54% | 25% |
 | 20 | 40 | 66% / 19% / 15% | 2.4% / 8.5% / 12.3% | 69% | 36% |
 | 20 | 60 | 66% / 27% / 7% | 2.4% / 8.9% / 15.0% | 69% | 20% |
 
@@ -97,40 +122,43 @@ that wants a stricter setting. Neither is clearly better as a default.
 
 ## Risky pull requests rated low
 
-56 of the 203: 36 in Sentry, 9 in Grafana, 6 in cli/cli, 4 in Kubernetes and 1
+52 of the 203: 34 in Sentry, 8 in Grafana, 5 in cli/cli, 4 in Kubernetes and 1
 in Next.js. I went through the title and
 opening lines of every follow-up, not the code. They fall into these groups:
 
 - **Not a fault in the pull request (7).** The follow-up was a cleanup, a new
   lint rule or a feature with "fix" in its title: cli/cli #13967 and #14065,
   Sentry #131029, #131386, #131869, #132084 and #132134.
-- **Reverted (3).** cli/cli #12596 and #12845, two small changes to the same
-  error message handling, and Sentry #131441, which only touched tests.
+- **Reverted (2).** cli/cli #12596, a small change to an error message, and
+  Sentry #131441, which only touched tests.
 - **Small change, real consequence (4).** Sentry #131767 changed one column in a
   database migration, and the next fix says it blocked a deploy. Kubernetes
   #142856 led to failed Pod creation, Next.js #100827 to a crash, and Sentry
   #131131 left dropped database connections in use. No size threshold
   finds these.
-- **Follow-up on a small change (42).** Mostly wording, layout, metrics and edge
+- **Follow-up on a small change (39).** Mostly wording, layout, metrics and edge
   cases, in changes of a few files.
 
 ## Known cases from our own repository
 
 | Pull request | Level and score | Under these thresholds |
 |---|---|---|
-| #156, a comment and ADR text | High, 5 | Stays high, because the trigger for priskinator's own policy decides it. No threshold changes that. #157 covers comment-only edits. |
+| #156, a comment and ADR text | Low, 5 | Was high, because it edits priskinator's own policy. The comment-only rule (#157) now recognises it. No threshold would have. |
 | #158, shared test helper | Medium, 40 | Stays medium. High at 40 would make a test-only refactor high. |
 | #168, list merged pull requests | High, 50 | Stays high, exactly on the threshold. Recorded JSON test data counts in full toward its size. |
 | #169, read a pull request's details | Medium, 35 | Stays medium, also pushed up by recorded test data. |
 
 ## What to look at next
 
-1. **Database migrations.** The defaults have no rule for them, and #131767 shows
+1. **Files too big to read.** Leave out only the file that is over the limit, or
+   raise the limit, so that a lockfile doesn't stop the secret scan and the other
+   content rules for the rest of the change.
+2. **Database migrations.** The defaults have no rule for them, and #131767 shows
    that a small one, scoring 10, can stop a deploy. A path trigger could
    catch it.
-2. **The test signal.** Drop it or measure it differently, once more
+3. **The test signal.** Drop it or measure it differently, once more
    repositories say the same.
-3. **Test and recorded data lines.** They count in full toward size. This run
+4. **Test and recorded data lines.** They count in full toward size. This run
    did not measure them separately.
 
 ## How far to trust this
@@ -139,13 +167,10 @@ opening lines of every follow-up, not the code. They fall into these groups:
   Sentry are polish rather than faults.
 - It also favours size: a pull request that wrote more lines has more for a
   later fix to touch. Reverts don't have that problem and point the same way
-  (0.1% of low, 0.5% of medium, 0.8% of high), but there are only 14.
+  (0.2% of low, 0.5% of medium, 1.1% of high), but there are only 14.
 - Five busy open source projects are not your repository. The Sentry sample is
   only ten days, and its share of risky pull requests is several times the
   others'. Compare levels within a repository, not shares between them.
-- The rules that read changed code did not run, because no rule packs shipped
-  yet: security content, new dependencies, install hooks, base images and the
-  G9 rules.
 - No hotfix or incident labels were used, only git history.
 
 ## Run it again
