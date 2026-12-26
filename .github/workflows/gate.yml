@@ -1,0 +1,63 @@
+name: gate
+
+# The gate as a reusable workflow: the entry point for a repository that uses
+# priskinator, and what its trust policy names (ADR 0017). Call it pinned by
+# full commit ID, from a workflow on the default branch that runs on the events
+# ADR 0029 lists. `$/` is this repository's action at this workflow's own
+# commit, so the caller's pin also fixes the action and its image.
+#
+# The job is one step, our own action, which downloads the commits it rates and
+# never runs them. Keep it that way: no other actions, no cache and no checkout.
+#
+# The calling job has to grant the permissions the job below asks for. GitHub
+# doesn't pass id-token on to another organization's workflow otherwise.
+on:
+  workflow_call:
+    inputs:
+      mode:
+        description: >-
+          What to do with the verdict: print only prints it in the job's log.
+          shadow, advisory and enforcing post it as a check.
+        type: string
+        default: shadow
+      environment:
+        description: >-
+          Environment the job runs in, for a trust policy that requires one.
+          Empty means none.
+        type: string
+        default: ""
+      broker-url:
+        description: Address of the token broker. Empty means https://octo-sts.dev.
+        type: string
+        default: ""
+      broker-audience:
+        description: Audience the token broker expects. Empty means its host name.
+        type: string
+        default: ""
+      broker-identity:
+        description: >-
+          Name of the trust policy in .github/chainguard, without .sts.yaml.
+          Empty means priskinator.
+        type: string
+        default: ""
+
+permissions: {}
+
+jobs:
+  gate:
+    name: gate
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 15
+    environment: ${{ inputs.environment }}
+    permissions:
+      id-token: write # proves to the token broker which workflow is asking
+      contents: read
+      pull-requests: read # finds the pull request by its head commit
+    steps:
+      - name: Rate and post
+        uses: $/
+        with:
+          mode: ${{ inputs.mode }}
+          broker-url: ${{ inputs.broker-url }}
+          broker-audience: ${{ inputs.broker-audience }}
+          broker-identity: ${{ inputs.broker-identity }}

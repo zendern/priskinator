@@ -225,10 +225,10 @@ repos:
       - id: require-gate-job
         priority: checks
         args: [--job=workflow-summary]
-        # None is behind the gate: mutation and the priskinator verdict are
-        # advisory, merged runs after, and image runs only when its files change
-        # and checks each image again before publishing it.
-        exclude: ^\.github/workflows/(image|mutation|merged|priskinator)\.yml$
+        # None is behind the gate: mutation is advisory, merged runs
+        # after, priskinator-signal only starts the gate, and image runs only
+        # when its files change and checks each image again before publishing.
+        exclude: ^\.github/workflows/(image|mutation|merged|priskinator-signal)\.yml$
       - id: workflow-defaults
         priority: checks
         args: [--empty-permissions, --concurrency, --pr-types=ready_for_review]
