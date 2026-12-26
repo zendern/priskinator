@@ -1,0 +1,55 @@
+{
+  "schema": "priskinator.evidence.merge/v1",
+  "host": "github.com",
+  "repo": "acme/app",
+  "change_id": "7",
+  "merged_at": "2026-12-25T01:30:05Z",
+  "merged_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "merge_method": "squash",
+  "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "evaluation_id": "20261224T010203Z-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "author": {
+    "id": "101",
+    "name": "ana",
+    "type": "user"
+  },
+  "responsible_user": "author",
+  "commit_authors": [
+    {
+      "id": "101",
+      "name": "ana",
+      "type": "user"
+    },
+    {
+      "id": "102",
+      "name": "helper[bot]",
+      "type": "bot"
+    },
+    {
+      "type": "unknown"
+    }
+  ],
+  "approvals": [
+    {
+      "approver": {
+        "id": "103",
+        "name": "bo",
+        "type": "user"
+      },
+      "approved_at": "2026-12-25T00:30:05Z",
+      "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "teams": [
+        "security"
+      ]
+    },
+    {
+      "approver": {
+        "id": "104",
+        "type": "user"
+      },
+      "approved_at": "2026-12-25T01:29:05Z",
+      "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "teams": []
+    }
+  ]
+}
