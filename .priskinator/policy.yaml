@@ -31,16 +31,13 @@ scoring:
         - "internal/engine/**"
         - "internal/report/**"
         - "cmd/priskinator/**"
-      risk: medium
-      # Tests don't run in the binary, so a test-only change isn't raised
-      # (ADR 0028). Shared helpers and testdata stay covered.
-      skip_tests: true
-    - description: the gate reads the change, runs the content rules and posts the check
-      paths:
+        # The gate, and what it reads the change and posts the check with.
         - "internal/gate/**"
         - "internal/broker/**"
         - "internal/forge/**"
         - "internal/fetch/**"
         - "internal/content/**"
       risk: medium
+      # Tests don't run in the binary, so a test-only change isn't raised
+      # (ADR 0028). Shared helpers and testdata stay covered.
       skip_tests: true
