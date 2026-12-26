@@ -186,3 +186,27 @@ func TestMergeBaseRefusesUncertainHistory(t *testing.T) {
 		}
 	})
 }
+
+func TestListFiles(t *testing.T) {
+	r := testgit.New(t)
+	r.Write("a.txt", "a\n")
+	r.Write("dir/b c.txt", "b\n")
+	r.Write("dir/deeper/c.go", "c\n")
+	commit := r.Commit("files")
+	ctx := context.Background()
+
+	got, err := ListFiles(ctx, r.Dir, commit, Options{})
+	want := []string{"a.txt", "dir/b c.txt", "dir/deeper/c.go"}
+	if err != nil || strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("ListFiles = %q, %v; want %q", got, err, want)
+	}
+	if _, err := ListFiles(ctx, r.Dir, "main", Options{}); err == nil {
+		t.Error("a branch name was accepted as a commit ID")
+	}
+	if _, err := ListFiles(ctx, r.Dir, commit, Options{Git: filepath.Join(t.TempDir(), "missing-git")}); err == nil {
+		t.Error("ListFiles with a missing git succeeded")
+	}
+	if _, err := ListFiles(ctx, r.Dir, commit, Options{Git: fakeGit(t, "ls-tree", injectFailure)}); err == nil || !strings.Contains(err.Error(), "list files at") {
+		t.Errorf("ls-tree failure: %v", err)
+	}
+}
