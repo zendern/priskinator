@@ -68,6 +68,7 @@ func Simulate(ctx context.Context, req SimulateRequest) (calibration.Simulation,
 		return sim, err
 	}
 	requests := selectPRs(&sim, history)
+	markReverted(sim.PRs, history)
 	for i := range requests {
 		requests[i].Repo = req.Repo
 		requests[i].OrgPolicyPath = req.OrgPolicyPath

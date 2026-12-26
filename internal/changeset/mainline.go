@@ -1,7 +1,6 @@
 package changeset
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"strings"
@@ -23,10 +22,15 @@ type MainlineCommit struct {
 	// Subject is the first line of the message. Its author wrote it, so it is
 	// untrusted text.
 	Subject string
+	// Body is the rest of the message, also untrusted.
+	Body string
 }
 
-// mainlineFormat separates the fields with NUL, which no field can contain.
-const mainlineFormat = "%H%x00%P%x00%cI%x00%s"
+// mainlineFormat ends each field with NUL, which no field can contain.
+const (
+	mainlineFormat = "%H%x00%P%x00%cI%x00%s%x00%b%x00"
+	mainlineFields = 5
+)
 
 // Mainline returns the first-parent history of head, newest first. head must
 // be a full commit ID.
@@ -45,27 +49,24 @@ func Mainline(ctx context.Context, dir, head string, opts Options) ([]MainlineCo
 	return parseMainline(out)
 }
 
-// parseMainline reads rev-list output: a "commit <id>" line, then a line in
-// mainlineFormat, for each commit.
+// parseMainline reads rev-list output: for each commit a "commit <id>" line,
+// the fields of mainlineFormat, and a newline.
 func parseMainline(out []byte) ([]MainlineCommit, error) {
 	var commits []MainlineCommit
-	for line := range bytes.Lines(out) {
-		text := strings.TrimSuffix(string(line), "\n")
-		fields := strings.SplitN(text, "\x00", 4)
-		if len(fields) == 1 && strings.HasPrefix(text, "commit ") {
-			continue
-		}
-		if len(fields) != 4 {
-			return nil, fmt.Errorf("unexpected history line %q", text)
-		}
+	fields := strings.Split(string(out), "\x00")
+	for ; len(fields) > mainlineFields; fields = fields[mainlineFields:] {
+		sha := fields[0][strings.LastIndexByte(fields[0], '\n')+1:]
 		committed, err := time.Parse(time.RFC3339, fields[2])
 		if err != nil {
-			return nil, fmt.Errorf("commit %s: %w", fields[0], err)
+			return nil, fmt.Errorf("commit %s: %w", sha, err)
 		}
 		parent, others, _ := strings.Cut(fields[1], " ")
 		commits = append(commits, MainlineCommit{
-			SHA: fields[0], Parent: parent, Merge: others != "", Committed: committed, Subject: fields[3],
+			SHA: sha, Parent: parent, Merge: others != "", Committed: committed, Subject: fields[3], Body: fields[4],
 		})
+	}
+	if rest := strings.Join(fields, " "); rest != "\n" {
+		return nil, fmt.Errorf("unexpected history output %q", rest)
 	}
 	return commits, nil
 }
