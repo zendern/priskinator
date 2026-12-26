@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="priskinator">
+  <defs>
+    <!-- The rating bar. The transparent stops are the gaps between its colors. -->
+    <linearGradient id="bar" gradientUnits="userSpaceOnUse" x1="24" y1="0" x2="104" y2="0">
+      <stop offset=".32" stop-color="#2da44e"/>
+      <stop offset=".32" stop-color="#2da44e" stop-opacity="0"/>
+      <stop offset=".355" stop-color="#e3a008" stop-opacity="0"/>
+      <stop offset=".355" stop-color="#e3a008"/>
+      <stop offset=".645" stop-color="#e3a008"/>
+      <stop offset=".645" stop-color="#e3a008" stop-opacity="0"/>
+      <stop offset=".68" stop-color="#e5484d" stop-opacity="0"/>
+      <stop offset=".68" stop-color="#e5484d"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke="#e6edf3" stroke-width="13">
+    <circle cx="35" cy="62" r="19"/>
+    <circle cx="93" cy="62" r="19"/>
+    <path d="M54 62H74"/>
+  </g>
+  <g fill="none" stroke="#e6edf3" stroke-width="12" stroke-linecap="round">
+    <path d="M18 26Q35 26 52 26"/>
+    <path d="M76 20Q94 2 113 16"/>
+  </g>
+  <path d="M32 107Q64 107 96 107" fill="none" stroke="url(#bar)" stroke-width="15" stroke-linecap="round"/>
+</svg>
