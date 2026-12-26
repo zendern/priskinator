@@ -27,6 +27,10 @@ import (
 // author is waiting for the check, so after this the gate fails instead.
 const maxWait = time.Minute
 
+// maxEvaluations is how often one run rates a change while the default branch
+// keeps moving under it.
+const maxEvaluations = 3
+
 // Request says what to evaluate and where its inputs are.
 type Request struct {
 	// Repository is the GitHub repository, as owner/name.
@@ -93,8 +97,10 @@ var commitID = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 //
 // With req.Publish it also posts the verdict as a check run, before writing it.
 // The token for that is fetched before the evaluation, so a run that can't post
-// fails early, and is revoked at the end. Outside shadow mode it then shows the
-// verdict on the pull requests too.
+// fails early, and is revoked at the end. When the default branch moves during
+// the evaluation, Run evaluates again, so that an outdated policy doesn't
+// decide. Outside shadow mode it then shows the verdict on the pull requests
+// too.
 //
 // An error means the verdict was not written or not posted, so the caller must
 // not report success.
@@ -130,16 +136,10 @@ func Run(ctx context.Context, w io.Writer, req Request) (Result, error) {
 		// posted doesn't fail because the token could not be ended sooner.
 		defer func() { _ = post.RevokeToken(context.WithoutCancel(ctx)) }()
 	}
-	res.Verdict = evaluate(ctx, req, base.SHA, parent(pulls))
-	if post != nil {
-		// Look again: the evaluation took a while, and a push, a retarget or a
-		// close since then makes this verdict out of date.
-		pulls, err := client.OpenPulls(ctx, repo, base.Name, req.HeadSHA)
-		if err != nil {
-			// Post the failure, so an earlier passing check doesn't stand.
-			res.Verdict = failed(err, res.Verdict.Inputs)
-		}
-		res.Superseded = err == nil && len(pulls) == 0
+	if post == nil {
+		res.Verdict = evaluate(ctx, req, base.SHA, parent(pulls))
+	} else {
+		res.Verdict, pulls, res.Superseded = settle(ctx, client, repo, req, base, pulls)
 		if !res.Superseded {
 			check := req.Publish.check(req.HeadSHA, res.Verdict)
 			app, err := post.PostCheck(ctx, repo, check)
@@ -156,6 +156,36 @@ func Run(ctx context.Context, w io.Writer, req Request) (Result, error) {
 		return res, fmt.Errorf("write verdict: %w", err)
 	}
 	return res, nil
+}
+
+// settle evaluates req's change until the verdict is still current when it is
+// done, and returns it with the pull requests as they are then. An evaluation
+// takes a while. If the default branch moved meanwhile, its policy may be
+// another one, and the run that push started may already have posted the newer
+// verdict, so an older one must not replace it. superseded is true when no pull
+// request is left to post to. When GitHub can't be asked again, or nothing
+// holds still for maxEvaluations, the verdict is a failure.
+func settle(ctx context.Context, client *github.Client, repo github.Repo, req Request, base github.Branch, pulls []github.PullRequest) (v verdict.Verdict, now []github.PullRequest, superseded bool) {
+	for range maxEvaluations {
+		v = evaluate(ctx, req, base.SHA, parent(pulls))
+		tip, err := client.DefaultBranch(ctx, repo)
+		if err == nil {
+			now, err = client.OpenPulls(ctx, repo, tip.Name, req.HeadSHA)
+		}
+		if err != nil {
+			// Post the failure, so an earlier passing check doesn't stand.
+			return failed(err, v.Inputs), nil, false
+		}
+		if len(now) == 0 {
+			return v, nil, true
+		}
+		if tip == base && parent(now) == parent(pulls) {
+			return v, now, false
+		}
+		base, pulls = tip, now
+	}
+	err := fmt.Errorf("the default branch or the pull request below moved during all %d evaluations", maxEvaluations)
+	return failed(err, v.Inputs), now, false
 }
 
 // reader returns req's repository and the client the gate reads it with.
