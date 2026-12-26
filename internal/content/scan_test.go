@@ -2,7 +2,6 @@ package content
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -19,7 +18,7 @@ func astGrep(t *testing.T) string {
 	t.Helper()
 	bin, err := locate("")
 	if err != nil {
-		t.Fatalf("these tests need ast-grep %s on PATH (mise install): %v", Version, err)
+		t.Fatalf("these tests need ast-grep on PATH (mise install): %v", err)
 	}
 	return bin
 }
@@ -98,14 +97,11 @@ func TestScanRunsNothingWithoutRulesOrFiles(t *testing.T) {
 	}
 }
 
-// fake writes a shell script standing in for ast-grep: it prints version for
-// --version and runs scan for anything else.
-func fake(t *testing.T, version, scan string) string {
+// fake writes a shell script standing in for ast-grep.
+func fake(t *testing.T, scan string) string {
 	t.Helper()
-	return writeScript(t, "#!/bin/sh\nif [ \"$1\" = --version ]; then\n  echo '"+version+"'\n  exit 0\nfi\n"+scan+"\n")
+	return writeScript(t, "#!/bin/sh\n"+scan+"\n")
 }
-
-const okVersion = "ast-grep " + Version
 
 func scanErr(t *testing.T, opts Options, files ...File) error {
 	t.Helper()
@@ -128,14 +124,12 @@ func TestScanFailsClosed(t *testing.T) {
 		want string
 	}{
 		"missing binary":  {Options{Binary: filepath.Join(t.TempDir(), "nope")}, "find ast-grep"},
-		"other version":   {Options{Binary: fake(t, "ast-grep 0.40.0", "")}, `reports "ast-grep 0.40.0", want "ast-grep ` + Version + `"`},
-		"version fails":   {Options{Binary: writeScript(t, "#!/bin/sh\necho broken >&2\nexit 3\n")}, "ast-grep --version: exit status 3: broken"},
-		"scan fails":      {Options{Binary: fake(t, okVersion, "echo 'Error: bad rule' >&2\nexit 8")}, "ast-grep scan: exit status 8: Error: bad rule"},
-		"timeout":         {Options{Binary: fake(t, okVersion, "exec /bin/sleep 5"), Timeout: 200 * time.Millisecond}, "ast-grep scan: timed out after 200ms"},
-		"too much output": {Options{Binary: fake(t, okVersion, match("go-nolint", "a.go")), MaxOutputBytes: 10}, "ast-grep scan: output over 10 bytes"},
-		"not json":        {Options{Binary: fake(t, okVersion, "echo '{oops'")}, "read ast-grep output"},
-		"unknown rule":    {Options{Binary: fake(t, okVersion, match("other", "a.go"))}, `unknown rule "other"`},
-		"unknown file":    {Options{Binary: fake(t, okVersion, match("go-nolint", "b.go"))}, `unknown file "b.go"`},
+		"scan fails":      {Options{Binary: fake(t, "echo 'Error: bad rule' >&2\nexit 8")}, "ast-grep scan: exit status 8: Error: bad rule"},
+		"timeout":         {Options{Binary: fake(t, "exec /bin/sleep 5"), Timeout: 200 * time.Millisecond}, "ast-grep scan: timed out after 200ms"},
+		"too much output": {Options{Binary: fake(t, match("go-nolint", "a.go")), MaxOutputBytes: 10}, "ast-grep scan: output over 10 bytes"},
+		"not json":        {Options{Binary: fake(t, "echo '{oops'")}, "read ast-grep output"},
+		"unknown rule":    {Options{Binary: fake(t, match("other", "a.go"))}, `unknown rule "other"`},
+		"unknown file":    {Options{Binary: fake(t, match("go-nolint", "b.go"))}, `unknown file "b.go"`},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -156,15 +150,8 @@ func writeScript(t *testing.T, script string) string {
 	return path
 }
 
-func TestScanVersionMismatchIsErrVersion(t *testing.T) {
-	err := scanErr(t, Options{Binary: fake(t, "ast-grep "+Version+"-dev", "")})
-	if !errors.Is(err, ErrVersion) {
-		t.Fatalf("error = %v, want ErrVersion", err)
-	}
-}
-
 func TestScanRejectsUnsafeFiles(t *testing.T) {
-	bin := fake(t, okVersion, "")
+	bin := fake(t, "")
 	cases := map[string]struct {
 		files []File
 		want  string
@@ -191,7 +178,7 @@ func TestScanRejectsUnsafeFiles(t *testing.T) {
 func TestScanRunsInAnEmptyEnvironmentWithItsOwnConfig(t *testing.T) {
 	t.Setenv("PRISKINATOR_LEAK", "secret")
 	log := filepath.Join(t.TempDir(), "log")
-	bin := fake(t, okVersion, `env > `+log+`.env; pwd > `+log+`.pwd; for a in "$@"; do echo "$a"; done > `+log+`.args`)
+	bin := fake(t, `env > `+log+`.env; pwd > `+log+`.pwd; for a in "$@"; do echo "$a"; done > `+log+`.args`)
 	if _, err := Scan(context.Background(), mustPack(t, nolintRule), []File{{Path: "d/a.go", Content: []byte("x")}}, Options{Binary: bin}); err != nil {
 		t.Fatal(err)
 	}
@@ -231,19 +218,8 @@ func TestCappedBuffer(t *testing.T) {
 	}
 }
 
-func TestVersionMatchesTheMisePin(t *testing.T) {
-	data, err := os.ReadFile("../../mise.toml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := `"aqua:ast-grep/ast-grep" = "` + Version + `"`
-	if !strings.Contains(string(data), want) {
-		t.Fatalf("mise.toml does not pin %s; content.Version and the pin must match", want)
-	}
-}
-
 func TestScanReportsWriteFailures(t *testing.T) {
-	bin := fake(t, okVersion, "")
+	bin := fake(t, "")
 	cases := map[string]struct {
 		files []File
 		want  string

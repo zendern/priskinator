@@ -1,0 +1,40 @@
+name: priskinator-gate
+
+# Rates pull requests and posts the verdict as a check. GitHub takes this file
+# from the default branch for every event below, so a pull request can't change
+# it. The commit ID in `uses:` also has to be in the trust policy,
+# .github/chainguard/priskinator.sts.yaml. Change both together.
+on:
+  workflow_run:
+    workflows: [priskinator-signal]
+    types: [completed]
+  # /priskinator rerun and /priskinator evaluate, from someone with write access.
+  issue_comment:
+    types: [created]
+  # The policy may have changed, so every open pull request is rated again.
+  push:
+    branches: [main] # your default branch
+
+permissions: {}
+
+jobs:
+  gate:
+    name: gate
+    # Other comments don't start a job. The gate checks the command itself.
+    if: >-
+      ${{ github.event_name != 'issue_comment' ||
+      (github.event.issue.pull_request && startsWith(github.event.comment.body, '/priskinator ')) }}
+    # One run per commit, branch, or person commenting on a pull request, so
+    # nobody's comment can cancel someone else's run.
+    concurrency:
+      group: >-
+        priskinator-gate-${{ github.event.workflow_run.head_sha ||
+        (github.event.issue.number && format('{0}-{1}', github.event.issue.number, github.actor)) || github.ref }}
+      cancel-in-progress: true
+    permissions:
+      id-token: write # proves to the token broker which workflow is asking
+      contents: read
+      pull-requests: read
+    uses: zendern/priskinator/.github/workflows/gate.yml@a29b3ec5abc12cbf14ab8d48804f7b98375be088
+    with:
+      mode: shadow

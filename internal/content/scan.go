@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -68,9 +67,6 @@ type Finding struct {
 	text string
 }
 
-// ErrVersion is returned when the ast-grep found is not Version.
-var ErrVersion = errors.New("ast-grep version mismatch")
-
 // Scan runs pack's rules that fire on added lines over files with ast-grep
 // and returns the matches that cover an added line, sorted by path, line and
 // rule. A match only in removed or unchanged lines is ignored, and so are
@@ -79,9 +75,10 @@ var ErrVersion = errors.New("ast-grep version mismatch")
 //
 // The files are written to a fresh temporary directory, so ast-grep never
 // sees the repository, its configuration or its ignore files, and it runs
-// with an empty environment, a timeout and a cap on its output. Any failure,
-// including a version other than Version, is an error, so a rule that could
-// not run is never read as a rule that found nothing (ADR 0003, ADR 0026).
+// with an empty environment, a timeout and a cap on its output. Any failure is
+// an error, so a rule that could not run is never read as a rule that found
+// nothing (ADR 0003, ADR 0026). It runs the ast-grep it is given: mise.toml
+// holds the only version pin (ADR 0040).
 func Scan(ctx context.Context, pack Pack, files []File, opts Options) ([]Finding, error) {
 	found, err := scan(ctx, pack.Additions(), files, opts)
 	return withoutText(found), err
@@ -199,9 +196,6 @@ func runRules(ctx context.Context, pack Pack, files []File, opts Options) ([]mat
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 
-	if err := checkVersion(ctx, bin, dir, opts); err != nil {
-		return nil, nil, err
-	}
 	src := filepath.Join(dir, "src")
 	byPath, err := writeFiles(src, files, MaxFileBytes)
 	if err != nil {
@@ -257,19 +251,6 @@ func lookPath(tool, bin string) (string, error) {
 	return path, nil
 }
 
-// checkVersion fails unless the binary reports exactly Version.
-func checkVersion(ctx context.Context, bin, dir string, opts Options) error {
-	out, err := run(ctx, bin, dir, opts.Timeout, smallLimit, "--version")
-	if err != nil {
-		return err
-	}
-	got := strings.TrimSpace(string(out))
-	if got != "ast-grep "+Version {
-		return fmt.Errorf("%w: %s reports %q, want %q", ErrVersion, bin, got, "ast-grep "+Version)
-	}
-	return nil
-}
-
 // writeFiles writes each file under dir at its repository path and returns
 // the files by path. A path that would land outside dir or a file over limit
 // bytes is an error.
@@ -318,8 +299,7 @@ func (c *cappedBuffer) Write(p []byte) (int, error) {
 	return n, nil
 }
 
-// smallLimit bounds how much of a scanner's stderr an error quotes, and its
-// --version output.
+// smallLimit bounds how much of a scanner's stderr an error quotes.
 const smallLimit = 4096
 
 // run runs ast-grep in dir and returns its output.

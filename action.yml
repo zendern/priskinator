@@ -1,0 +1,44 @@
+name: priskinator
+description: Rate the merge risk of a pull request and post the verdict as a check
+author: Nathan Zender
+
+# The gate action (ADR 0011, ADR 0017). Call it through the reusable workflow.
+# It takes the repository and the commit from the GitHub event and downloads the
+# commits itself, so no input chooses what is evaluated. The inputs below choose
+# how the verdict is posted. Set them in a workflow on the default branch.
+inputs:
+  mode:
+    description: >-
+      What to do with the verdict: print only prints it in the job's log and
+      posts nothing. shadow, advisory and enforcing post it as a check.
+    default: shadow
+  broker-url:
+    description: Address of the token broker. Empty means https://octo-sts.dev.
+    default: ""
+  broker-audience:
+    description: Audience the token broker expects. Empty means its host name.
+    default: ""
+  broker-identity:
+    description: >-
+      Name of the trust policy in .github/chainguard, without .sts.yaml. Empty
+      means priskinator.
+    default: ""
+  github-token:
+    description: Token that reads the pull request. The job's own token is enough.
+    default: ${{ github.token }}
+
+runs:
+  using: docker
+  # Published and signed by .github/workflows/image.yml. The tag names the commit
+  # it was built from, and the digest is what runs.
+  image: docker://ghcr.io/zendern/priskinator:sha-a29b3ec5abc12cbf14ab8d48804f7b98375be088@sha256:69e5fcc7a0a24dce77a8d0de338a1cdc0120aec66b828bc6e1eccb26febd341a
+  args:
+    - gate
+    - --github-event
+    - --fetch
+    - --mode=${{ inputs.mode }}
+    - --broker-url=${{ inputs.broker-url }}
+    - --broker-audience=${{ inputs.broker-audience }}
+    - --broker-identity=${{ inputs.broker-identity }}
+  env:
+    GH_TOKEN: ${{ inputs.github-token }}

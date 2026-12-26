@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks that a built image runs the way the gate action uses it: all four
-# programs start, ast-grep and gitleaks are the versions priskinator accepts, a
+# programs start, ast-grep and gitleaks are the versions mise.toml pins, a
 # real evaluation of two commits in this clone succeeds, and on a GitHub runner the image's user
 # can write where only the runner can, as the job summary needs.
 #
