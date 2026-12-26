@@ -15,7 +15,7 @@ import (
 	"github.com/zendern/priskinator/internal/testgit"
 )
 
-// fakeForge answers the gate's three GitHub reads in memory.
+// fakeForge answers the gate's GitHub reads in memory.
 type fakeForge struct {
 	tip    string
 	pulls  string
@@ -23,6 +23,8 @@ type fakeForge struct {
 	auth   []string
 	// later replaces pulls after the list has been read once.
 	later string
+	// tips replace tip, one after each read of the default branch.
+	tips []string
 	// calls are the writes and token requests, in order, and check the body of
 	// the check run posted.
 	calls []string
@@ -53,6 +55,9 @@ func (f *fakeForge) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 	if r.URL.Path == "/repos/o/r/pulls" && f.later != "" {
 		f.pulls = f.later
+	}
+	if r.URL.Path == "/repos/o/r/branches/trunk" && len(f.tips) > 0 {
+		f.tip, f.tips = f.tips[0], f.tips[1:]
 	}
 	return answer(r, status, body), nil
 }
