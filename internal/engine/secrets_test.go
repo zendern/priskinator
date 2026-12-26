@@ -73,6 +73,20 @@ func TestEvaluateTrustsOnlyTheBasesGitleaksSettings(t *testing.T) {
 	}
 }
 
+// A comment-only change is rated lower (ADR 0027), but not for a secret.
+func TestEvaluateFindsSecretsInComments(t *testing.T) {
+	t.Parallel()
+	r := testgit.New(t)
+	r.Write("a.go", "package a\n\n// A comment.\nvar A = 1\n")
+	base := r.Commit("base")
+	r.Write("a.go", "package a\n\n// A comment with "+otherToken+".\nvar A = 1\n")
+	head := r.Commit("head")
+	v := Evaluate(context.Background(), Request{Repo: r.Dir, Base: base, Head: head, Rules: &content.Pack{}})
+	if v.Evaluation != verdict.EvaluationOK || v.Risk != "high" || !slices.Equal(secretReasons(v), []string{"a.go"}) {
+		t.Errorf("Evaluate = %+v, want high risk for the secret", v)
+	}
+}
+
 func TestEvaluateSkipsSecretsWhenTheRuleIsOff(t *testing.T) {
 	t.Parallel()
 	r := testgit.New(t)
@@ -117,7 +131,7 @@ func TestEvaluateFailsClosedWhenSecretsCannotBeChecked(t *testing.T) {
 }
 
 // What one scan found counts even when the other fails.
-func TestMergeContent(t *testing.T) {
+func TestMergeContentKeepsFindings(t *testing.T) {
 	a := verdict.Content{Covered: []string{"a"}, Findings: []triggers.Finding{{Rule: "a"}}}
 	b := verdict.Content{Covered: []string{"b"}, Findings: []triggers.Finding{{Rule: "b"}}}
 	got := mergeContent(a, b)

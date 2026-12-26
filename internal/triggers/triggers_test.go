@@ -259,7 +259,7 @@ func TestUnevaluated(t *testing.T) {
 	want := []string{
 		"G7.secrets", "G7.security-content",
 		"G8.base-image", "G8.install-hooks", "G8.new-dependency",
-		"G9.ci-escape-hatches", "G9.snapshot-only", "G9.suppressions", "G9.test-deletion", "G9.test-skips",
+		"G9.ci-escape-hatches", "G9.suppressions", "G9.test-skips",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("Unevaluated(defaults) = %v, want %v", got, want)
@@ -323,5 +323,101 @@ func TestContentHitsFailClosedOnAnUnknownRule(t *testing.T) {
 	}
 	if got := ContentHits(&policy.Policy{}, nil); len(got) != 0 {
 		t.Fatalf("ContentHits(nil) = %+v, want none", got)
+	}
+}
+
+func TestContentHitsNameRemovedLines(t *testing.T) {
+	got := ContentHits(&policy.Policy{}, []Finding{{Rule: "G7.security-content", Path: "a.py", Line: 4, Detail: "auth guard removed (r)", Base: true}})
+	if len(got) != 1 || got[0].Files[0].Reason != "removed line 4: auth guard removed (r)" {
+		t.Fatalf("ContentHits = %+v, want the removed line named", got)
+	}
+}
+
+func TestCommentOnlyFilesLowerAPathRule(t *testing.T) {
+	p := &policy.Policy{
+		CommentOnly: policy.CommentOnly{Risk: policy.RiskLow},
+		Triggers: map[string]*policy.Trigger{
+			"G2.gate-governance": {Paths: []string{"internal/policy/**"}, Reviewers: []string{"platform"}, Risk: policy.RiskHigh},
+			"G3.lint-config":     {Paths: []string{".golangci.yml"}, Risk: policy.RiskMedium, CommentOnly: policy.CommentOnlyFull},
+			"G7.security-paths":  {Paths: []string{"**/auth/**"}, Risk: policy.RiskHigh},
+			"repo.low":           {Paths: []string{"docs/**"}, Risk: policy.RiskLow},
+		},
+	}
+	p.Triggers["G10.oversize-file"] = &policy.Trigger{Risk: policy.RiskMedium}
+	limit := int64(5)
+	p.Limits.MaxFileBytes = &limit
+	cs := changeset.ChangeSet{Files: []changeset.File{
+		{Path: "internal/policy/defaults.yaml", Status: changeset.StatusModified, CommentOnly: true},
+		{Path: ".golangci.yml", Status: changeset.StatusModified, CommentOnly: true},
+		{Path: "a/auth/x.go", Status: changeset.StatusModified, CommentOnly: true},
+		{Path: "a/auth/y.go", Status: changeset.StatusModified},
+		{Path: "docs/a.md", Status: changeset.StatusModified, CommentOnly: true, Size: 10},
+	}}
+	got := map[string]Hit{}
+	for _, h := range Evaluate(p, cs) {
+		got[h.Rule] = h
+	}
+	g2 := got["G2.gate-governance"]
+	if g2.Risk != policy.RiskLow || !slices.Equal(g2.Reviewers, []string{"platform"}) {
+		t.Errorf("G2 = %+v, want low with its reviewers", g2)
+	}
+	if want := `comment-only change, matches "internal/policy/**"`; g2.Files[0].Reason != want || !g2.Files[0].CommentOnly {
+		t.Errorf("G2 evidence = %+v, want reason %q", g2.Files[0], want)
+	}
+	if r := got["G3.lint-config"].Risk; r != policy.RiskMedium {
+		t.Errorf("G3 with comment_only: full = %s, want medium", r)
+	}
+	if r := got["G7.security-paths"].Risk; r != policy.RiskHigh {
+		t.Errorf("G7 matched a code change too = %s, want high", r)
+	}
+	if r := got["repo.low"].Risk; r != policy.RiskLow {
+		t.Errorf("repo.low = %s", r)
+	}
+	if h := got["G10.oversize-file"]; h.Risk != policy.RiskMedium || h.Files[0].CommentOnly {
+		t.Errorf("shape rule = %+v, want its own risk", h)
+	}
+
+	p.CommentOnly.Risk = ""
+	for _, h := range Evaluate(p, cs) {
+		if h.Rule == "G2.gate-governance" && h.Risk != policy.RiskHigh {
+			t.Errorf("with no comment_only.risk, G2 = %s, want its own risk", h.Risk)
+		}
+	}
+	p.CommentOnly.Risk = policy.RiskHigh
+	for _, h := range Evaluate(p, cs) {
+		if h.Rule == "repo.low" && h.Risk != policy.RiskLow {
+			t.Errorf("a comment-only risk above the rule's raised it to %s", h.Risk)
+		}
+	}
+	p.CommentOnly.Risk = policy.RiskMedium
+	for _, h := range Evaluate(p, cs) {
+		if h.Rule == "G2.gate-governance" && h.Risk != policy.RiskMedium {
+			t.Errorf("G2 = %s, want the medium comment-only risk", h.Risk)
+		}
+	}
+}
+
+func TestCommentOnlyKeepsARiskItCannotRank(t *testing.T) {
+	// A rule with no risk ranks highest, like high: a high comment-only risk
+	// is not lower, so the rule keeps its own (empty) risk for the verdict to
+	// treat as high.
+	p := &policy.Policy{
+		CommentOnly: policy.CommentOnly{Risk: policy.RiskHigh},
+		Triggers:    map[string]*policy.Trigger{"repo.x": {Paths: []string{"x/**"}}},
+	}
+	hits := Evaluate(p, changeset.ChangeSet{Files: []changeset.File{{Path: "x/a.go", Status: changeset.StatusModified, CommentOnly: true}}})
+	if len(hits) != 1 || hits[0].Risk != "" {
+		t.Fatalf("hits = %+v, want the rule's own empty risk", hits)
+	}
+}
+
+func TestCommentOnlyOldPathReason(t *testing.T) {
+	p := &policy.Policy{
+		CommentOnly: policy.CommentOnly{Risk: policy.RiskLow},
+		Triggers:    map[string]*policy.Trigger{"G2.x": {Paths: []string{"old/**"}, Risk: policy.RiskHigh}},
+	}
+	hits := Evaluate(p, changeset.ChangeSet{Files: []changeset.File{{Path: "new/a", OldPath: "old/a", Status: changeset.StatusCopied, CommentOnly: true}}})
+	if want := `comment-only change, old path matches "old/**"`; len(hits) != 1 || hits[0].Files[0].Reason != want {
+		t.Fatalf("hits = %+v, want reason %q", hits, want)
 	}
 }

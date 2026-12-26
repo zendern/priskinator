@@ -10,6 +10,12 @@ version: 1
 match:
   case_sensitive: false
 
+# A path rule whose matched files only edit inert comments fires at this risk
+# instead of its own, and still names its reviewers. A rule with
+# comment_only: full keeps its risk (ADR 0027).
+comment_only:
+  risk: low
+
 limits:
   max_file_bytes: 1048576
   max_changed_files: 300

@@ -1,0 +1,7 @@
+# pinned
+django==5.0
+requests>=2.31  # http
+Flask_Login[extra]>=0.6 ; python_version > "3.8"
+git+https://github.com/x/y.git#egg=y_pkg
+--extra-index-url https://pypi.example.com/simple
+-r other.txt

@@ -7,36 +7,15 @@
   "base_sha": "a3e0e209471ce8987f78a40a6b163efe01e6c338",
   "head_sha": "9613a01ca174bd20506394b3c8598ce22e2d5266",
   "policy": {
-    "sha256": "1dfb0ef680151021c66035395b50e26f22857e5bfeefedf54bcabd9bc6dd4d32"
+    "sha256": "efb12845cfb42fb18b72285d5a3e7b67dacadc87c7265b4d4d3be00fbf4b8981"
   },
   "risk": "low",
   "human_review": "required",
   "bot_eligible": false,
   "triggers": [],
   "required_reviewers": [],
-  "descriptions": {
-    "G7.security-content": "Security-sensitive logic changes found by content rules",
-    "G8.base-image": "Container base image change",
-    "G8.install-hooks": "Package install hooks (preinstall, install, postinstall, prepare)",
-    "G8.new-dependency": "New direct dependency in a manifest",
-    "G9.ci-escape-hatches": "CI escape hatch added (continue-on-error, || true, --no-verify, ...)",
-    "G9.snapshot-only": "Snapshot or golden files changed without a source change",
-    "G9.suppressions": "Lint, type-check, or coverage suppression added",
-    "G9.test-deletion": "Test file deleted or assertions removed",
-    "G9.test-skips": "Test skipped or marked expected to fail"
-  },
   "reasons": [],
-  "not_evaluated": [
-    "G7.security-content",
-    "G8.base-image",
-    "G8.install-hooks",
-    "G8.new-dependency",
-    "G9.ci-escape-hatches",
-    "G9.snapshot-only",
-    "G9.suppressions",
-    "G9.test-deletion",
-    "G9.test-skips"
-  ],
+  "not_evaluated": [],
   "evaluation": "ok",
   "score": {
     "points": 0,

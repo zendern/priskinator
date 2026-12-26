@@ -16,6 +16,10 @@ unleash:
   # which hides results: at 10, a run on internal/policy alone timed out 52 of
   # 168 mutants; at 30 none time out.
   timeout-coefficient: 30
+  # Files under testdata are fixtures for the code under test, such as the Go
+  # samples the content rules scan, not code to mutate.
+  exclude-files:
+    - "(^|/)testdata/"
 # The default set leaves out &&/||, break/continue, compound assignments,
 # bitwise operators, and self-assignments. Go's statement coverage can't see
 # those either, so every mutator is on.
