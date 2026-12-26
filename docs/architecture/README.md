@@ -12,35 +12,32 @@ How priskinator fits together on `main` today. The planned end state is in
 
 ## The system today
 
-Solid boxes run today. Dashed boxes exist on `main` but nothing starts them
-yet: the action, the reusable workflow and the caller that would run
-`priskinator gate` on pull requests are still open
-([#37](https://github.com/zendern/priskinator/issues/37),
-[#38](https://github.com/zendern/priskinator/issues/38),
-[#39](https://github.com/zendern/priskinator/issues/39)).
+Two separate paths rate this repository's pull requests: the gate, in shadow
+mode, and an older report-only workflow.
 
 ```mermaid
 flowchart LR
   dev["Person at a terminal"] --> evaluate["priskinator evaluate"]
-  pr["Pull request to priskinator"] --> dogfood["priskinator.yml workflow<br/>report-only, job token"]
+  pr["Pull request"] --> signal["priskinator-signal workflow<br/>no permissions"]
+  signal --> caller["priskinator-gate workflow<br/>from the default branch"]
+  caller --> reusable["gate.yml, then action.yml"]
+  reusable --> gate["priskinator gate<br/>in the signed image from GHCR"]
+  gate --> engine["Engine: one verdict"]
+  gate --> broker["octo-sts token broker"]
+  gate --> github["Check run. Outside shadow mode also<br/>a label, team requests, a comment"]
+
+  pr --> dogfood["priskinator.yml workflow<br/>report-only, job token"]
   dogfood --> evaluate
-  evaluate --> engine["Engine: one verdict"]
+  evaluate --> engine
   evaluate --> out["Text, JSON or Markdown"]
   dogfood --> comment["Job summary and one comment"]
-
-  gate["priskinator gate<br/>shadow, advisory, enforcing"] -.-> engine
-  gate -.-> broker["octo-sts token broker"]
-  gate -.-> github["Check run, label,<br/>team requests, comment"]
-  image["Signed container image on GHCR"] -.-> gate
-
-  classDef idle stroke-dasharray: 5 5
-  class gate,broker,github,image idle
 ```
 
-The dogfood workflow and the gate are separate paths. The workflow calls
-`evaluate` from a script and posts with the job's own token. It is not the gate
-in [ADR 0017](../adr/0017-actions-gate-with-oidc-token-broker.md), and
-[#61](https://github.com/zendern/priskinator/issues/61) replaces it.
+Other repositories copy the signal, the caller and the trust policy from
+`templates/github` ([setup](../setup.md)). In shadow mode the check is neutral
+and blocks nothing. The report-only workflow calls `evaluate` from a script and
+posts with the job's own token, so it is not the gate in
+[ADR 0017](../adr/0017-actions-gate-with-oidc-token-broker.md).
 
 ## One evaluation
 
@@ -74,8 +71,9 @@ produces one yet, and turning the AI on in a policy has no effect.
 
 ## One gate run
 
-`priskinator gate --github-event --fetch --mode advisory`, as the action in
-[#217](https://github.com/zendern/priskinator/pull/217) calls it. The signal
+`priskinator gate --github-event --fetch`, as `action.yml` calls it after a pull
+request changes. A comment command or a push to the default branch starts the
+same steps without the signal. The signal
 workflow belongs to the pull request, so the gate trusts nothing from it except
 that a commit exists ([ADR 0029](../adr/0029-start-the-gate-from-workflow-run.md)).
 
