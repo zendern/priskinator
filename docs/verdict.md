@@ -85,6 +85,12 @@ is missing, the verdict fires `content-unavailable`, rates the change high and
 says why. The rules it couldn't run, such as `G9.suppressions`,
 stay listed as not checked.
 
+A file too large to read (over 1 MiB, or 16 MiB for the secret scan) is
+skipped, and the other files are still checked. The verdict is still high and
+fires `content-unavailable`, which names the skipped file so a person knows to
+look at it. The rules that skipped it stay listed as not checked, even when
+they found something in another file.
+
 ### Comment-only changes
 
 When a change only edits comments in a file, such as a typo fix or a reworded
