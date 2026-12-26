@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -130,7 +132,14 @@ func runGate(args []string, stdout, stderr io.Writer) int {
 
 // gateHead runs the gate for one commit and returns its exit code.
 func gateHead(ctx context.Context, req gate.Request, stdout, stderr io.Writer) int {
-	res, err := gate.Run(ctx, stdout, req)
+	var verdict bytes.Buffer
+	res, err := gate.Run(ctx, &verdict, req)
+	// Name the pull requests first: one job can print many verdicts.
+	for _, n := range res.Pulls {
+		_, _ = fmt.Fprintf(stderr, "%s#%d at %s\n", req.Repository, n, req.HeadSHA)
+	}
+	_, writeErr := verdict.WriteTo(stdout)
+	err = errors.Join(err, writeErr)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "gate: %v\n", err)
 		return exitError
