@@ -24,7 +24,7 @@ func taglessSwitch(m dsl.Matcher) {
 // call these functions to build inputs.
 func gitReadsOutsideEngine(m dsl.Matcher) {
 	m.Import("github.com/zendern/priskinator/internal/changeset")
-	m.Match(`changeset.FromGit`, `changeset.ResolveCommit`, `changeset.ReadFile`, `changeset.MergeBase`).
+	m.Match(`changeset.FromGit`, `changeset.ResolveCommit`, `changeset.ReadFile`, `changeset.MergeBase`, `changeset.ListFiles`).
 		Where(!m.File().PkgPath.Matches(`/internal/engine$`) && !m.File().Name.Matches(`_test\.go$`)).
 		Report(`only internal/engine reads git through internal/changeset (ADR 0022); pass the change set in as data`)
 }

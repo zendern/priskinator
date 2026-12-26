@@ -1,5 +1,5 @@
 ---
-status: accepted; amended by 0023
+status: accepted; amended by 0023, 0027, 0028
 date: 2026-10-13
 decision-makers: Nathan Zender
 ---
@@ -26,13 +26,17 @@ PRs that hit no mandatory trigger still differ greatly in risk. A one-line copy 
 
 ## Decision Outcome
 
+Amended by ADR 0028: a floor with `skip_tests: true` leaves out the files the engine identifies as tests by its fixed conventions.
+
+Amended by ADR 0027: floors skip files whose change only edits inert comments, and their lines count toward neither the size nor the test-signal factor.
+
 Chosen option: "Transparent additive points model", because it is explainable line by line and deterministic, and it can absorb weights learned later from data (option 3) without changing its shape.
 
 ### Factors
 
 | Factor | Source | Notes |
 |---|---|---|
-| Size | Lines added and deleted, files changed | Excludes generated, vendored, and lockfiles, identified from base-branch `.gitattributes` (`linguist-generated`, `linguist-vendored`) and policy globs. Low weight. |
+| Size | Lines added and deleted, files changed | Excludes generated, vendored, and lockfiles, identified from base-branch `.gitattributes` (`linguist-generated`, `linguist-vendored`) and policy globs, within limits ([0037](0037-guard-repo-scoring-exclusions.md)). Low weight. |
 | Diffusion | Number of top-level directories or declared subsystems touched; entropy of the change distribution across files | High diffusion means the change is harder to review as one unit. |
 | Complexity delta | Per changed function: cyclomatic complexity before vs after, maximum nesting | Scores the change in complexity, not the absolute value, so legacy code does not dominate. |
 | Criticality floors | Policy-defined path classes: DB migrations, IaC, IAM, payments, public API schemas | A floor sets a minimum tier instead of adding points. |

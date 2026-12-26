@@ -70,7 +70,29 @@ type Policy struct {
 	Triggers map[string]*Trigger `yaml:"triggers"`
 	Scoring  Scoring             `yaml:"scoring"`
 	AI       AI                  `yaml:"ai"`
+	// CommentOnly sets how path rules treat changes that only edit inert
+	// comments (ADR 0027).
+	CommentOnly CommentOnly `yaml:"comment_only"`
 }
+
+// CommentOnly sets how path rules treat a file whose change only edits inert
+// comments (ADR 0027).
+type CommentOnly struct {
+	// Risk is what a path rule fires at when every file it matched is
+	// comment-only, unless the rule keeps its full risk. It never raises a
+	// rule above its own risk. Empty means no reduction.
+	Risk Risk `yaml:"risk"`
+}
+
+// Values of a rule's comment_only setting.
+const (
+	// CommentOnlyReduced, the default, fires the rule at comment_only.risk
+	// when every file it matched is comment-only.
+	CommentOnlyReduced = "reduced"
+	// CommentOnlyFull keeps the rule's own risk for comment-only edits, for
+	// rules where any edit matters.
+	CommentOnlyFull = "full"
+)
 
 type Match struct {
 	CaseSensitive *bool `yaml:"case_sensitive"`
@@ -90,16 +112,41 @@ type Trigger struct {
 	AddPaths    []string `yaml:"add_paths"`
 	Reviewers   []string `yaml:"reviewers"`
 	Risk        Risk     `yaml:"risk"`
+	// CommentOnly is "full" to keep the rule's risk for comment-only edits,
+	// or "reduced" (the default when empty) to lower it to the policy's
+	// comment_only.risk (ADR 0027).
+	CommentOnly string `yaml:"comment_only"`
 }
 
 // IsEnabled reports whether the rule is on. Rules are on unless disabled.
 func (t *Trigger) IsEnabled() bool { return t.Enabled == nil || *t.Enabled }
 
+// KeepsFullRisk reports whether comment-only edits fire the rule at its own
+// risk (comment_only: full).
+func (t *Trigger) KeepsFullRisk() bool { return t.CommentOnly == CommentOnlyFull }
+
 type Scoring struct {
-	Thresholds   *Thresholds `yaml:"thresholds"`
-	Factors      Factors     `yaml:"factors"`
-	Floors       []Floor     `yaml:"floors"`
-	ExcludePaths []string    `yaml:"exclude_paths"`
+	Thresholds    *Thresholds   `yaml:"thresholds"`
+	Factors       Factors       `yaml:"factors"`
+	Floors        []Floor       `yaml:"floors"`
+	ExcludePaths  []string      `yaml:"exclude_paths"`
+	ExcludeLimits ExcludeLimits `yaml:"exclude_limits"`
+	// RepoSkipTests, when false, stops a repo policy from setting skip_tests
+	// on any floor (ADR 0028). Unset means repos may.
+	RepoSkipTests *bool `yaml:"repo_skip_tests"`
+}
+
+// ExcludeLimits bound what a repository can leave out of scoring through its
+// repo policy's exclude_paths and its .gitattributes linguist marks (ADR
+// 0037). A repo policy can lower them; only the org baseline can raise them.
+type ExcludeLimits struct {
+	// MaxExcludedPercent is the percentage of the files tracked at the base
+	// commit that repo exclude_paths and linguist marks may cover together.
+	// Unset means no limit.
+	MaxExcludedPercent *int `yaml:"max_excluded_percent"`
+	// MaxRepoPatterns caps how many exclude_paths patterns a repo policy may
+	// add; 0 forbids repo exclusions. Unset means no cap.
+	MaxRepoPatterns *int `yaml:"max_repo_patterns"`
 }
 
 // Thresholds are the total points at which the score tier becomes medium and high.
@@ -140,6 +187,11 @@ type Floor struct {
 	Description string   `yaml:"description"`
 	Paths       []string `yaml:"paths"`
 	Risk        Risk     `yaml:"risk"`
+	// SkipTests leaves out the files the engine identifies as tests by its
+	// own fixed conventions, never paths a policy supplies (ADR 0028).
+	SkipTests bool `yaml:"skip_tests"`
+	// org marks a floor the org baseline set, which a repo can't loosen.
+	org bool
 }
 
 // AI configures the optional AI assessment (ADR 0008). Only the org

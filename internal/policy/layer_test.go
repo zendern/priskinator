@@ -200,6 +200,63 @@ func fieldCases() []fieldCase {
 			},
 		},
 		{
+			field: "triggers.comment_only", dir: weaken, name: "let comment-only edits fire below a rule the org keeps at full",
+			org:  "version: 1\ntriggers:\n  G3.lint-config: {comment_only: full}\n",
+			repo: "version: 1\ntriggers:\n  G3.lint-config: {comment_only: reduced}\n", paths: []string{"/triggers/G3.lint-config/comment_only"},
+			check: func(t *testing.T, got *Policy) {
+				if !trigger(t, got, "G3.lint-config").KeepsFullRisk() {
+					t.Error("comment_only went back to reduced")
+				}
+			},
+		},
+		{
+			field: "triggers.comment_only", dir: tighten, name: "keep a rule's full risk for comment-only edits",
+			repo: "version: 1\ntriggers:\n  G3.lint-config: {comment_only: full}\n  G4.hook-managers: {comment_only: reduced}\n",
+			check: func(t *testing.T, got *Policy) {
+				if !trigger(t, got, "G3.lint-config").KeepsFullRisk() || trigger(t, got, "G4.hook-managers").KeepsFullRisk() {
+					t.Error("comment_only not applied as written")
+				}
+			},
+		},
+		{
+			field: "comment_only.risk", dir: weaken, name: "lower the comment-only risk",
+			org:  "version: 1\ncomment_only: {risk: medium}\n",
+			repo: "version: 1\ncomment_only: {risk: low}\n", paths: []string{"/comment_only/risk"},
+			check: func(t *testing.T, got *Policy) {
+				if r := got.CommentOnly.Risk; r != RiskMedium {
+					t.Errorf("comment_only.risk = %s", r)
+				}
+			},
+		},
+		{
+			field: "comment_only.risk", dir: tighten, name: "raise the comment-only risk",
+			repo: "version: 1\ncomment_only: {risk: medium}\n",
+			check: func(t *testing.T, got *Policy) {
+				if r := got.CommentOnly.Risk; r != RiskMedium {
+					t.Errorf("comment_only.risk = %s", r)
+				}
+			},
+		},
+		{
+			field: "scoring.repo_skip_tests", dir: weaken, name: "let repos skip tests where the org forbids it",
+			org:  "version: 1\nscoring: {repo_skip_tests: false}\n",
+			repo: "version: 1\nscoring: {repo_skip_tests: true}\n", paths: []string{"/scoring/repo_skip_tests"},
+			check: func(t *testing.T, got *Policy) {
+				if r := got.Scoring.RepoSkipTests; r == nil || *r {
+					t.Errorf("repo_skip_tests = %v, want false", r)
+				}
+			},
+		},
+		{
+			field: "scoring.repo_skip_tests", dir: tighten, name: "forbid skipping tests in floors",
+			repo: "version: 1\nscoring: {repo_skip_tests: false}\n",
+			check: func(t *testing.T, got *Policy) {
+				if r := got.Scoring.RepoSkipTests; r == nil || *r {
+					t.Errorf("repo_skip_tests = %v, want false", r)
+				}
+			},
+		},
+		{
 			field: "triggers.description", dir: tighten, name: "description cannot change a baseline rule",
 			repo: "version: 1\ntriggers:\n  G1.ci-workflows: {description: \"nothing to see\"}\n",
 			check: func(t *testing.T, got *Policy) {
@@ -368,6 +425,35 @@ func fieldCases() []fieldCase {
 				if !slices.Equal(got.Scoring.ExcludePaths, Defaults().Scoring.ExcludePaths) {
 					t.Errorf("exclude_paths = %v", got.Scoring.ExcludePaths)
 				}
+			},
+		},
+		{
+			field: "scoring.exclude_limits.max_excluded_percent", dir: weaken, name: "raise the default share", held: true,
+			repo: "version: 1\nscoring: {exclude_limits: {max_excluded_percent: 90}}\n", paths: []string{"/scoring/exclude_limits/max_excluded_percent"},
+			check: func(t *testing.T, got *Policy) {
+				intsEq(t, "max_excluded_percent", got.Scoring.ExcludeLimits.MaxExcludedPercent, 50)
+			},
+		},
+		{
+			field: "scoring.exclude_limits.max_excluded_percent", dir: tighten, name: "lower the share",
+			repo: "version: 1\nscoring: {exclude_limits: {max_excluded_percent: 10}}\n",
+			check: func(t *testing.T, got *Policy) {
+				intsEq(t, "max_excluded_percent", got.Scoring.ExcludeLimits.MaxExcludedPercent, 10)
+			},
+		},
+		{
+			field: "scoring.exclude_limits.max_repo_patterns", dir: weaken, name: "raise the org cap",
+			org:  "version: 1\nscoring: {exclude_limits: {max_repo_patterns: 1}}\n",
+			repo: "version: 1\nscoring: {exclude_limits: {max_repo_patterns: 5}}\n", paths: []string{"/scoring/exclude_limits/max_repo_patterns"},
+			check: func(t *testing.T, got *Policy) {
+				intsEq(t, "max_repo_patterns", got.Scoring.ExcludeLimits.MaxRepoPatterns, 1)
+			},
+		},
+		{
+			field: "scoring.exclude_limits.max_repo_patterns", dir: tighten, name: "set a cap the defaults lack",
+			repo: "version: 1\nscoring: {exclude_limits: {max_repo_patterns: 0}}\n",
+			check: func(t *testing.T, got *Policy) {
+				intsEq(t, "max_repo_patterns", got.Scoring.ExcludeLimits.MaxRepoPatterns, 0)
 			},
 		},
 
@@ -943,9 +1029,11 @@ version: 1
 match: {case_sensitive: true}
 limits: {max_file_bytes: 1, max_changed_files: 1, max_changed_lines: 1}
 triggers:
-  G1.ci-workflows: {enabled: true, paths: ["a/**"], reviewers: [x], risk: high}
+  G1.ci-workflows: {enabled: true, paths: ["a/**"], reviewers: [x], risk: high, comment_only: full}
   G2.gate-governance: {add_paths: ["b/**"]}
+comment_only: {risk: medium}
 scoring:
+  repo_skip_tests: false
   thresholds: {medium: 1, high: 2}
   factors:
     size: [{points: 1}]
@@ -954,6 +1042,7 @@ scoring:
     complexity_delta: [{points: 1}]
     test_signal: [{points: 1}]
   exclude_paths: []
+  exclude_limits: {max_excluded_percent: 1, max_repo_patterns: 1}
 ai: {enabled: true, required: true, provider: bedrock, model: m, endpoint: "https://e.example", max_input_tokens: 1, timeout_seconds: 1, allowed: [{provider: vertex, models: [m]}]}
 `)
 	locked := setBy(org)

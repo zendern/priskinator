@@ -7,7 +7,7 @@
   "base_sha": "b5c59eeb77434b5617534020b025c265fa3da416",
   "head_sha": "611a1c356f88df324422378f605a9d7d147b7409",
   "policy": {
-    "sha256": "c9b73e6de1aab9976973d62c518ef45ef019ab1a1f120964cfbcce11168fb10b",
+    "sha256": "926395e5b622f13f0110990fe89c22f905fb0c2c915b80983bb900c057a4fd46",
     "repo_sha256": "252db2d457cbcdef19432699c4a4dcc36ac95e70a60b455ec306e061d4babc4c"
   },
   "risk": "high",
@@ -21,16 +21,7 @@
     "platform"
   ],
   "descriptions": {
-    "G2.gate-governance": "priskinator policy and prompts, trust policies, ownership and repository settings",
-    "G7.security-content": "Security-sensitive logic changes found by content rules",
-    "G8.base-image": "Container base image change",
-    "G8.install-hooks": "Package install hooks (preinstall, install, postinstall, prepare)",
-    "G8.new-dependency": "New direct dependency in a manifest",
-    "G9.ci-escape-hatches": "CI escape hatch added (continue-on-error, || true, --no-verify, ...)",
-    "G9.snapshot-only": "Snapshot or golden files changed without a source change",
-    "G9.suppressions": "Lint, type-check, or coverage suppression added",
-    "G9.test-deletion": "Test file deleted or assertions removed",
-    "G9.test-skips": "Test skipped or marked expected to fail"
+    "G2.gate-governance": "priskinator policy and prompts, trust policies, ownership and repository settings"
   },
   "reasons": [
     {
@@ -44,17 +35,7 @@
       "detail": "raises 5000 to 9000"
     }
   ],
-  "not_evaluated": [
-    "G7.security-content",
-    "G8.base-image",
-    "G8.install-hooks",
-    "G8.new-dependency",
-    "G9.ci-escape-hatches",
-    "G9.snapshot-only",
-    "G9.suppressions",
-    "G9.test-deletion",
-    "G9.test-skips"
-  ],
+  "not_evaluated": [],
   "evaluation": "ok",
   "score": {
     "points": 0,
