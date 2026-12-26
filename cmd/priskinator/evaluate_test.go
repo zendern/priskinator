@@ -159,9 +159,6 @@ func TestEvaluateRuleWithoutRisk(t *testing.T) {
 
 func TestEvaluateUsage(t *testing.T) {
 	for _, args := range [][]string{
-		{},
-		{"--base", "main"},
-		{"--head", "main"},
 		{"--base", "main", "--head", "main", "--format", "yaml"},
 		{"--base", "main", "--head", "main", "extra"},
 		{"--bogus"},

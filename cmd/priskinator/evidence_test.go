@@ -12,10 +12,10 @@ import (
 	"github.com/zendern/priskinator/internal/testgit"
 )
 
-// stored returns the only evaluation record under dir for gitlab.com/acme/app.
-func stored(t *testing.T, dir string) (name string, data []byte) {
+// stored returns the only evaluation record under dir for repo, as host/owner/name.
+func stored(t *testing.T, dir, repo string) (name string, data []byte) {
 	t.Helper()
-	paths, err := filepath.Glob(filepath.Join(dir, "gitlab.com", "acme", "app", "evaluations", "*.json"))
+	paths, err := filepath.Glob(filepath.Join(dir, filepath.FromSlash(repo), "evaluations", "*.json"))
 	if err != nil || len(paths) != 1 {
 		t.Fatalf("records = %v, %v; want one", paths, err)
 	}
@@ -48,7 +48,7 @@ func TestEvaluateStoresEvidence(t *testing.T) {
 				if code != tt.code || stderr != "" {
 					t.Fatalf("exit %d, stderr %q; want %d", code, stderr, tt.code)
 				}
-				name, data := stored(t, dir)
+				name, data := stored(t, dir, "gitlab.com/acme/app")
 				if !strings.HasPrefix(name, "20261224T010203Z-") {
 					t.Errorf("record name = %s", name)
 				}
