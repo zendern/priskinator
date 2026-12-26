@@ -31,6 +31,12 @@ scoring:
         - "internal/engine/**"
         - "internal/report/**"
         - "cmd/priskinator/**"
+        # The gate, and what it reads the change and posts the check with.
+        - "internal/gate/**"
+        - "internal/broker/**"
+        - "internal/forge/**"
+        - "internal/fetch/**"
+        - "internal/content/**"
       risk: medium
       # Tests don't run in the binary, so a test-only change isn't raised
       # (ADR 0028). Shared helpers and testdata stay covered.
