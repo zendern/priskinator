@@ -11,14 +11,16 @@ import (
 func TestBuildConvertsEveryField(t *testing.T) {
 	c := fixture.Change{Files: []fixture.File{
 		{
-			Path:    "bin/run",
-			OldPath: "run.sh",
-			Status:  fixture.StatusRenamed,
-			OldMode: changeset.ModeRegular,
-			NewMode: changeset.ModeExecutable,
-			Binary:  true,
-			LFS:     true,
-			Size:    42,
+			Path:        "bin/run",
+			OldPath:     "run.sh",
+			Status:      fixture.StatusRenamed,
+			OldMode:     changeset.ModeRegular,
+			NewMode:     changeset.ModeExecutable,
+			Binary:      true,
+			LFS:         true,
+			Size:        42,
+			CommentOnly: true,
+			Test:        true,
 			Hunks: []fixture.Hunk{
 				{Added: []string{"a", "b"}, Removed: []string{"c"}},
 				{Added: []string{"d"}},
@@ -29,14 +31,16 @@ func TestBuildConvertsEveryField(t *testing.T) {
 
 	want := changeset.ChangeSet{Files: []changeset.File{
 		{
-			Path:    "bin/run",
-			OldPath: "run.sh",
-			Status:  changeset.StatusRenamed,
-			OldMode: changeset.ModeRegular,
-			NewMode: changeset.ModeExecutable,
-			Size:    42,
-			Binary:  true,
-			LFS:     true,
+			Path:        "bin/run",
+			OldPath:     "run.sh",
+			Status:      changeset.StatusRenamed,
+			OldMode:     changeset.ModeRegular,
+			NewMode:     changeset.ModeExecutable,
+			Size:        42,
+			Binary:      true,
+			LFS:         true,
+			CommentOnly: true,
+			Test:        true,
 			Hunks: []changeset.Hunk{
 				{
 					Added:   []changeset.Line{{Line: 1, Text: "a"}, {Line: 2, Text: "b"}},

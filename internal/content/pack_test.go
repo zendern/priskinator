@@ -65,6 +65,7 @@ func TestParsePackRejectsInvalidRules(t *testing.T) {
 		"error severity":       {"id: r\nlanguage: go\nseverity: error\nmetadata: {trigger: x}\n", `r: severity "error" not allowed`},
 		"duplicate id":         {nolintRule + "---\n" + nolintRule, `duplicate rule id "go-nolint"`},
 		"second rule invalid":  {nolintRule + "---\nid: r\n", "rule 1: r: unsupported language"},
+		"unknown fires_on":     {"id: r\nlanguage: go\nmetadata: {trigger: x, fires_on: addition}\n", `r: metadata.fires_on "addition" not allowed`},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -155,5 +156,15 @@ func TestSelectTriggersAndWants(t *testing.T) {
 	}
 	if (Pack{}).Triggers() != nil {
 		t.Error("an empty pack has triggers")
+	}
+}
+
+func TestRemovalRulesAreKeptApart(t *testing.T) {
+	p := mustPack(t, nolintRule+"---\nid: guard\nlanguage: go\nmetadata: {trigger: G7.security-content, fires_on: removal}\nrule: {kind: comment}\n")
+	if p.Rules[0].OnRemoval || !p.Rules[1].OnRemoval {
+		t.Fatalf("rules = %+v, want only the second to fire on removal", p.Rules)
+	}
+	if a, r := p.Additions(), p.Removals(); len(a.Rules) != 1 || a.Rules[0].ID != "go-nolint" || len(r.Rules) != 1 || r.Rules[0].ID != "guard" {
+		t.Fatalf("Additions = %+v, Removals = %+v", a, r)
 	}
 }

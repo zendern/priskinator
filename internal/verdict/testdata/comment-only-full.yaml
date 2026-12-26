@@ -1,0 +1,15 @@
+name: a rule kept at full risk ignores comment-only
+description: >-
+  The same comment edit with G2 set to comment_only full stays high (ADR 0027).
+change:
+  files:
+    - {path: internal/policy/defaults.yaml, status: modified, added: 2, removed: 2, comment_only: true}
+policy:
+  version: 1
+  triggers:
+    G2.gate-governance:
+      add_paths: ["internal/policy/defaults.yaml"]
+      comment_only: full
+expect:
+  risk: high
+  triggers: [G2.gate-governance]
