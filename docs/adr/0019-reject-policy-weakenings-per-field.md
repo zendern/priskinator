@@ -38,7 +38,7 @@ What counts as one field:
 - **Scalars** (limits, thresholds `medium` and `high` separately, risk floors, `enabled`, case sensitivity, AI settings): the value is accepted or rejected as a whole.
 - **Rule `paths` and `reviewers`**: if the repo's list leaves out baseline entries, the field is reported as a weakening, and the merged list is the union of the baseline and the repo's list. The repo's additions are kept and the baseline entries are not removed.
 - **Scoring factor bands**: one factor's band list is one field. If it gives any value fewer points than the baseline, that factor's bands are rejected and the other factors are still merged.
-- **`scoring.exclude_paths`**: entries the baseline does not exclude are rejected and reported together; entries the baseline already excludes are kept.
+- **`scoring.exclude_paths`**: entries the baseline does not exclude are rejected and reported together; entries the baseline already excludes are kept. Since [0037](0037-guard-repo-scoring-exclusions.md), each entry is judged and reported on its own.
 
 ### Consequences
 
