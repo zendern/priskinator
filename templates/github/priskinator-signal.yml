@@ -12,10 +12,6 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: priskinator-signal-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
   signal:
     name: signal
