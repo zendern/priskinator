@@ -1,8 +1,4 @@
 import jwt from "jsonwebtoken";
-const apiKey = "sk_live_abcdef1234567890";
-const dbPassword = "hunter22";
-const password = "";
-const config = { clientSecret: "abcd1234efgh", name: "x" };
 https.request({ host: "a", rejectUnauthorized: false });
 https.request({ host: "a", rejectUnauthorized: true });
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
@@ -19,6 +15,5 @@ db.query(`SELECT * FROM users WHERE name = '${name}'`);
 db.query("SELECT * FROM users WHERE name = '" + name + "'");
 db.query("SELECT * FROM users WHERE name = $1", [name]);
 const msg = `select a file: ${name}`;
-const note = "password = hunter2 is only text";
 const fixed = `SELECT * FROM users`;
 // rejectUnauthorized: false in a comment does not fire

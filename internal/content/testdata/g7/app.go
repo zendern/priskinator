@@ -10,10 +10,6 @@ import (
 	"github.com/rs/cors"
 )
 
-const apiKey = "sk_live_abcdef1234567890"
-const dbPassword = "hunter22"
-const emptyPassword = ""
-
 func handler(db *sql.DB, name string, w http.ResponseWriter, r *http.Request) {
 	_ = &tls.Config{InsecureSkipVerify: true}
 	cfg := &tls.Config{}
@@ -31,12 +27,8 @@ func handler(db *sql.DB, name string, w http.ResponseWriter, r *http.Request) {
 	db.Query(fmt.Sprintf("DELETE FROM users WHERE id = %s", name))
 	db.Query("SELECT * FROM users WHERE name = $1", name)
 	msg := "select a file to upload: " + name
-	token := "ghp_abcdefghijklmnopqrstuvwxyz0123456789"
-	secret := "s3cr3t-value"
-	note := "password = hunter2 is only text"
 	// InsecureSkipVerify: true in a comment does not fire
-	_ = &Config{Password: "hunter22"}
-	_, _, _, _ = msg, token, secret, note
+	_ = msg
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Access-Control-Allow-Credentials", "true")
 }

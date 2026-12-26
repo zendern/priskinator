@@ -40,10 +40,9 @@ fires:
   in a CI step's commands
 - `G7.security-content`: TLS verification turned off, JWT verification
   without an algorithm allow list, CORS that allows any origin with
-  credentials, cookie `Secure` or `HttpOnly` turned off, credentials in the
-  source and SQL built from strings, in Go, Python, JavaScript and TypeScript
-  (ADR 0035). Named credentials such as `password = "..."` don't count in test
-  files, `testdata/` or `fixtures/`. It also fires when a change removes an
+  credentials, cookie `Secure` or `HttpOnly` turned off and SQL built from
+  strings, in Go, Python, JavaScript and TypeScript (ADR 0035). Secrets in the
+  source aren't detected yet. It also fires when a change removes an
   auth guard, such as `@login_required`, auth middleware in a route or
   `@UseGuards`, and names the removed line; a guard that only moves or is
   reworded doesn't count.
