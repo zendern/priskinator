@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -28,7 +30,7 @@ workflow_run event is for, the pull request a "/priskinator rerun" or
 "/priskinator evaluate" comment from someone with write access is on, or every
 open pull request after a push to the default branch.
 
-With --mode it also posts the verdict as a check run, with a token it gets from
+With --mode shadow, advisory or enforcing it also posts the verdict as a check run, with a token it gets from
 the token broker for the job's GitHub OIDC token. The advisory and enforcing
 modes also label the pull request with its risk, request reviews from the teams
 the verdict names, and keep one comment with it. Set these flags in the caller
@@ -36,6 +38,10 @@ workflow on the default branch, never from the pull request.
 
 Flags:
 `
+
+// printMode is the --mode that posts nothing. An empty --mode is an error, so a
+// caller with a missing setting notices.
+const printMode = "print"
 
 // runGate parses the gate flags and runs the gate. The orchestration lives in
 // internal/gate (ADR 0022).
@@ -60,7 +66,7 @@ func runGate(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&req.OrgPolicyPath, "org-policy", "", "org baseline policy file")
 	fs.StringVar(&req.AstGrep, "ast-grep", "", "ast-grep binary for the content rules (default: ast-grep on PATH)")
 	fs.StringVar(&req.Gitleaks, "gitleaks", "", "gitleaks binary that looks for secrets (default: gitleaks on PATH)")
-	fs.StringVar(&mode, "mode", "", "post a check run: shadow, advisory or enforcing (default: post nothing)")
+	fs.StringVar(&mode, "mode", printMode, "what to do with the verdict: print it and post nothing, or also post a check run as shadow, advisory or enforcing")
 	fs.StringVar(&pub.CheckName, "check-name", "priskinator", "name of the check run")
 	fs.StringVar(&pub.Broker.Provider, "token-provider", "octo-sts", "where the token for the check run comes from")
 	fs.StringVar(&pub.Broker.URL, "broker-url", "", "token broker address (default: https://octo-sts.dev)")
@@ -78,7 +84,7 @@ func runGate(args []string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 	req.Format = f
-	if mode != "" {
+	if mode != printMode {
 		if pub.Mode, ok = gate.ParseMode(mode); !ok || pub.CheckName == "" {
 			fs.Usage()
 			return exitUsage
@@ -126,7 +132,14 @@ func runGate(args []string, stdout, stderr io.Writer) int {
 
 // gateHead runs the gate for one commit and returns its exit code.
 func gateHead(ctx context.Context, req gate.Request, stdout, stderr io.Writer) int {
-	res, err := gate.Run(ctx, stdout, req)
+	var verdict bytes.Buffer
+	res, err := gate.Run(ctx, &verdict, req)
+	// Name the pull requests first: one job can print many verdicts.
+	for _, n := range res.Pulls {
+		_, _ = fmt.Fprintf(stderr, "%s#%d at %s\n", req.Repository, n, req.HeadSHA)
+	}
+	_, writeErr := verdict.WriteTo(stdout)
+	err = errors.Join(err, writeErr)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "gate: %v\n", err)
 		return exitError

@@ -1,0 +1,16 @@
+# Who may get the token that posts the priskinator check: only the gate
+# workflow below at that exact commit, running from this repository's default
+# branch (priskinator ADR 0017 and ADR 0029). Replace OWNER, OWNER_ID, REPO and
+# REPO_ID. The commit ID must equal the one in priskinator-gate.yml.
+issuer: https://token.actions.githubusercontent.com
+subject_pattern: 'repo:OWNER@OWNER_ID/REPO@REPO_ID:.*'
+claim_pattern:
+  repository_owner: OWNER
+  ref: refs/heads/main
+  event_name: (workflow_run|issue_comment|push)
+  job_workflow_ref: zendern/priskinator/\.github/workflows/gate\.yml@a29b3ec5abc12cbf14ab8d48804f7b98375be088
+permissions:
+  checks: write
+  # Advisory and enforcing mode also label the pull request, ask teams for a
+  # review and keep one comment. Shadow mode doesn't need this line.
+  pull_requests: write
