@@ -1,0 +1,7 @@
+name: docs changes are low risk
+change:
+  files:
+    - {path: docs/guide.md, added: 5}
+expect:
+  risk: low
+  triggers_absent: [repo.payments]

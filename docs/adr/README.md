@@ -15,7 +15,7 @@ Decisions for priskinator, recorded per [ADR 0001](0001-record-architecture-deci
 | [0007](0007-risk-and-complexity-scoring.md) | Risk and complexity scoring: transparent additive points | accepted; amended by 0023, 0027, 0028 |
 | [0008](0008-ai-assessment-layer.md) | AI assessment layer: optional, provider-agnostic, escalate-only, fully configurable | accepted; amended by 0025 |
 | [0009](0009-compliance-evidence-and-segregation-of-duties.md) | Compliance evidence, segregation of duties, waivers, break-glass | accepted; amended by 0030 |
-| [0010](0010-policy-configuration-and-inheritance.md) | Policy configuration: layered, tighten-only, tested | accepted; amended by 0019, 0020, 0025, 0028 |
+| [0010](0010-policy-configuration-and-inheritance.md) | Policy configuration: layered, tighten-only, tested | accepted; amended by 0019, 0020, 0025, 0028, 0031 |
 | [0011](0011-platform-and-distribution.md) | Platform and distribution: forge-agnostic core, GitHub first | accepted; amended by 0023 |
 | [0012](0012-implementation-language.md) | Implementation language: Go, content rules through ast-grep | accepted; amended by 0026, 0039, 0040 |
 | [0013](0013-rollout-and-calibration.md) | Rollout and calibration | accepted; amended by 0023 |
@@ -27,7 +27,7 @@ Decisions for priskinator, recorded per [ADR 0001](0001-record-architecture-deci
 | [0019](0019-reject-policy-weakenings-per-field.md) | Reject policy weakenings per field, not per rule | accepted |
 | [0020](0020-repos-may-loosen-the-defaults.md) | Repos may loosen the built-in defaults; the org baseline stays a floor | accepted; amended by 0025 |
 | [0021](0021-first-standard-change-classes.md) | First standard-change classes (docs-only, dependency-patch, tests-only), and policy-owner sign-off on shadow data to enable them | proposed |
-| [0022](0022-package-layers.md) | Package layers: a thin CLI over a shared engine and report | accepted; amended by 0030, 0033 |
+| [0022](0022-package-layers.md) | Package layers: a thin CLI over a shared engine and report | accepted; amended by 0030, 0031, 0033 |
 | [0023](0023-name-calibration-on-past-prs.md) | Call rollout phase 0 "calibration on past PRs", not "backtest" | accepted |
 | [0024](0024-version-the-verdict-json.md) | Version the verdict JSON and tie it to its inputs | accepted |
 | [0025](0025-org-allowlist-for-ai-providers.md) | Only the org baseline approves where AI assessment sends source code and which models run | accepted |
@@ -36,6 +36,7 @@ Decisions for priskinator, recorded per [ADR 0001](0001-record-architecture-deci
 | [0028](0028-floors-may-skip-tests.md) | Floors may skip test files, identified by fixed conventions | accepted |
 | [0029](0029-start-the-gate-from-workflow-run.md) | Start the gate from `workflow_run`, not `pull_request_target`, and match GitHub's new OIDC subjects | accepted; amended by 0038 |
 | [0030](0030-evidence-records-embed-the-verdict.md) | Evidence records embed the verdict JSON and are named by time and content hash | accepted |
+| [0031](0031-policy-test-command.md) | `priskinator test` runs a repo's fixtures against its own policy | accepted |
 | [0033](0033-the-gate-fetches-its-own-commits.md) | The gate downloads the commits itself, and its job can read pull requests | accepted |
 | [0034](0034-detect-g9-gaming-signals.md) | Detect G9 gaming signals with ast-grep rules and two change-shape checks | accepted |
 | [0035](0035-detect-g7-security-content.md) | Detect G7 security-sensitive logic with ast-grep rules | accepted |

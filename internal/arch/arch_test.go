@@ -30,8 +30,8 @@ var allowed = map[string][]string{
 	// The gate connects the engine and report to the adapters (ADR 0022).
 	"internal/gate": {"internal/broker", "internal/engine", "internal/fetch", "internal/forge/github", "internal/report", "internal/verdict"},
 
-	"internal/engine": {"internal/changeset", "internal/content", "internal/policy", "internal/scoring", "internal/triggers", "internal/verdict"},
-	"internal/report": {"internal/policy", "internal/scoring", "internal/verdict"},
+	"internal/engine": {"internal/changeset", "internal/content", "internal/fixture", "internal/fixture/changes", "internal/policy", "internal/scoring", "internal/triggers", "internal/verdict"},
+	"internal/report": {"internal/fixture", "internal/policy", "internal/scoring", "internal/verdict"},
 
 	"internal/verdict":   {"internal/changeset", "internal/policy", "internal/scoring", "internal/triggers"},
 	"internal/scoring":   {"internal/changeset", "internal/policy"},
@@ -47,7 +47,7 @@ var allowed = map[string][]string{
 	"internal/fetch":        {},
 	"internal/forge/github": {"internal/changeset", "internal/policy", "internal/report", "internal/verdict"},
 
-	// Test harness and this package. internal/testgit and
+	// Fixtures, the test helpers and this package. internal/testgit and
 	// internal/fixture/fixturetest are imported only by tests, so no entry lists
 	// them and depguard's test-helpers rule checks the files.
 	"internal/fixture":             {},
