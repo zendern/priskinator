@@ -35,3 +35,12 @@ scoring:
       # Tests don't run in the binary, so a test-only change isn't raised
       # (ADR 0028). Shared helpers and testdata stay covered.
       skip_tests: true
+    - description: the gate reads the change, runs the content rules and posts the check
+      paths:
+        - "internal/gate/**"
+        - "internal/broker/**"
+        - "internal/forge/**"
+        - "internal/fetch/**"
+        - "internal/content/**"
+      risk: medium
+      skip_tests: true
