@@ -71,6 +71,10 @@ type File struct {
 	// inert comments. FromGit never sets it; the engine does, after reading
 	// both sides (ADR 0027).
 	CommentOnly bool
+	// Test is true when the file is a test by the engine's fixed conventions
+	// (scoring.TestFile), so a floor with skip_tests leaves it out. FromGit
+	// never sets it; the engine does (ADR 0028).
+	Test bool
 }
 
 // Hunk is one contiguous block of changes. Removed lines are numbered in the

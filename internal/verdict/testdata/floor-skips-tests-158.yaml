@@ -1,0 +1,29 @@
+name: a floor that skips tests leaves a test refactor alone (replays PR 158)
+description: >-
+  PR 158 moved a scratch-repo helper into internal/testgit and rewrote five
+  _test.go files under the core floor, which raised them to medium. With
+  skip_tests on that floor, the test files no longer reach it (ADR 0028); the
+  verdict is still medium from G3 and the score.
+change:
+  files:
+    - {path: .golangci.yml, status: modified, added: 14, removed: 1}
+    - {path: AGENTS.md, status: modified, added: 3, removed: 2}
+    - {path: cmd/priskinator/evaluate_test.go, status: modified, added: 28, removed: 74, test: true}
+    - {path: internal/arch/arch_test.go, status: modified, added: 3, removed: 1, test: true}
+    - {path: internal/changeset/changeset_test.go, status: modified, added: 159, removed: 208, test: true}
+    - {path: internal/changeset/parse_test.go, status: modified, added: 29, removed: 27, test: true}
+    - {path: internal/changeset/read_test.go, status: modified, added: 30, removed: 28, test: true}
+    - {path: internal/engine/engine_test.go, status: modified, added: 32, removed: 85, test: true}
+    - {path: internal/testgit/testgit.go, status: added, added: 90}
+    - {path: internal/testgit/testgit_test.go, status: added, added: 149, test: true}
+policy:
+  version: 1
+  scoring:
+    floors:
+      - description: the evaluation core and CLI decide every verdict
+        paths: ["internal/changeset/**", "internal/engine/**", "cmd/priskinator/**"]
+        risk: medium
+        skip_tests: true
+expect:
+  risk: medium
+  triggers: [G3.lint-config]

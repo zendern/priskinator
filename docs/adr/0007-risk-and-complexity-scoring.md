@@ -1,5 +1,5 @@
 ---
-status: accepted; amended by 0023, 0027
+status: accepted; amended by 0023, 0027, 0028
 date: 2026-10-13
 decision-makers: Nathan Zender
 ---
@@ -25,6 +25,8 @@ PRs that hit no mandatory trigger still differ greatly in risk. A one-line copy 
 4. AI-assigned risk
 
 ## Decision Outcome
+
+Amended by ADR 0028: a floor with `skip_tests: true` leaves out the files the engine identifies as tests by its fixed conventions.
 
 Amended by ADR 0027: floors skip files whose change only edits inert comments, and their lines count toward neither the size nor the test-signal factor.
 

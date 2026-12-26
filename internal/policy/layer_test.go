@@ -238,6 +238,25 @@ func fieldCases() []fieldCase {
 			},
 		},
 		{
+			field: "scoring.repo_skip_tests", dir: weaken, name: "let repos skip tests where the org forbids it",
+			org:  "version: 1\nscoring: {repo_skip_tests: false}\n",
+			repo: "version: 1\nscoring: {repo_skip_tests: true}\n", paths: []string{"/scoring/repo_skip_tests"},
+			check: func(t *testing.T, got *Policy) {
+				if r := got.Scoring.RepoSkipTests; r == nil || *r {
+					t.Errorf("repo_skip_tests = %v, want false", r)
+				}
+			},
+		},
+		{
+			field: "scoring.repo_skip_tests", dir: tighten, name: "forbid skipping tests in floors",
+			repo: "version: 1\nscoring: {repo_skip_tests: false}\n",
+			check: func(t *testing.T, got *Policy) {
+				if r := got.Scoring.RepoSkipTests; r == nil || *r {
+					t.Errorf("repo_skip_tests = %v, want false", r)
+				}
+			},
+		},
+		{
 			field: "triggers.description", dir: tighten, name: "description cannot change a baseline rule",
 			repo: "version: 1\ntriggers:\n  G1.ci-workflows: {description: \"nothing to see\"}\n",
 			check: func(t *testing.T, got *Policy) {
@@ -1014,6 +1033,7 @@ triggers:
   G2.gate-governance: {add_paths: ["b/**"]}
 comment_only: {risk: medium}
 scoring:
+  repo_skip_tests: false
   thresholds: {medium: 1, high: 2}
   factors:
     size: [{points: 1}]

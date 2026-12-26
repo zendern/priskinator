@@ -445,3 +445,60 @@ func TestCommentOnlyFiles(t *testing.T) {
 		t.Errorf("test_signal detail = %q", d)
 	}
 }
+
+func TestTestFile(t *testing.T) {
+	cases := map[string]bool{
+		"a/b_test.go": true, "_test.go": false, "a/b.go": false, "a/test_b.py": true, "a/b_test.py": true,
+		"a/conftest.py": false, "a/b.test.ts": true, "a/b.spec.jsx": true, "a/__tests__/b.js": true,
+		"a/__tests__/b.json": false, "a/b.test.json": false, "a/testdata/b.go": false, "a/b.tests.ts": false,
+		"internal/testgit/testgit.go": false, "test_b.txt": false, "a/b_test.rb": false,
+	}
+	for p, want := range cases {
+		if got := TestFile(changeset.File{Path: p}, nil); got != want {
+			t.Errorf("TestFile(%q) = %v, want %v", p, got, want)
+		}
+	}
+	renamed := changeset.File{Path: "a/b_test.go", OldPath: "a/helper.go", Status: changeset.StatusRenamed}
+	if TestFile(renamed, nil) {
+		t.Error("a helper renamed into a test file counts as a test")
+	}
+	tagged := []byte("//go:build integration\n\npackage a\n")
+	if TestFile(changeset.File{Path: "a/b_test.go"}, tagged) || TestFile(changeset.File{Path: "a/b_test.go"}, []byte("  // +build linux\npackage a\n")) {
+		t.Error("a build-constrained Go test counts as a test")
+	}
+	for _, line := range []string{"func TestMain(m *testing.M) {", "func init() {"} {
+		for _, hunk := range []changeset.Hunk{{Added: []changeset.Line{{Line: 1, Text: line}}}, {Removed: []changeset.Line{{Line: 1, Text: line}}}} {
+			if TestFile(changeset.File{Path: "a/b_test.go", Hunks: []changeset.Hunk{hunk}}, []byte("package a\n")) {
+				t.Errorf("a change touching %q counts as a test", line)
+			}
+		}
+	}
+	if !TestFile(changeset.File{Path: "a/b_test.go", Hunks: []changeset.Hunk{{Added: []changeset.Line{{Line: 1, Text: "func TestX(t *testing.T) {"}}}}}, []byte("package a\n")) {
+		t.Error("an ordinary test change doesn't count as a test")
+	}
+	if !TestFile(changeset.File{Path: "a/test_b.py", Hunks: []changeset.Hunk{{Added: []changeset.Line{{Line: 1, Text: "def init(): pass  # //go:build"}}}}}, []byte("//go:build x\n")) {
+		t.Error("Go-only checks applied to a Python test")
+	}
+}
+
+func TestFloorsSkipTestsOnlyWhenAsked(t *testing.T) {
+	p := basePolicy()
+	p.Scoring.Floors = []policy.Floor{
+		{Description: "core", Paths: []string{"internal/**"}, Risk: policy.RiskMedium, SkipTests: true},
+		{Description: "all core", Paths: []string{"internal/**"}, Risk: policy.RiskHigh},
+	}
+	test := file("internal/a/a_test.go", 1, 0)
+	test.Test = true
+	r := Score(p, changeset.ChangeSet{Files: []changeset.File{test, file("internal/testgit/testgit.go", 1, 0)}}, Generated{})
+	want := []FloorHit{
+		{Description: "core", Risk: policy.RiskMedium, Paths: []string{"internal/testgit/testgit.go"}},
+		{Description: "all core", Risk: policy.RiskHigh, Paths: []string{"internal/a/a_test.go", "internal/testgit/testgit.go"}},
+	}
+	if !reflect.DeepEqual(r.Floors, want) {
+		t.Fatalf("Floors =\n%+v\nwant\n%+v", r.Floors, want)
+	}
+	only := Score(p, changeset.ChangeSet{Files: []changeset.File{test}}, Generated{})
+	if len(only.Floors) != 1 || only.Floors[0].Description != "all core" {
+		t.Fatalf("test-only change: Floors = %+v", only.Floors)
+	}
+}

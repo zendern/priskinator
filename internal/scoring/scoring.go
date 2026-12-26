@@ -63,7 +63,8 @@ type FloorHit struct {
 // scoring.exclude_paths or gen are left out of every factor; floors still see
 // them. A comment-only file (ADR 0027) still counts as a changed file and a
 // directory, but its lines count toward neither size nor the test signal, and
-// floors skip it. Exclusions match case-sensitively and need every path of a rename to
+// floors skip it. A floor with skip_tests also skips test files (File.Test,
+// ADR 0028). Exclusions match case-sensitively and need every path of a rename to
 // match, because excluding more would hide code from scoring. Floors match like
 // triggers, both paths of a rename and case-insensitively unless policy says
 // otherwise, because matching more is the stricter side for a floor.
@@ -103,7 +104,10 @@ func Score(p *policy.Policy, cs changeset.ChangeSet, gen Generated) Result {
 	for _, fl := range p.Scoring.Floors {
 		var paths []string
 		for _, file := range cs.Files {
-			if !file.CommentOnly && floorMatches(fl.Paths, file, fold) {
+			if file.CommentOnly || (fl.SkipTests && file.Test) {
+				continue
+			}
+			if floorMatches(fl.Paths, file, fold) {
 				paths = append(paths, file.Path)
 			}
 		}
