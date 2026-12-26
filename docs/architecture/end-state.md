@@ -74,7 +74,7 @@ is green for the public octo-sts only.
 | Content rules G7, G8 and G9 | [0006](../adr/0006-mandatory-human-review-triggers.md), [0026](../adr/0026-run-content-rules-outside-the-verdict.md), [0034](../adr/0034-detect-g9-gaming-signals.md), [0035](../adr/0035-detect-g7-security-content.md), [0036](../adr/0036-detect-g8-supply-chain-changes.md), [0039](../adr/0039-find-secrets-with-gitleaks.md) | On `main` | v0.1.0 |
 | `test`, `explain`, `simulate` | [0010](../adr/0010-policy-configuration-and-inheritance.md) | In #178, #179, #187 | v0.1.0 |
 | Evaluation and merge record formats | [0009](../adr/0009-compliance-evidence-and-segregation-of-duties.md) | In #174 to #176 | v0.1.0 |
-| Gate in shadow and advisory modes | [0017](../adr/0017-actions-gate-with-oidc-token-broker.md), [0029](../adr/0029-start-the-gate-from-workflow-run.md) | On `main`, running here in shadow mode | v0.1.0 |
+| Gate in shadow and advisory modes | [0017](../adr/0017-actions-gate-with-oidc-token-broker.md), [0029](../adr/0029-start-the-gate-from-workflow-run.md) | On `main`, running here in advisory mode | v0.1.0 |
 | Signed binaries and changelog | [0011](../adr/0011-platform-and-distribution.md) | Not started (#141) | v0.1.0 |
 | Write-once store, merge record collector, waivers, auditor report | [0009](../adr/0009-compliance-evidence-and-segregation-of-duties.md) | Not started (#48, #49, #50, #54) | v0.2.0 |
 | Approval counting | [0004](../adr/0004-what-a-low-risk-verdict-permits.md) | Not started (#44) | v0.2.0 |

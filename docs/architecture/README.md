@@ -12,12 +12,10 @@ How priskinator fits together on `main` today. The planned end state is in
 
 ## The system today
 
-Two separate paths rate this repository's pull requests: the gate, in shadow
-mode, and an older report-only workflow.
+The gate rates every pull request to this repository, in advisory mode.
 
 ```mermaid
 flowchart LR
-  dev["Person at a terminal"] --> evaluate["priskinator evaluate"]
   pr["Pull request"] --> signal["priskinator-signal workflow<br/>no permissions"]
   signal --> caller["priskinator-gate workflow<br/>from the default branch"]
   caller --> reusable["gate.yml, then action.yml"]
@@ -26,18 +24,15 @@ flowchart LR
   gate --> broker["octo-sts token broker"]
   gate --> github["Check run. Outside shadow mode also<br/>a label, team requests, a comment"]
 
-  pr --> dogfood["priskinator.yml workflow<br/>report-only, job token"]
-  dogfood --> evaluate
+  dev["Person at a terminal"] --> evaluate["priskinator evaluate"]
   evaluate --> engine
   evaluate --> out["Text, JSON or Markdown"]
-  dogfood --> comment["Job summary and one comment"]
 ```
 
 Other repositories copy the signal, the caller and the trust policy from
-`templates/github` ([setup](../setup.md)). In shadow mode the check is neutral
-and blocks nothing. The report-only workflow calls `evaluate` from a script and
-posts with the job's own token, so it is not the gate in
-[ADR 0017](../adr/0017-actions-gate-with-oidc-token-broker.md).
+`templates/github` ([setup](../setup.md)). They start in shadow mode, where the
+check is neutral. No mode is a required check yet
+([#60](https://github.com/zendern/priskinator/issues/60)).
 
 ## One evaluation
 
