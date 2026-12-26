@@ -259,7 +259,7 @@ func TestUnevaluated(t *testing.T) {
 	want := []string{
 		"G7.security-content",
 		"G8.base-image", "G8.install-hooks", "G8.new-dependency",
-		"G9.ci-escape-hatches", "G9.snapshot-only", "G9.suppressions", "G9.test-deletion", "G9.test-skips",
+		"G9.ci-escape-hatches", "G9.suppressions", "G9.test-skips",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("Unevaluated(defaults) = %v, want %v", got, want)

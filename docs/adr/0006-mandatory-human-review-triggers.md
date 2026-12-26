@@ -1,5 +1,5 @@
 ---
-status: accepted; amended by 0027
+status: accepted; amended by 0027, 0034
 date: 2026-10-13
 decision-makers: Nathan Zender
 ---
@@ -63,7 +63,7 @@ priskinator policy and prompt files, octo-sts trust policies (`.github/chainguar
 
 Version bumps of existing dependencies are scored as risk (ADR 0007), not mandatory triggers, so Renovate and Dependabot PRs do not flood reviewers. A repo can make them mandatory.
 
-**G9 — Gaming signals in added lines** (T3, T4)
+**G9 — Gaming signals in added lines** (T3, T4). Amended by ADR 0034: how each is detected and which languages run first.
 Evaluated on added lines only, using tree-sitter so matches inside string literals are ignored:
 - Suppressions: `# noqa`, `# type: ignore`, `# pylint: disable`, `# pragma: no cover`, `eslint-disable*`, `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`, `istanbul ignore`, `//nolint`, `#[allow(...)]`, `@SuppressWarnings`, `rubocop:disable`
 - Skips: `pytest.mark.skip`, `pytest.mark.xfail`, `pytest.skip(`, `unittest.skip`, `it.skip`, `describe.skip`, `test.skip`, `xit`, `xdescribe`, `t.Skip(`, `#[ignore]`, `@Disabled`, `@Ignore`

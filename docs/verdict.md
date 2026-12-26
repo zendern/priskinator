@@ -23,14 +23,27 @@ decided it.
 
 ### What runs today
 
-The rules that match paths and the G10 rules run on every change:
-G1 to G6, `G7.security-paths`, `G8.registry-config` and all of G10. The rules
-that read the changed code run through a pinned ast-grep (ADR 0026), but no
-rule packs ship for them yet:
+The rules that match paths, the G10 rules, `G9.test-deletion` and
+`G9.snapshot-only` run on every change: G1 to G6, `G7.security-paths`,
+`G8.registry-config` and all of G10. The rules that read the changed code run
+through a pinned ast-grep (ADR 0026), on added lines only, so the same text
+inside a string or a plain comment never fires:
+
+- `G9.suppressions`: `//nolint`, `# noqa`, `# type: ignore`, `eslint-disable`,
+  `@ts-ignore`, `istanbul ignore` and the like in Go, Python, JavaScript and
+  TypeScript
+- `G9.test-skips`: `t.Skip`, `pytest.mark.skip`, `pytest.mark.xfail`,
+  `unittest.skip`, `it.skip`, `xit` and the like
+- `G9.ci-escape-hatches`: `continue-on-error: true`, `allow_failure: true` and
+  `if: false` in CI files, and `|| true`, `exit 0`, `set +e` or `--no-verify`
+  in a CI step's commands
+
+`G9.test-deletion` fires when a test file is deleted or loses more assertion
+lines than it gains, and `G9.snapshot-only` when snapshot or golden files
+change with no source change (ADR 0034). No rule packs ship yet for:
 
 - `G7.security-content`
 - `G8.new-dependency`, `G8.install-hooks` and `G8.base-image`
-- every G9 rule
 
 Until they do, every verdict lists them under "Not checked yet" (in JSON,
 `not_evaluated`). They never fire, so a reviewer should look for what they
@@ -38,7 +51,8 @@ cover. A rule your own policy adds without paths is listed the same way.
 
 If the content rules can't run, for example because ast-grep is missing or is
 another version, the verdict fires `content-unavailable`, rates the change
-high and says why. The rules it couldn't run stay listed as not checked.
+high and says why. The rules it couldn't run, such as `G9.suppressions`, stay
+listed as not checked.
 
 ### Comment-only changes
 

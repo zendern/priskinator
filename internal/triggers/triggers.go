@@ -23,9 +23,11 @@ const (
 	RuleWatchedPathMove = "G10.watched-path-moved"
 )
 
-// shapeRules are the G10 rules matchShape evaluates.
+// shapeRules are the rules without paths this package evaluates: the G10
+// rules and two G9 rules.
 var shapeRules = []string{
 	RuleSubmodule, RuleSymlink, RuleExecutableMode, RuleBinary, RuleLFS, RuleOversizeFile, RuleWatchedPathMove,
+	RuleTestDeletion, RuleSnapshotOnly,
 }
 
 // Unevaluated returns, sorted, every enabled rule in p that no engine here
@@ -105,7 +107,8 @@ func ContentHits(p *policy.Policy, findings []Finding) []Hit {
 	return hits
 }
 
-// Evaluate runs every enabled path rule and G10 rule in p over cs. Path rules
+// Evaluate runs every enabled path rule, G10 rule and the G9 rules in this
+// package (g9.go) in p over cs. Path rules
 // match both the old and new path of a rename, so a move out of a watched path
 // still fires. Rules without paths other than G10 are content rules and are
 // left to their own engines. Hits are sorted by rule ID, and each lists its
@@ -131,7 +134,9 @@ func Evaluate(p *policy.Policy, cs changeset.ChangeSet) []Hit {
 	for _, f := range cs.Files {
 		e.matchPaths(f)
 		e.matchShape(f)
+		e.matchTests(f)
 	}
+	e.matchSnapshots(cs.Files)
 
 	ids := make([]string, 0, len(e.files))
 	for id := range e.files {

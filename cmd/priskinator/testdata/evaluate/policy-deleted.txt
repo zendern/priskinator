@@ -3,7 +3,7 @@ human review: required
 evaluation: ok
 triggers: G10.watched-path-moved, G2.gate-governance, policy-loosening
 required reviewers: platform
-not checked yet: G7.security-content, G8.base-image, G8.install-hooks, G8.new-dependency, G9.ci-escape-hatches, G9.snapshot-only, G9.suppressions, G9.test-deletion, G9.test-skips
+not checked yet: G7.security-content, G8.base-image, G8.install-hooks, G8.new-dependency
 
 score: 0 points, low tier, low risk after floors
   size             +0 (7, band 0-50)  0 added and 7 removed lines in 1 file
