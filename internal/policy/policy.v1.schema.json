@@ -15,6 +15,14 @@
       "description": "The layer this one builds on. Repo policy always extends the org baseline; the key exists for clarity only.",
       "enum": ["org"]
     },
+    "comment_only": {
+      "description": "How path rules treat files whose change only edits inert comments (ADR 0027).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "risk": { "$ref": "#/$defs/risk", "description": "Risk a path rule fires at when every file it matched is comment-only. Never above the rule's own risk." }
+      }
+    },
     "match": {
       "type": "object",
       "additionalProperties": false,
@@ -176,7 +184,11 @@
         "paths": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/glob" } },
         "add_paths": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/glob" } },
         "reviewers": { "type": "array", "items": { "$ref": "#/$defs/team" } },
-        "risk": { "$ref": "#/$defs/risk", "description": "Risk floor applied when the rule fires." }
+        "risk": { "$ref": "#/$defs/risk", "description": "Risk floor applied when the rule fires." },
+        "comment_only": {
+          "description": "full keeps the rule's risk when every file it matched only edits inert comments; reduced (the default) lowers it to comment_only.risk (ADR 0027).",
+          "enum": ["reduced", "full"]
+        }
       }
     },
     "floor": {

@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"go.yaml.in/yaml/v3"
 
@@ -155,6 +156,7 @@ func evaluate(ctx context.Context, req Request, in *verdict.Inputs) (verdict.Ver
 		}
 	}
 	hp, proposed := headChanges(guard, org, res.Policy, basePF, headPF)
+	markCommentOnly(ctx, req, cs, gopts)
 	return verdict.Evaluate(verdict.Input{
 		Policy:    res,
 		ChangeSet: *cs,
@@ -163,6 +165,55 @@ func evaluate(ctx context.Context, req Request, in *verdict.Inputs) (verdict.Ver
 		Head:      hp,
 		Content:   scanContent(ctx, req, res.Policy, cs, gopts),
 	}), nil
+}
+
+// markCommentOnly sets CommentOnly on each file the change edits in place
+// whose edits are all to inert comments (ADR 0027). It reads both sides from
+// git's objects. A file it can't read or check, or a failed ast-grep run,
+// leaves the file at full risk, which is today's behaviour, so nothing here
+// fails the evaluation.
+func markCommentOnly(ctx context.Context, req Request, cs *changeset.ChangeSet, gopts changeset.Options) {
+	var changes []content.Change
+	for _, f := range cs.Files {
+		if !editedInPlace(f) || !content.CommentAware(f.Path) {
+			continue
+		}
+		// A file modified in place exists on both sides, so only an error,
+		// such as a side over the size limit, leaves it unread.
+		base, _, err := changeset.ReadFile(ctx, req.Repo, cs.Base, f.Path, content.MaxFileBytes, gopts)
+		if err != nil {
+			continue
+		}
+		head, _, err := changeset.ReadFile(ctx, req.Repo, cs.Head, f.Path, content.MaxFileBytes, gopts)
+		if err != nil {
+			continue
+		}
+		changes = append(changes, content.Change{Path: f.Path, Base: base, Head: head, Lines: changedLines(f)})
+	}
+	if len(changes) == 0 {
+		return
+	}
+	only, _ := content.CommentOnly(ctx, changes, content.Options{Binary: req.AstGrep})
+	for i := range cs.Files {
+		cs.Files[i].CommentOnly = only[cs.Files[i].Path]
+	}
+}
+
+// editedInPlace reports whether f is a text file modified at the same path
+// with the same mode: the only kind of change that can be comment-only.
+func editedInPlace(f changeset.File) bool {
+	return f.Status == changeset.StatusModified && !f.ModeChanged() && !f.Binary && !f.LFS &&
+		(f.Kind() == changeset.KindRegular || f.Kind() == changeset.KindExecutable) && len(f.Hunks) > 0
+}
+
+func changedLines(f changeset.File) []string {
+	var out []string
+	for _, h := range f.Hunks {
+		for _, l := range slices.Concat(h.Added, h.Removed) {
+			out = append(out, l.Text)
+		}
+	}
+	return out
 }
 
 // defaultRules loads the shipped content rules. Tests replace it to reach

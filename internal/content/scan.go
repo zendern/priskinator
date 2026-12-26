@@ -74,30 +74,55 @@ func Scan(ctx context.Context, pack Pack, files []File, opts Options) ([]Finding
 	if len(pack.Rules) == 0 || len(files) == 0 {
 		return nil, nil
 	}
-	opts = withDefaults(opts)
-	bin, err := locate(opts.Binary)
+	matches, byPath, err := runRules(ctx, pack, files, opts)
 	if err != nil {
 		return nil, err
 	}
+	return findings(matches, byPath), nil
+}
+
+// findings keeps the matches that cover an added line, sorted by path, line
+// and rule, without duplicates.
+func findings(matches []match, files map[string]File) []Finding {
+	var out []Finding
+	for _, m := range matches {
+		f := files[m.path]
+		if line, ok := firstAdded(f.Added, m.Range.Start.Line+1, m.Range.End.Line+1); ok {
+			out = append(out, Finding{Trigger: m.trigger, Rule: m.RuleID, Path: m.path, Line: line, Message: m.Message})
+		}
+	}
+	slices.SortFunc(out, compare)
+	return slices.CompactFunc(out, func(a, b Finding) bool { return compare(a, b) == 0 })
+}
+
+// runRules writes files to a fresh temporary directory, runs pack's rules
+// over them with ast-grep there, and returns every match with the files by
+// path. See Scan for how ast-grep is confined.
+func runRules(ctx context.Context, pack Pack, files []File, opts Options) ([]match, map[string]File, error) {
+	opts = withDefaults(opts)
+	bin, err := locate(opts.Binary)
+	if err != nil {
+		return nil, nil, err
+	}
 	dir, err := os.MkdirTemp("", "priskinator-content-")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 
 	if err := checkVersion(ctx, bin, dir, opts); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	src := filepath.Join(dir, "src")
 	byPath, err := writeFiles(src, files)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// An empty project config, so ast-grep looks for none in the
 	// directories above the temporary one.
 	config := filepath.Join(dir, "sgconfig.yml")
 	if err := os.WriteFile(config, []byte("ruleDirs: []\n"), 0o600); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	args := []string{
 		"scan", "--config", config, "--inline-rules", pack.inline(), "--json=stream",
@@ -110,9 +135,10 @@ func Scan(ctx context.Context, pack Pack, files []File, opts Options) ([]Finding
 	}
 	out, err := run(ctx, bin, src, opts.Timeout, opts.MaxOutputBytes, args...)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return parse(out, pack, byPath)
+	matches, err := decode(out, pack, byPath)
+	return matches, byPath, err
 }
 
 func withDefaults(opts Options) Options {
@@ -225,13 +251,17 @@ func run(ctx context.Context, bin, dir string, timeout time.Duration, limit int,
 	return stdout.buf.Bytes(), nil
 }
 
-// match is the part of one ast-grep JSON match Scan reads. Lines are
-// 0-based.
+// match is the part of one ast-grep JSON match the package reads. Lines are
+// 0-based; byte offsets are a half-open range into the file.
 type match struct {
 	RuleID  string `json:"ruleId"`
 	File    string `json:"file"`
 	Message string `json:"message"`
 	Range   struct {
+		ByteOffset struct {
+			Start int `json:"start"`
+			End   int `json:"end"`
+		} `json:"byteOffset"`
 		Start struct {
 			Line int `json:"line"`
 		} `json:"start"`
@@ -239,17 +269,19 @@ type match struct {
 			Line int `json:"line"`
 		} `json:"end"`
 	} `json:"range"`
+
+	// path is File as a repository path, and trigger the matched rule's.
+	path, trigger string
 }
 
-// parse reads ast-grep's --json=stream output and keeps the matches that
-// cover an added line. A match for a rule or file Scan didn't pass is an
-// error, since the output can't then be trusted.
-func parse(out []byte, pack Pack, files map[string]File) ([]Finding, error) {
+// decode reads ast-grep's --json=stream output. A match for a rule or file
+// that wasn't passed is an error, since the output can't then be trusted.
+func decode(out []byte, pack Pack, files map[string]File) ([]match, error) {
 	triggers := make(map[string]string, len(pack.Rules))
 	for _, r := range pack.Rules {
 		triggers[r.ID] = r.Trigger
 	}
-	var findings []Finding
+	var matches []match
 	sc := bufio.NewScanner(bytes.NewReader(out))
 	sc.Buffer(nil, len(out)+1)
 	for sc.Scan() {
@@ -264,17 +296,13 @@ func parse(out []byte, pack Pack, files map[string]File) ([]Finding, error) {
 		if !ok {
 			return nil, fmt.Errorf("ast-grep reported unknown rule %q", m.RuleID)
 		}
-		path := filepath.ToSlash(filepath.Clean(m.File))
-		f, ok := files[path]
-		if !ok {
+		m.path, m.trigger = filepath.ToSlash(filepath.Clean(m.File)), trigger
+		if _, ok := files[m.path]; !ok {
 			return nil, fmt.Errorf("ast-grep reported unknown file %q", m.File)
 		}
-		if line, ok := firstAdded(f.Added, m.Range.Start.Line+1, m.Range.End.Line+1); ok {
-			findings = append(findings, Finding{Trigger: trigger, Rule: m.RuleID, Path: path, Line: line, Message: m.Message})
-		}
+		matches = append(matches, m)
 	}
-	slices.SortFunc(findings, compare)
-	return slices.CompactFunc(findings, func(a, b Finding) bool { return compare(a, b) == 0 }), nil
+	return matches, nil
 }
 
 // firstAdded returns the first added line from first to last, inclusive.

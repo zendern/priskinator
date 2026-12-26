@@ -1,0 +1,29 @@
+name: a comment edit in a watched file is low risk (replays PR 156)
+description: >-
+  PR 156 edited one comment in internal/policy/defaults.yaml alongside docs.
+  The repo policy adds that file to G2 and floors internal/policy/** at high,
+  so it was rated high on a score of 5. As a comment-only change, G2 still
+  fires and names its reviewers, but at low, and the floor skips it (ADR 0027).
+change:
+  files:
+    - {path: docs/adr/0007-risk-and-complexity-scoring.md, status: modified, added: 5, removed: 1}
+    - {path: docs/adr/0011-platform-and-distribution.md, status: modified, added: 3, removed: 1}
+    - {path: docs/adr/0013-rollout-and-calibration.md, status: modified, added: 7, removed: 1}
+    - {path: docs/adr/0023-name-calibration-on-past-prs.md, status: added, added: 63}
+    - {path: docs/adr/README.md, status: modified, added: 5, removed: 4}
+    - {path: internal/policy/defaults.yaml, status: modified, added: 2, removed: 2, comment_only: true}
+policy:
+  version: 1
+  triggers:
+    G2.gate-governance:
+      add_paths: ["internal/policy/defaults.yaml", "internal/policy/*.schema.json"]
+  scoring:
+    floors:
+      - description: the policy layer decides what the gate enforces
+        paths: ["internal/policy/**"]
+        risk: high
+expect:
+  risk: low
+  human_review: required
+  triggers: [G2.gate-governance]
+  reviewers: [platform]
