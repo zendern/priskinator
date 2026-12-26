@@ -101,8 +101,10 @@ run = '''
 base="${BASE:-origin/main}"
 found=0
 for dir in $(git diff --name-only "${base}...HEAD" -- '*.go' | xargs -r -n1 dirname | sort -u); do
-  # Skip deleted packages, test-only directories, and files excluded
-  # from every build (such as the ruleguard rules in tools/lint).
+  # Skip deleted packages, test-only directories, fixtures under testdata,
+  # and files excluded from every build (such as the ruleguard rules in
+  # tools/lint).
+  case "/$dir/" in */testdata/*) continue ;; esac
   [ "$(go list -f '{% raw %}{{len .GoFiles}}{% endraw %}' "./$dir" 2>/dev/null || echo 0)" != 0 ] || continue
   found=1
   echo "==> mutating ./$dir"

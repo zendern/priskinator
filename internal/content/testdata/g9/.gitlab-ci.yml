@@ -1,0 +1,8 @@
+test:
+  script: make test
+  allow_failure: true
+lint:
+  script:
+    - make lint || true
+    - make vet
+  before_script: set +e

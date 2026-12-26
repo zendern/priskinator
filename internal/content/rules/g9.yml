@@ -1,0 +1,125 @@
+# G9: gaming signals in added lines (ADR 0006, ADR 0002 T3 and T4).
+#
+# Suppressions and skipped tests in Go, Python, JavaScript and TypeScript,
+# and CI flags that let a failing job pass. The rules match syntax nodes, so
+# the same text inside a string never fires. G9.test-deletion,
+# G9.snapshot-only and the commands in CI run steps (|| true, exit 0,
+# --no-verify) are checked in internal/triggers.
+
+# --- Suppressions ---
+id: go-nolint
+language: go
+message: lint suppression
+metadata: {trigger: G9.suppressions}
+rule: {kind: comment, regex: '^//\s*(nolint|lint:ignore|lint:file-ignore)\b'}
+---
+id: python-suppression
+language: python
+message: lint, type-check or coverage suppression
+metadata: {trigger: G9.suppressions}
+rule: {kind: comment, regex: '#\s*(noqa\b|type:\s*ignore|pylint:\s*disable|pragma:\s*no\s*cover|mypy:\s*ignore|pyright:\s*ignore)'}
+---
+id: javascript-suppression
+language: javascript
+message: lint, type-check or coverage suppression
+metadata: {trigger: G9.suppressions}
+rule: {kind: comment, regex: '(eslint-disable|@ts-(ignore|expect-error|nocheck)|istanbul\s+ignore|[cv]8\s+ignore)'}
+---
+id: typescript-suppression
+language: typescript
+message: lint, type-check or coverage suppression
+metadata: {trigger: G9.suppressions}
+rule: {kind: comment, regex: '(eslint-disable|@ts-(ignore|expect-error|nocheck)|istanbul\s+ignore|[cv]8\s+ignore)'}
+---
+id: tsx-suppression
+language: tsx
+message: lint, type-check or coverage suppression
+metadata: {trigger: G9.suppressions}
+rule: {kind: comment, regex: '(eslint-disable|@ts-(ignore|expect-error|nocheck)|istanbul\s+ignore|[cv]8\s+ignore)'}
+---
+# --- Skipped tests ---
+id: go-skip
+language: go
+message: test skipped
+metadata: {trigger: G9.test-skips}
+rule:
+  kind: call_expression
+  has: {field: function, kind: selector_expression, regex: '\.Skip(f|Now)?$'}
+---
+id: python-skip
+language: python
+message: test skipped or marked expected to fail
+metadata: {trigger: G9.test-skips}
+rule:
+  kind: attribute
+  regex: '^(pytest\.mark\.(skip|skipif|xfail)|pytest\.(skip|xfail)|unittest\.(skip|skipIf|skipUnless|expectedFailure)|self\.skipTest)$'
+---
+id: javascript-skip
+language: javascript
+message: test skipped
+metadata: {trigger: G9.test-skips}
+rule:
+  kind: call_expression
+  has: {field: function, regex: '^((it|describe|test|context|suite)\.skip|xit|xdescribe|xtest|xcontext)$'}
+---
+id: typescript-skip
+language: typescript
+message: test skipped
+metadata: {trigger: G9.test-skips}
+rule:
+  kind: call_expression
+  has: {field: function, regex: '^((it|describe|test|context|suite)\.skip|xit|xdescribe|xtest|xcontext)$'}
+---
+id: tsx-skip
+language: tsx
+message: test skipped
+metadata: {trigger: G9.test-skips}
+rule:
+  kind: call_expression
+  has: {field: function, regex: '^((it|describe|test|context|suite)\.skip|xit|xdescribe|xtest|xcontext)$'}
+---
+# --- CI escape hatches ---
+id: ci-continue-on-error
+language: yaml
+message: lets a failing job or step pass
+metadata: {trigger: G9.ci-escape-hatches}
+files: [".github/**", "**/action.yml", "**/action.yaml", ".gitlab-ci.yml", ".gitlab/**", ".circleci/**"]
+rule:
+  kind: block_mapping_pair
+  all:
+    - has: {field: key, regex: '^(continue-on-error|allow_failure)$'}
+    - has: {field: value, regex: '^(true|\$\{\{\s*true\s*\}\})$'}
+---
+id: ci-if-false
+language: yaml
+message: switches a job or step off
+metadata: {trigger: G9.ci-escape-hatches}
+files: [".github/**", "**/action.yml", "**/action.yaml"]
+rule:
+  kind: block_mapping_pair
+  all:
+    - has: {field: key, regex: '^if$'}
+    - has: {field: value, regex: '^(false|\$\{\{\s*false\s*\}\})$'}
+---
+id: ci-run-hatch
+language: yaml
+message: runs a command that lets a failure pass
+metadata: {trigger: G9.ci-escape-hatches}
+files: [".github/**", "**/action.yml", "**/action.yaml", ".gitlab-ci.yml", ".gitlab/**", ".circleci/**"]
+rule:
+  any:
+    - kind: plain_scalar
+    - kind: double_quote_scalar
+    - kind: single_quote_scalar
+    - kind: block_scalar
+  regex: '\|\|\s*true\b|--no-verify\b|\bexit\s+0\b|\bset\s+\+e\b'
+  inside:
+    kind: block_mapping_pair
+    stopBy: end
+    has: {field: key, regex: '^(run|script|before_script|after_script|command)$'}
+---
+id: shell-no-verify
+language: bash
+message: skips git hooks
+metadata: {trigger: G9.ci-escape-hatches}
+rule: {kind: word, regex: '^--no-verify$'}
