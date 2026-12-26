@@ -25,7 +25,7 @@ const module = "github.com/zendern/priskinator/"
 // table fails the test, so a new package must be placed in a layer, and
 // widening an entry needs the ADR that allows it.
 var allowed = map[string][]string{
-	"cmd/priskinator": {"internal/engine", "internal/gate", "internal/report"},
+	"cmd/priskinator": {"internal/engine", "internal/evidence", "internal/gate", "internal/report"},
 
 	// The gate connects the engine and report to the adapters (ADR 0022).
 	"internal/gate": {"internal/broker", "internal/engine", "internal/fetch", "internal/forge/github", "internal/report", "internal/verdict"},

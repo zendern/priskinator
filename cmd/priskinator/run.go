@@ -18,7 +18,8 @@ Commands:
 Exit codes:
   0  the command ran; a verdict was computed, whatever its risk, or gate
      found no pull request to evaluate
-  1  evaluation failed, and any verdict printed is an evaluation error
+  1  evaluation failed, and any verdict printed is an evaluation error; or the
+     verdict or its evidence could not be written
   2  usage error
 `
 
