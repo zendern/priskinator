@@ -11,11 +11,11 @@ Decisions for priskinator, recorded per [ADR 0001](0001-record-architecture-deci
 | [0003](0003-verdict-model.md) | Verdict model: deterministic floor, AI may only escalate, fail closed | accepted; amended by 0026 |
 | [0004](0004-what-a-low-risk-verdict-permits.md) | What a low-risk verdict permits: human approval now, standard-change bot approval per class as the goal | accepted; option B preconditions amended by 0021 (proposed) |
 | [0005](0005-trust-boundary-and-enforcement.md) | Trust boundary and enforcement | accepted; amended by 0017 (decision 4) |
-| [0006](0006-mandatory-human-review-triggers.md) | Mandatory human-review triggers: path plus content rules | accepted |
-| [0007](0007-risk-and-complexity-scoring.md) | Risk and complexity scoring: transparent additive points | accepted; amended by 0023 |
+| [0006](0006-mandatory-human-review-triggers.md) | Mandatory human-review triggers: path plus content rules | accepted; amended by 0027, 0034, 0035, 0036 |
+| [0007](0007-risk-and-complexity-scoring.md) | Risk and complexity scoring: transparent additive points | accepted; amended by 0023, 0027, 0028 |
 | [0008](0008-ai-assessment-layer.md) | AI assessment layer: optional, provider-agnostic, escalate-only, fully configurable | accepted; amended by 0025 |
 | [0009](0009-compliance-evidence-and-segregation-of-duties.md) | Compliance evidence, segregation of duties, waivers, break-glass | accepted |
-| [0010](0010-policy-configuration-and-inheritance.md) | Policy configuration: layered, tighten-only, tested | accepted; amended by 0019, 0020, 0025 |
+| [0010](0010-policy-configuration-and-inheritance.md) | Policy configuration: layered, tighten-only, tested | accepted; amended by 0019, 0020, 0025, 0028 |
 | [0011](0011-platform-and-distribution.md) | Platform and distribution: forge-agnostic core, GitHub first | accepted; amended by 0023 |
 | [0012](0012-implementation-language.md) | Implementation language: Go, content rules through ast-grep | accepted; amended by 0026 |
 | [0013](0013-rollout-and-calibration.md) | Rollout and calibration | accepted; amended by 0023 |
@@ -32,9 +32,14 @@ Decisions for priskinator, recorded per [ADR 0001](0001-record-architecture-deci
 | [0024](0024-version-the-verdict-json.md) | Version the verdict JSON and tie it to its inputs | accepted |
 | [0025](0025-org-allowlist-for-ai-providers.md) | Only the org baseline approves where AI assessment sends source code and which models run | accepted |
 | [0026](0026-run-content-rules-outside-the-verdict.md) | Run content rules with a pinned ast-grep, outside the verdict | accepted |
+| [0027](0027-rate-comment-only-changes-lower.md) | Rate changes that only edit inert comments lower | accepted |
+| [0028](0028-floors-may-skip-tests.md) | Floors may skip test files, identified by fixed conventions | accepted |
 | [0029](0029-start-the-gate-from-workflow-run.md) | Start the gate from `workflow_run`, not `pull_request_target`, and match GitHub's new OIDC subjects | accepted; amended by 0038 |
 | [0032](0032-simulate-reads-merged-prs-from-git.md) | Simulate reads merged PRs from the git history | accepted |
 | [0033](0033-the-gate-fetches-its-own-commits.md) | The gate downloads the commits itself, and its job can read pull requests | accepted |
+| [0034](0034-detect-g9-gaming-signals.md) | Detect G9 gaming signals with ast-grep rules and two change-shape checks | accepted |
+| [0035](0035-detect-g7-security-content.md) | Detect G7 security-sensitive logic with ast-grep rules | accepted |
+| [0036](0036-detect-g8-supply-chain-changes.md) | Detect G8 supply-chain changes by comparing parsed manifests | accepted |
 | [0037](0037-guard-repo-scoring-exclusions.md) | Guard what a repository leaves out of scoring | accepted |
 | [0038](0038-gate-every-pull-request-in-a-stack.md) | Gate every pull request in a stack, and rate each on its own changes | proposed |
 

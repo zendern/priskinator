@@ -1,0 +1,380 @@
+# G7: security-sensitive logic in added lines (ADR 0006, ADR 0002 T5).
+#
+# For Go, Python, JavaScript and TypeScript: TLS verification turned off, JWT
+# verification without an algorithm allow list, CORS that allows any origin
+# with credentials, cookie security flags turned off and SQL built from
+# strings. The rules match syntax nodes, so the same text in a plain comment
+# or an unrelated string never fires. The javascript, typescript and tsx rules
+# are the same rule for each grammar; TestG7RulesMatchAcrossGrammars keeps
+# them in step. The *-auth-guard-removed rules fire on removal: they match
+# auth decorators, guards and middleware, and fire when a change removes more
+# of them from a file than it adds. Hardcoded credentials belong to a secret
+# scanner, not to ast-grep (ADR 0035).
+
+id: go-tls-verify-off
+language: go
+message: TLS certificate verification turned off
+metadata: {trigger: G7.security-content}
+rule:
+  any:
+    - {kind: keyed_element, regex: '^InsecureSkipVerify:\s*true$'}
+    - pattern: '$X.InsecureSkipVerify = true'
+---
+id: go-jwt-no-algorithms
+language: go
+message: JWT verified without an algorithm allow list
+metadata: {trigger: G7.security-content}
+rule:
+  kind: call_expression
+  has: {field: function, regex: '^jwt\.(Parse|ParseWithClaims)$'}
+  not: {has: {field: arguments, has: {kind: call_expression, regex: '^jwt\.WithValidMethods\('}}}
+---
+id: go-cors-any-origin
+language: go
+message: CORS allows any origin with credentials
+metadata: {trigger: G7.security-content}
+rule:
+  any:
+    - kind: composite_literal
+      all:
+        - has: {stopBy: end, kind: keyed_element, regex: '^AllowCredentials:\s*true$'}
+        - has: {stopBy: end, kind: keyed_element, regex: '^(AllowedOrigins:\s*\[\]string\{\s*"\*"\s*\}|AllowAllOrigins:\s*true|AllowOriginFunc:)'}
+    - kind: call_expression
+      regex: '^\S+\.Set\(\s*"Access-Control-Allow-Credentials",\s*"true"\s*\)$'
+      inside:
+        stopBy: end
+        any: [{kind: function_declaration}, {kind: func_literal}, {kind: method_declaration}]
+        has: {stopBy: end, kind: call_expression, regex: '\.Set\(\s*"Access-Control-Allow-Origin",\s*("\*"|\S+\.Header\.Get\("Origin"\))\s*\)$'}
+---
+id: go-cookie-flag-off
+language: go
+message: cookie security flag turned off
+metadata: {trigger: G7.security-content}
+rule:
+  any:
+    - kind: keyed_element
+      regex: '^(Secure|HttpOnly):\s*false$'
+      inside: {stopBy: end, kind: composite_literal, has: {field: type, regex: 'Cookie$'}}
+    - pattern: '$C.Secure = false'
+    - pattern: '$C.HttpOnly = false'
+---
+id: go-sql-from-strings
+language: go
+message: SQL built from strings
+metadata: {trigger: G7.security-content}
+rule:
+  any:
+    - kind: binary_expression
+      not: {inside: {kind: binary_expression}}
+      has: {stopBy: end, kind: interpreted_string_literal, regex: '(?i)^"\s*(select\s.+\sfrom|insert\s+into|update\s+\S+\s+set|delete\s+from)\s'}
+    - kind: call_expression
+      all:
+        - has: {field: function, regex: '^fmt\.Sprintf$'}
+        - has: {field: arguments, has: {nthChild: 1, kind: interpreted_string_literal, regex: '(?i)^"\s*(select\s.+\sfrom|insert\s+into|update\s+\S+\s+set|delete\s+from)\s.*%[svdq]'}}
+---
+id: go-auth-guard-removed
+language: go
+message: auth guard removed
+metadata: {trigger: G7.security-content, fires_on: removal}
+rule:
+  kind: call_expression
+  all:
+    - has: {field: function, regex: '\.(Use|With|Group|GET|POST|PUT|PATCH|DELETE|Handle|HandleFunc)$'}
+    - has:
+        field: arguments
+        has:
+          any:
+            - {kind: identifier, regex: '(?i)^(require|ensure|must|with|check|verify)?\w*(auth|login|jwt|token|role|permission)\w*$', not: {regex: '(?i)(handler|page|view|route)$'}}
+            - {kind: selector_expression, regex: '(?i)\.(require|ensure|must|with|check|verify)?\w*(auth|login|jwt|token|role|permission)\w*$', not: {regex: '(?i)(handler|page|view|route)$'}}
+            - {kind: call_expression, regex: '(?i)^(\w+\.)?(require|ensure|must|with|check|verify)?\w*(auth|login|jwt|token|role|permission)\w*\('}
+---
+id: python-tls-verify-off
+language: python
+message: TLS certificate verification turned off
+metadata: {trigger: G7.security-content}
+rule:
+  any:
+    - {kind: keyword_argument, regex: '^verify\s*=\s*False$'}
+    - {kind: call, has: {field: function, regex: '^ssl\._create_unverified_context$'}}
+    - {kind: assignment, regex: '^\S+\.check_hostname\s*=\s*False$'}
+    - {kind: assignment, regex: '^\S+\.verify_mode\s*=\s*ssl\.CERT_NONE$'}
+---
+id: python-jwt-no-algorithms
+language: python
+message: JWT verified without an algorithm allow list
+metadata: {trigger: G7.security-content}
+rule:
+  any:
+    - kind: call
+      has: {field: function, regex: '^jwt\.decode$'}
+      not: {has: {field: arguments, has: {kind: keyword_argument, regex: '^algorithms\s*='}}}
+    - kind: pair
+      regex: '^["'']verify_signature["'']\s*:\s*False$'
+---
+id: python-cors-any-origin
+language: python
+message: CORS allows any origin with credentials
+metadata: {trigger: G7.security-content}
+rule:
+  any:
+    - kind: call
+      all:
+        - has: {field: function, regex: '^(flask_cors\.)?CORS$'}
+        - has: {field: arguments, has: {kind: keyword_argument, regex: '^supports_credentials\s*=\s*True$'}}
+      not:
+        has:
+          field: arguments
+          has:
+            kind: keyword_argument
+            regex: '^(origins|resources)\s*='
+            not: {regex: '=\s*(["'']\*["'']|\[\s*["'']\*["'']\s*\])$'}
+    - kind: call
+      all:
+        - has: {field: arguments, has: {kind: keyword_argument, regex: '^allow_credentials\s*=\s*True$'}}
+        - has: {field: arguments, has: {kind: keyword_argument, regex: '^allow_origins\s*=\s*\[\s*["'']\*["'']\s*\]$'}}
+    - kind: assignment
+      regex: '^(CORS_ALLOW_ALL_ORIGINS|CORS_ORIGIN_ALLOW_ALL)\s*=\s*True$'
+      inside: {stopBy: end, kind: module, has: {stopBy: end, kind: assignment, regex: '^CORS_ALLOW_CREDENTIALS\s*=\s*True$'}}
+---
+id: python-cookie-flag-off
+language: python
+message: cookie security flag turned off
+metadata: {trigger: G7.security-content}
+rule:
+  any:
+    - kind: keyword_argument
+      regex: '^(secure|httponly)\s*=\s*False$'
+      inside: {stopBy: end, kind: call, has: {field: function, regex: '(?i)cookie'}}
+    - {kind: assignment, regex: '^(SESSION|CSRF|LANGUAGE)_COOKIE_(SECURE|HTTPONLY)\s*=\s*False$'}
+---
+id: python-sql-from-strings
+language: python
+message: SQL built from strings
+metadata: {trigger: G7.security-content}
+rule:
+  any:
+    - kind: string
+      has: {kind: interpolation}
+      regex: '(?i)^[a-z]*["'']+\s*(select\s.+\sfrom|insert\s+into|update\s+\S+\s+set|delete\s+from)\s'
+    - kind: binary_operator
+      not: {inside: {kind: binary_operator}}
+      has: {field: left, stopBy: end, kind: string, regex: '(?i)^[a-z]*["'']+\s*(select\s.+\sfrom|insert\s+into|update\s+\S+\s+set|delete\s+from)\s'}
+    - kind: call
+      has: {field: function, kind: attribute, regex: '(?i)^[a-z]*["'']+\s*(select\s.+\sfrom|insert\s+into|update\s+\S+\s+set|delete\s+from)\s.*["'']\.format$'}
+---
+id: python-auth-guard-removed
+language: python
+message: auth guard removed
+metadata: {trigger: G7.security-content, fires_on: removal}
+rule:
+  any:
+    - kind: decorator
+      regex: '(?i)^@\s*[\w.]*(login_required|permission_required|auth\w*_required|jwt_required|token_required|requires?_auth\w*|user_passes_test|staff_member_required|superuser_required|admin_required|roles?_required|csrf_protect|authenticated|permission_classes)\b'
+    - kind: call
+      all:
+        - has: {field: function, regex: '^Depends$'}
+        - has: {field: arguments, regex: '(?i)(auth|current_user|verify_token|token|permission|login)'}
+---
+id: javascript-auth-guard-removed
+language: javascript
+message: auth guard removed
+metadata: {trigger: G7.security-content, fires_on: removal}
+rule:
+  any:
+    - {kind: decorator, regex: '^@UseGuards\('}
+    - {kind: pair, regex: '^["'']?(canActivate|canActivateChild|canMatch|canLoad)["'']?\s*:'}
+    - kind: call_expression
+      all:
+        - has: {field: function, regex: '^\w+\.(use|get|post|put|patch|delete|all|options|head|route)$'}
+        - has:
+            field: arguments
+            has:
+              any:
+                - {kind: identifier, regex: '(?i)^(require|ensure|is|check|verify|must)\w*(auth|login|logged|token|jwt|admin|role|permission)\w*$|^(auth\w*|authenticate\w*|authorize\w*)$'}
+                - {kind: call_expression, regex: '(?i)^(passport\.authenticate|(require|ensure|check|verify)\w*(auth|login|token|jwt|role|permission)\w*|auth\w*|authenticate\w*|authorize\w*)\('}
+---
+id: javascript-tls-verify-off
+language: javascript
+message: TLS certificate verification turned off
+metadata: {trigger: G7.security-content}
+rule:
+  any:
+    - {kind: pair, regex: '^["'']?rejectUnauthorized["'']?\s*:\s*false$'}
+    - {kind: assignment_expression, regex: '^process\.env\.NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*["'']0["'']$'}
+---
+id: javascript-jwt-no-algorithms
+language: javascript
+message: JWT verified without an algorithm allow list
+metadata: {trigger: G7.security-content}
+rule:
+  kind: call_expression
+  has: {field: function, regex: '^(jwt\.verify|jwtVerify)$'}
+  not: {has: {field: arguments, has: {kind: object, has: {kind: pair, regex: '^["'']?algorithms["'']?\s*:'}}}}
+---
+id: javascript-cors-any-origin
+language: javascript
+message: CORS allows any origin with credentials
+metadata: {trigger: G7.security-content}
+rule:
+  kind: object
+  all:
+    - has: {kind: pair, regex: '^["'']?credentials["'']?\s*:\s*true$'}
+    - has: {kind: pair, regex: '^["'']?origin["'']?\s*:\s*(["''`]\*["''`]|true)$'}
+---
+id: javascript-cookie-flag-off
+language: javascript
+message: cookie security flag turned off
+metadata: {trigger: G7.security-content}
+rule:
+  kind: pair
+  regex: '^["'']?(secure|httpOnly)["'']?\s*:\s*false$'
+  inside: {stopBy: end, kind: call_expression, has: {field: function, regex: '(?i)(cookie|session)'}}
+---
+id: javascript-sql-from-strings
+language: javascript
+message: SQL built from strings
+metadata: {trigger: G7.security-content}
+rule:
+  any:
+    - kind: template_string
+      has: {kind: template_substitution}
+      regex: '(?i)^`\s*(select\s.+\sfrom|insert\s+into|update\s+\S+\s+set|delete\s+from)\s'
+    - kind: binary_expression
+      not: {inside: {kind: binary_expression}}
+      has: {stopBy: end, kind: string, regex: '(?i)^["'']\s*(select\s.+\sfrom|insert\s+into|update\s+\S+\s+set|delete\s+from)\s'}
+---
+id: typescript-auth-guard-removed
+language: typescript
+message: auth guard removed
+metadata: {trigger: G7.security-content, fires_on: removal}
+rule:
+  any:
+    - {kind: decorator, regex: '^@UseGuards\('}
+    - {kind: pair, regex: '^["'']?(canActivate|canActivateChild|canMatch|canLoad)["'']?\s*:'}
+    - kind: call_expression
+      all:
+        - has: {field: function, regex: '^\w+\.(use|get|post|put|patch|delete|all|options|head|route)$'}
+        - has:
+            field: arguments
+            has:
+              any:
+                - {kind: identifier, regex: '(?i)^(require|ensure|is|check|verify|must)\w*(auth|login|logged|token|jwt|admin|role|permission)\w*$|^(auth\w*|authenticate\w*|authorize\w*)$'}
+                - {kind: call_expression, regex: '(?i)^(passport\.authenticate|(require|ensure|check|verify)\w*(auth|login|token|jwt|role|permission)\w*|auth\w*|authenticate\w*|authorize\w*)\('}
+---
+id: typescript-tls-verify-off
+language: typescript
+message: TLS certificate verification turned off
+metadata: {trigger: G7.security-content}
+rule:
+  any:
+    - {kind: pair, regex: '^["'']?rejectUnauthorized["'']?\s*:\s*false$'}
+    - {kind: assignment_expression, regex: '^process\.env\.NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*["'']0["'']$'}
+---
+id: typescript-jwt-no-algorithms
+language: typescript
+message: JWT verified without an algorithm allow list
+metadata: {trigger: G7.security-content}
+rule:
+  kind: call_expression
+  has: {field: function, regex: '^(jwt\.verify|jwtVerify)$'}
+  not: {has: {field: arguments, has: {kind: object, has: {kind: pair, regex: '^["'']?algorithms["'']?\s*:'}}}}
+---
+id: typescript-cors-any-origin
+language: typescript
+message: CORS allows any origin with credentials
+metadata: {trigger: G7.security-content}
+rule:
+  kind: object
+  all:
+    - has: {kind: pair, regex: '^["'']?credentials["'']?\s*:\s*true$'}
+    - has: {kind: pair, regex: '^["'']?origin["'']?\s*:\s*(["''`]\*["''`]|true)$'}
+---
+id: typescript-cookie-flag-off
+language: typescript
+message: cookie security flag turned off
+metadata: {trigger: G7.security-content}
+rule:
+  kind: pair
+  regex: '^["'']?(secure|httpOnly)["'']?\s*:\s*false$'
+  inside: {stopBy: end, kind: call_expression, has: {field: function, regex: '(?i)(cookie|session)'}}
+---
+id: typescript-sql-from-strings
+language: typescript
+message: SQL built from strings
+metadata: {trigger: G7.security-content}
+rule:
+  any:
+    - kind: template_string
+      has: {kind: template_substitution}
+      regex: '(?i)^`\s*(select\s.+\sfrom|insert\s+into|update\s+\S+\s+set|delete\s+from)\s'
+    - kind: binary_expression
+      not: {inside: {kind: binary_expression}}
+      has: {stopBy: end, kind: string, regex: '(?i)^["'']\s*(select\s.+\sfrom|insert\s+into|update\s+\S+\s+set|delete\s+from)\s'}
+---
+id: tsx-auth-guard-removed
+language: tsx
+message: auth guard removed
+metadata: {trigger: G7.security-content, fires_on: removal}
+rule:
+  any:
+    - {kind: decorator, regex: '^@UseGuards\('}
+    - {kind: pair, regex: '^["'']?(canActivate|canActivateChild|canMatch|canLoad)["'']?\s*:'}
+    - kind: call_expression
+      all:
+        - has: {field: function, regex: '^\w+\.(use|get|post|put|patch|delete|all|options|head|route)$'}
+        - has:
+            field: arguments
+            has:
+              any:
+                - {kind: identifier, regex: '(?i)^(require|ensure|is|check|verify|must)\w*(auth|login|logged|token|jwt|admin|role|permission)\w*$|^(auth\w*|authenticate\w*|authorize\w*)$'}
+                - {kind: call_expression, regex: '(?i)^(passport\.authenticate|(require|ensure|check|verify)\w*(auth|login|token|jwt|role|permission)\w*|auth\w*|authenticate\w*|authorize\w*)\('}
+---
+id: tsx-tls-verify-off
+language: tsx
+message: TLS certificate verification turned off
+metadata: {trigger: G7.security-content}
+rule:
+  any:
+    - {kind: pair, regex: '^["'']?rejectUnauthorized["'']?\s*:\s*false$'}
+    - {kind: assignment_expression, regex: '^process\.env\.NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*["'']0["'']$'}
+---
+id: tsx-jwt-no-algorithms
+language: tsx
+message: JWT verified without an algorithm allow list
+metadata: {trigger: G7.security-content}
+rule:
+  kind: call_expression
+  has: {field: function, regex: '^(jwt\.verify|jwtVerify)$'}
+  not: {has: {field: arguments, has: {kind: object, has: {kind: pair, regex: '^["'']?algorithms["'']?\s*:'}}}}
+---
+id: tsx-cors-any-origin
+language: tsx
+message: CORS allows any origin with credentials
+metadata: {trigger: G7.security-content}
+rule:
+  kind: object
+  all:
+    - has: {kind: pair, regex: '^["'']?credentials["'']?\s*:\s*true$'}
+    - has: {kind: pair, regex: '^["'']?origin["'']?\s*:\s*(["''`]\*["''`]|true)$'}
+---
+id: tsx-cookie-flag-off
+language: tsx
+message: cookie security flag turned off
+metadata: {trigger: G7.security-content}
+rule:
+  kind: pair
+  regex: '^["'']?(secure|httpOnly)["'']?\s*:\s*false$'
+  inside: {stopBy: end, kind: call_expression, has: {field: function, regex: '(?i)(cookie|session)'}}
+---
+id: tsx-sql-from-strings
+language: tsx
+message: SQL built from strings
+metadata: {trigger: G7.security-content}
+rule:
+  any:
+    - kind: template_string
+      has: {kind: template_substitution}
+      regex: '(?i)^`\s*(select\s.+\sfrom|insert\s+into|update\s+\S+\s+set|delete\s+from)\s'
+    - kind: binary_expression
+      not: {inside: {kind: binary_expression}}
+      has: {stopBy: end, kind: string, regex: '(?i)^["'']\s*(select\s.+\sfrom|insert\s+into|update\s+\S+\s+set|delete\s+from)\s'}
