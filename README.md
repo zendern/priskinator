@@ -1,3 +1,12 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/logo/logo-dark.svg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/logo/logo-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo/logo-animated-dark.svg">
+  <img src="assets/logo/logo-animated-light.svg" alt="priskinator logo: glasses, a raised eyebrow and a green, amber and red mouth" width="160" height="160">
+</picture>
+
 # priskinator
 
 [![ci](https://github.com/zendern/priskinator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/zendern/priskinator/actions/workflows/ci.yml?query=branch%3Amain)
@@ -12,6 +21,8 @@
 [![arbitre](https://img.shields.io/badge/arbitre-enabled-2088FF?logo=githubactions&logoColor=white)](https://github.com/jdx/arbitre)
 [![Renovate](https://img.shields.io/badge/Renovate-enabled-1A1F6C?logo=renovatebot&logoColor=white)](https://docs.renovatebot.com)
 [![Conventional Commits](https://img.shields.io/badge/Conventional_Commits-1.0.0-FE5196?logo=conventionalcommits&logoColor=white)](https://www.conventionalcommits.org)
+
+</div>
 
 priskinator runs in CI against pull requests. It decides, deterministically, when a human must review a change: changes to CI, linters, hooks, tests, auth, or the gate itself always require review, and everything else is tiered by a transparent risk score. An optional AI pass can raise the risk level but never lower it. Every decision is recorded as evidence for SOC 2 and ISO 27001.
 
