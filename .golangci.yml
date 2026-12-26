@@ -39,6 +39,7 @@ linters:
         # internal/engine runs the core end to end, so it is core too (ADR 0022).
         core:
           files:
+            - "**/internal/calibration/**"
             - "**/internal/changeset/**"
             - "**/internal/content/**"
             - "**/internal/engine/**"
@@ -75,6 +76,7 @@ linters:
         # report -> core. The core packages never import the layers above them.
         core-layers:
           files:
+            - "**/internal/calibration/**"
             - "**/internal/changeset/**"
             - "**/internal/content/**"
             - "**/internal/policy/**"
@@ -148,6 +150,8 @@ linters:
               desc: cmd does not score; call internal/engine (ADR 0022)
             - pkg: github.com/zendern/priskinator/internal/triggers
               desc: cmd does not evaluate triggers; call internal/engine (ADR 0022)
+            - pkg: github.com/zendern/priskinator/internal/calibration
+              desc: cmd gets the simulation from internal/engine and renders it with internal/report (ADR 0032)
             - pkg: github.com/zendern/priskinator/internal/verdict
               desc: cmd gets the verdict from internal/engine and renders it with internal/report (ADR 0022)
             - pkg: github.com/zendern/priskinator/internal/forge

@@ -35,6 +35,7 @@ Decisions for priskinator, recorded per [ADR 0001](0001-record-architecture-deci
 | [0027](0027-rate-comment-only-changes-lower.md) | Rate changes that only edit inert comments lower | accepted |
 | [0028](0028-floors-may-skip-tests.md) | Floors may skip test files, identified by fixed conventions | accepted |
 | [0029](0029-start-the-gate-from-workflow-run.md) | Start the gate from `workflow_run`, not `pull_request_target`, and match GitHub's new OIDC subjects | accepted; amended by 0038 |
+| [0032](0032-simulate-reads-merged-prs-from-git.md) | Simulate reads merged PRs from the git history | accepted |
 | [0033](0033-the-gate-fetches-its-own-commits.md) | The gate downloads the commits itself, and its job can read pull requests | accepted |
 | [0034](0034-detect-g9-gaming-signals.md) | Detect G9 gaming signals with ast-grep rules and two change-shape checks | accepted |
 | [0035](0035-detect-g7-security-content.md) | Detect G7 security-sensitive logic with ast-grep rules | accepted |

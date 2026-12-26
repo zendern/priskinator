@@ -47,6 +47,9 @@ type Request struct {
 	Parent string
 	// OrgPolicyPath is the org baseline policy file, or empty for none.
 	OrgPolicyPath string
+	// RepoPolicy, when not nil, is used in place of the base commit's policy
+	// file. Only Simulate sets it, to try a policy on past changes.
+	RepoPolicy []byte
 	// Git is the git binary to run; empty means git on PATH.
 	Git string
 	// ToolVersion is the priskinator version, recorded in the verdict's
@@ -121,8 +124,12 @@ func evaluate(ctx context.Context, req Request, in *verdict.Inputs) (verdict.Ver
 	if err != nil {
 		return verdict.Verdict{}, err
 	}
-	in.RepoPolicySHA256 = fileHash(basePolicy, baseHas)
-	res, err := policy.Resolve(org, basePolicy)
+	repoPolicy, repoHas := basePolicy, baseHas
+	if req.RepoPolicy != nil {
+		repoPolicy, repoHas = req.RepoPolicy, true
+	}
+	in.RepoPolicySHA256 = fileHash(repoPolicy, repoHas)
+	res, err := policy.Resolve(org, repoPolicy)
 	if err != nil {
 		return verdict.Verdict{}, err
 	}
@@ -574,17 +581,25 @@ func readOrgPolicy(path string) ([]byte, error) {
 	if path == "" {
 		return nil, nil
 	}
-	f, err := os.Open(filepath.Clean(path))
+	data, err := readPolicyFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("org baseline: %w", err)
+	}
+	return data, nil
+}
+
+func readPolicyFile(path string) ([]byte, error) {
+	f, err := os.Open(filepath.Clean(path))
+	if err != nil {
+		return nil, err
 	}
 	defer func() { _ = f.Close() }()
 	data, err := io.ReadAll(io.LimitReader(f, policy.MaxPolicyBytes+1))
 	if err != nil {
-		return nil, fmt.Errorf("org baseline: %w", err)
+		return nil, err
 	}
 	if len(data) > policy.MaxPolicyBytes {
-		return nil, fmt.Errorf("org baseline: %w", errOversizePolicy)
+		return nil, errOversizePolicy
 	}
 	return data, nil
 }
