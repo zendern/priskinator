@@ -94,9 +94,27 @@
           "items": { "$ref": "#/$defs/floor" }
         },
         "exclude_paths": {
-          "description": "Paths left out of size and diffusion, in addition to linguist-generated and linguist-vendored files. A repo policy adds to the baseline list; the org baseline replaces the defaults.",
+          "description": "Paths left out of scoring (size, files, diffusion and test signal), in addition to linguist-generated and linguist-vendored files; triggers and floors still see them. A repo policy adds to the baseline list, one pattern at a time: a pattern with no literal directory, file name or extension is refused, and so is one past exclude_limits (ADR 0037). The org baseline replaces the defaults.",
           "type": "array",
           "items": { "$ref": "#/$defs/glob" }
+        },
+        "exclude_limits": {
+          "description": "Bounds on what a repo can leave out of scoring (ADR 0037). A repo policy can lower them; only the org baseline can raise them.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "max_excluded_percent": {
+              "description": "Percentage of the files tracked at the base commit that the repo's exclude_paths and .gitattributes linguist marks may cover together.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "max_repo_patterns": {
+              "description": "How many exclude_paths patterns a repo policy may add. 0 forbids repo exclusions.",
+              "type": "integer",
+              "minimum": 0
+            }
+          }
         }
       }
     },

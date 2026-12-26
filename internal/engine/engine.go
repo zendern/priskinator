@@ -123,11 +123,20 @@ func evaluate(ctx context.Context, req Request, in *verdict.Inputs) (verdict.Ver
 	if err != nil {
 		return verdict.Verdict{}, err
 	}
-	if in.PolicySHA256, err = policyHash(res.Policy); err != nil {
-		return verdict.Verdict{}, err
-	}
 	attrs, _, err := read(base, AttributesPath)
 	if err != nil {
+		return verdict.Verdict{}, err
+	}
+	// What the repository leaves out of scoring is judged against every file
+	// it tracks at the base commit (ADR 0037).
+	tracked, err := changeset.ListFiles(ctx, req.Repo, base, gopts)
+	if err != nil {
+		return verdict.Verdict{}, err
+	}
+	marks := scoring.ParseAttributes(attrs)
+	guard := func(r *policy.Result) scoring.Generated { return scoring.Guard(r, marks, tracked) }
+	gen := guard(res)
+	if in.PolicySHA256, err = policyHash(res.Policy); err != nil {
 		return verdict.Verdict{}, err
 	}
 	headPolicy, headHas, err := read(head, PolicyPath)
@@ -146,12 +155,12 @@ func evaluate(ctx context.Context, req Request, in *verdict.Inputs) (verdict.Ver
 			headPF = basePF
 		}
 	}
-	hp, proposed := headChanges(org, res.Policy, basePF, headPF)
+	hp, proposed := headChanges(guard, org, res.Policy, basePF, headPF)
 	markCommentOnly(ctx, req, cs, gopts)
 	return verdict.Evaluate(verdict.Input{
 		Policy:    res,
 		ChangeSet: *cs,
-		Generated: scoring.ParseAttributes(attrs),
+		Generated: gen,
 		Proposed:  proposed,
 		Head:      hp,
 		Content:   scanContent(ctx, req, res.Policy, cs, gopts),
@@ -299,8 +308,11 @@ func (f policyFile) equal(other policyFile) bool {
 // the org baseline and defaults alone, so it returns each base rule that
 // would stop applying (policy.Loosenings), and says which happened. The org
 // baseline has already been resolved once, so it cannot fail here; if it
-// did, the head policy is reported as invalid, which fails closed.
-func headChanges(org []byte, baseEffective *policy.Policy, base, head policyFile) (verdict.HeadPolicy, []policy.Weakening) {
+// did, the head policy is reported as invalid, which fails closed. guard
+// holds the head policy to the same exclusion limits as the base's, judged
+// against the same tracked files, so a refusal the base already reports is
+// not a new loosening.
+func headChanges(guard func(*policy.Result) scoring.Generated, org []byte, baseEffective *policy.Policy, base, head policyFile) (verdict.HeadPolicy, []policy.Weakening) {
 	hp := verdict.HeadPolicy{Path: PolicyPath}
 	if head.equal(base) {
 		return hp, nil
@@ -312,6 +324,7 @@ func headChanges(org []byte, baseEffective *policy.Policy, base, head policyFile
 		return hp, nil
 	}
 	hp.Err = res.ConfigErr
+	guard(res)
 	if hp.Deleted || hp.Err != nil {
 		return hp, policy.Loosenings(baseEffective, res.Policy)
 	}

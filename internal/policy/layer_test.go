@@ -408,6 +408,35 @@ func fieldCases() []fieldCase {
 				}
 			},
 		},
+		{
+			field: "scoring.exclude_limits.max_excluded_percent", dir: weaken, name: "raise the default share", held: true,
+			repo: "version: 1\nscoring: {exclude_limits: {max_excluded_percent: 90}}\n", paths: []string{"/scoring/exclude_limits/max_excluded_percent"},
+			check: func(t *testing.T, got *Policy) {
+				intsEq(t, "max_excluded_percent", got.Scoring.ExcludeLimits.MaxExcludedPercent, 50)
+			},
+		},
+		{
+			field: "scoring.exclude_limits.max_excluded_percent", dir: tighten, name: "lower the share",
+			repo: "version: 1\nscoring: {exclude_limits: {max_excluded_percent: 10}}\n",
+			check: func(t *testing.T, got *Policy) {
+				intsEq(t, "max_excluded_percent", got.Scoring.ExcludeLimits.MaxExcludedPercent, 10)
+			},
+		},
+		{
+			field: "scoring.exclude_limits.max_repo_patterns", dir: weaken, name: "raise the org cap",
+			org:  "version: 1\nscoring: {exclude_limits: {max_repo_patterns: 1}}\n",
+			repo: "version: 1\nscoring: {exclude_limits: {max_repo_patterns: 5}}\n", paths: []string{"/scoring/exclude_limits/max_repo_patterns"},
+			check: func(t *testing.T, got *Policy) {
+				intsEq(t, "max_repo_patterns", got.Scoring.ExcludeLimits.MaxRepoPatterns, 1)
+			},
+		},
+		{
+			field: "scoring.exclude_limits.max_repo_patterns", dir: tighten, name: "set a cap the defaults lack",
+			repo: "version: 1\nscoring: {exclude_limits: {max_repo_patterns: 0}}\n",
+			check: func(t *testing.T, got *Policy) {
+				intsEq(t, "max_repo_patterns", got.Scoring.ExcludeLimits.MaxRepoPatterns, 0)
+			},
+		},
 
 		// ai
 		{
@@ -993,6 +1022,7 @@ scoring:
     complexity_delta: [{points: 1}]
     test_signal: [{points: 1}]
   exclude_paths: []
+  exclude_limits: {max_excluded_percent: 1, max_repo_patterns: 1}
 ai: {enabled: true, required: true, provider: bedrock, model: m, endpoint: "https://e.example", max_input_tokens: 1, timeout_seconds: 1, allowed: [{provider: vertex, models: [m]}]}
 `)
 	locked := setBy(org)

@@ -35,6 +35,7 @@ Decisions for priskinator, recorded per [ADR 0001](0001-record-architecture-deci
 | [0027](0027-rate-comment-only-changes-lower.md) | Rate changes that only edit inert comments lower | accepted |
 | [0029](0029-start-the-gate-from-workflow-run.md) | Start the gate from `workflow_run`, not `pull_request_target`, and match GitHub's new OIDC subjects | accepted; amended by 0038 |
 | [0033](0033-the-gate-fetches-its-own-commits.md) | The gate downloads the commits itself, and its job can read pull requests | accepted |
+| [0037](0037-guard-repo-scoring-exclusions.md) | Guard what a repository leaves out of scoring | accepted |
 | [0038](0038-gate-every-pull-request-in-a-stack.md) | Gate every pull request in a stack, and rate each on its own changes | proposed |
 
 ## Open decisions

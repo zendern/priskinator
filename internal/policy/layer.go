@@ -28,6 +28,32 @@ type Result struct {
 	Triggers []string
 	// ConfigErr says why the repo policy was ignored, when TriggerConfigInvalid fired.
 	ConfigErr error
+	// RepoExcludes are the exclude_paths patterns the repo policy added and
+	// that apply, in order. The engine judges them against the files tracked
+	// at the base commit and drops any that cover too much (ADR 0037).
+	RepoExcludes []string
+}
+
+// Refuse reports a loosening at path that does not apply, such as a
+// .gitattributes mark the engine ignores, and fires
+// policy-weakening-attempt.
+func (r *Result) Refuse(path, message string) {
+	r.Weakenings = append(r.Weakenings, Weakening{Path: path, Message: message})
+	if !slices.Contains(r.Triggers, TriggerPolicyWeakeningAttempt) {
+		r.Triggers = append(r.Triggers, TriggerPolicyWeakeningAttempt)
+	}
+}
+
+// DropExclude takes one of RepoExcludes out of the effective policy because
+// of reason, and reports it as refused in place of the loosening it reported
+// when it applied.
+func (r *Result) DropExclude(pattern, reason string) {
+	r.RepoExcludes = slices.DeleteFunc(r.RepoExcludes, func(p string) bool { return p == pattern })
+	r.Policy.Scoring.ExcludePaths = slices.DeleteFunc(r.Policy.Scoring.ExcludePaths, func(p string) bool { return p == pattern })
+	r.Weakenings = slices.DeleteFunc(r.Weakenings, func(w Weakening) bool {
+		return w.Path == "/scoring/exclude_paths" && w.Message == excludeMessage+pattern
+	})
+	r.Refuse("/scoring/exclude_paths", "refuses "+pattern+": "+reason)
 }
 
 // Resolve builds the effective policy: built-in defaults, then the org
@@ -65,6 +91,7 @@ func Resolve(org, repo []byte) (*Result, error) {
 		return res, nil
 	}
 	res.Policy, res.Weakenings = merge(base, r, locked)
+	res.RepoExcludes = difference(res.Policy.Scoring.ExcludePaths, base.Scoring.ExcludePaths)
 	if slices.ContainsFunc(res.Weakenings, func(w Weakening) bool { return !w.Applied }) {
 		res.Triggers = []string{TriggerPolicyWeakeningAttempt}
 	}
@@ -167,6 +194,8 @@ func Overlay(base, org *Policy) *Policy {
 	if org.Scoring.ExcludePaths != nil {
 		out.Scoring.ExcludePaths = slices.Clone(org.Scoring.ExcludePaths)
 	}
+	setPtr(&out.Scoring.ExcludeLimits.MaxExcludedPercent, org.Scoring.ExcludeLimits.MaxExcludedPercent)
+	setPtr(&out.Scoring.ExcludeLimits.MaxRepoPatterns, org.Scoring.ExcludeLimits.MaxRepoPatterns)
 
 	setPtr(&out.AI.Enabled, org.AI.Enabled)
 	setPtr(&out.AI.Required, org.AI.Required)
@@ -195,7 +224,12 @@ func Overlay(base, org *Policy) *Policy {
 //   - scoring bands: at least the baseline's points for every value.
 //   - scoring floors: any floor can be added; none can be removed.
 //   - scoring.exclude_paths: added to the baseline's, never replacing it; each
-//     path the baseline scores is a loosening, since excluding hides it.
+//     pattern the baseline lacks is a loosening, since excluding hides it. A
+//     pattern that names no literal directory, file name or extension is
+//     refused, and so is each one past scoring.exclude_limits.max_repo_patterns.
+//   - scoring.exclude_limits: lower. Raising one is refused even over the
+//     defaults: only the org baseline decides how much a repo can leave out of
+//     scoring (ADR 0037).
 //   - rules: enabled, never disabled; new rules can be added.
 //   - comment_only.risk: higher. A rule's comment_only: full, never back to
 //     reduced (ADR 0027).
@@ -281,12 +315,7 @@ func merge(base, repo *Policy, locked func(path string) bool) (*Policy, []Weaken
 		*f.dst = cloneBands(f.over)
 	}
 	out.Scoring.Floors = appendFloors(out.Scoring.Floors, repo.Scoring.Floors)
-	// A repo's exclude_paths adds to the baseline's, so it lists only its own
-	// paths and keeps every baseline exclusion.
-	if extra := difference(repo.Scoring.ExcludePaths, out.Scoring.ExcludePaths); len(extra) > 0 &&
-		weaken("", "/scoring/exclude_paths", "excludes paths the baseline scores: %v", extra) {
-		out.Scoring.ExcludePaths = union(out.Scoring.ExcludePaths, extra)
-	}
+	mergeExcludes(&out.Scoring, repo.Scoring, weaken, refuse)
 
 	if r := repo.CommentOnly.Risk; r != "" {
 		if out.CommentOnly.Risk == "" || r.Rank() >= out.CommentOnly.Risk.Rank() ||
@@ -301,6 +330,85 @@ func merge(base, repo *Policy, locked func(path string) bool) (*Policy, []Weaken
 
 // weakenFn reports a loosening and returns whether to apply it.
 type weakenFn func(rule, path, format string, args ...any) bool
+
+// mergeExcludes applies a repo's exclude limits and exclude_paths over out
+// (ADR 0037). The limits can only go down. Each exclude pattern the baseline
+// lacks is judged on its own, so one refused pattern leaves the rest in force
+// (ADR 0019): a catch-all is refused, then each pattern past the cap, and the
+// rest are loosenings that apply unless the baseline locks exclude_paths.
+// Every baseline exclusion stays.
+func mergeExcludes(out *Scoring, repo Scoring, weaken weakenFn, refuse refuseFn) {
+	limits := []struct {
+		dst  **int
+		repo *int
+		name string
+	}{
+		{&out.ExcludeLimits.MaxExcludedPercent, repo.ExcludeLimits.MaxExcludedPercent, "max_excluded_percent"},
+		{&out.ExcludeLimits.MaxRepoPatterns, repo.ExcludeLimits.MaxRepoPatterns, "max_repo_patterns"},
+	}
+	for _, l := range limits {
+		if l.repo == nil {
+			continue
+		}
+		if *l.dst != nil && *l.repo > **l.dst {
+			refuse("/scoring/exclude_limits/"+l.name, "raises %d to %d; only the org baseline can raise it", **l.dst, *l.repo)
+			continue
+		}
+		*l.dst = ptr(*l.repo)
+	}
+
+	const at = "/scoring/exclude_paths"
+	added := 0
+	for _, p := range difference(repo.ExcludePaths, out.ExcludePaths) {
+		if CatchAll(p) {
+			refuse(at, "refuses %s: it names no directory, file name or extension, so it matches every path", p)
+			continue
+		}
+		if limit := out.ExcludeLimits.MaxRepoPatterns; limit != nil && added >= *limit {
+			refuse(at, "refuses %s: %s", p, patternCap(*limit))
+			continue
+		}
+		if weaken("", at, "%s%s", excludeMessage, p) {
+			out.ExcludePaths = append(out.ExcludePaths, p)
+			added++
+		}
+	}
+}
+
+// excludeMessage starts the message of the weakening a repo exclude_paths
+// pattern reports, before the pattern.
+const excludeMessage = "excludes paths the baseline scores: "
+
+func patternCap(limit int) string {
+	if limit == 0 {
+		return "the baseline forbids repo exclusions"
+	}
+	return fmt.Sprintf("the baseline caps repo exclude_paths patterns at %d", limit)
+}
+
+// CatchAll reports whether glob has no literal path segment and no literal
+// file extension, so it matches paths whatever they are named: **, *, **/*,
+// */**, **/*.* and the like (ADR 0037). A brace list of literals counts as
+// literal, so **/*.{png,svg} is not a catch-all.
+func CatchAll(glob string) bool {
+	segs := strings.Split(glob, "/")
+	for _, s := range segs {
+		if literal(s) {
+			return false
+		}
+	}
+	// With no dot this checks the whole last segment again, which is not
+	// literal by now.
+	last := segs[len(segs)-1]
+	return !literal(last[strings.LastIndex(last, ".")+1:])
+}
+
+// literal reports whether s, without brace and comma characters, is
+// non-empty and has no wildcard or escape.
+func literal(s string) bool {
+	s = strings.NewReplacer("{", "", "}", "", ",", "").Replace(s)
+	return s != "" && !strings.ContainsAny(s, `*?[\`)
+}
 
 func mergeTrigger(id string, out, repo *Trigger, weaken weakenFn) {
 	at := "/triggers/" + id
@@ -467,6 +575,13 @@ func ptr[T any](v T) *T { return &v }
 
 func isTrue(b *bool) bool { return b != nil && *b }
 
+func clonePtr[T any](v *T) *T {
+	if v == nil {
+		return nil
+	}
+	return ptr(*v)
+}
+
 func cloneBoolPtr(b *bool) *bool {
 	if b == nil {
 		return nil
@@ -537,6 +652,8 @@ func clone(p *Policy) *Policy {
 	}
 	out.Scoring.Floors = appendFloors([]Floor{}, p.Scoring.Floors)
 	out.Scoring.ExcludePaths = slices.Clone(p.Scoring.ExcludePaths)
+	out.Scoring.ExcludeLimits.MaxExcludedPercent = clonePtr(p.Scoring.ExcludeLimits.MaxExcludedPercent)
+	out.Scoring.ExcludeLimits.MaxRepoPatterns = clonePtr(p.Scoring.ExcludeLimits.MaxRepoPatterns)
 	out.AI.Enabled = cloneBoolPtr(p.AI.Enabled)
 	out.AI.Required = cloneBoolPtr(p.AI.Required)
 	out.AI.Allowed = cloneSuppliers(p.AI.Allowed)

@@ -34,7 +34,7 @@ Chosen option: "Transparent additive points model", because it is explainable li
 
 | Factor | Source | Notes |
 |---|---|---|
-| Size | Lines added and deleted, files changed | Excludes generated, vendored, and lockfiles, identified from base-branch `.gitattributes` (`linguist-generated`, `linguist-vendored`) and policy globs. Low weight. |
+| Size | Lines added and deleted, files changed | Excludes generated, vendored, and lockfiles, identified from base-branch `.gitattributes` (`linguist-generated`, `linguist-vendored`) and policy globs, within limits ([0037](0037-guard-repo-scoring-exclusions.md)). Low weight. |
 | Diffusion | Number of top-level directories or declared subsystems touched; entropy of the change distribution across files | High diffusion means the change is harder to review as one unit. |
 | Complexity delta | Per changed function: cyclomatic complexity before vs after, maximum nesting | Scores the change in complexity, not the absolute value, so legacy code does not dominate. |
 | Criticality floors | Policy-defined path classes: DB migrations, IaC, IAM, payments, public API schemas | A floor sets a minimum tier instead of adding points. |
