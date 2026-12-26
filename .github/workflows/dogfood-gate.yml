@@ -41,4 +41,4 @@ jobs:
       - name: Rate pull requests with the gate action
         uses: ./
         with:
-          mode: ""
+          mode: print

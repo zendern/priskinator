@@ -9,8 +9,8 @@ author: Nathan Zender
 inputs:
   mode:
     description: >-
-      What to post: shadow, advisory or enforcing. An empty value posts nothing
-      and only prints the verdict.
+      What to do with the verdict: print only prints it in the job's log and
+      posts nothing. shadow, advisory and enforcing post it as a check.
     default: shadow
   broker-url:
     description: Address of the token broker. Empty means https://octo-sts.dev.
@@ -36,7 +36,9 @@ runs:
     - gate
     - --github-event
     - --fetch
-    - --mode=${{ inputs.mode }}
+    # The published image spells print as an empty --mode, so an empty input is
+    # turned into a value it refuses.
+    - --mode=${{ inputs.mode == '' && 'missing' || inputs.mode != 'print' && inputs.mode || '' }}
     - --broker-url=${{ inputs.broker-url }}
     - --broker-audience=${{ inputs.broker-audience }}
     - --broker-identity=${{ inputs.broker-identity }}

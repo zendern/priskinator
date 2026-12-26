@@ -39,4 +39,4 @@ jobs:
       - name: Start the gate action
         uses: ./
         with:
-          mode: ""
+          mode: print
