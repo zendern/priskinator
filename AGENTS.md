@@ -31,6 +31,8 @@ Hooks run through [prek](https://prek.j178.dev). Before a commit: file hygiene, 
 
 ## Architecture
 
+[`docs/architecture/`](docs/architecture/README.md) has the diagrams: the system today, one evaluation, one gate run, the packages, and the planned end state. Update the hand-drawn ones in the PR that changes what they show. `packages.md` is generated: run `mise run arch-docs` after adding a package, an import between packages, or a package comment.
+
 The verdict pipeline (ADR 0003): change set, then mandatory triggers, content rules, and the risk score (plus the optional AI result), combined into a fail-closed verdict that is written as evidence.
 
 - **`internal/changeset`**: `FromGit` builds the change set between two full commit IDs. The PR head is untrusted (ADR 0005), so git runs only as plumbing with a scrubbed environment, no hooks or fsmonitor, no textconv or external diff, attributes read from an empty tree, and binary judged from content. Keep every new git call inside those settings. Tests build scratch repositories with real `git` through `internal/testgit`.

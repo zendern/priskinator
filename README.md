@@ -17,7 +17,7 @@ priskinator runs in CI against pull requests. It decides, deterministically, whe
 
 To use it in a repository, see [Set up the gate](docs/setup.md).
 
-Design decisions live in [`docs/adr/`](docs/adr/README.md).
+Design decisions live in [`docs/adr/`](docs/adr/README.md). [`docs/architecture/`](docs/architecture/README.md) shows how the parts fit together, today and in the planned end state.
 
 ## Development
 

@@ -120,6 +120,10 @@ if [ "$found" = 0 ]; then
 fi
 '''
 
+[tasks.arch-docs]
+description = "Regenerate docs/architecture/packages.md from the code (all-tests fails when it is out of date)"
+run = "go test ./internal/arch -run TestPackageDiagram -update"
+
 [tasks.imports]
 description = "Check import boundaries only (the depguard rules in .golangci.yml; lint runs them too)"
 run = "golangci-lint run --enable-only depguard ./..."
