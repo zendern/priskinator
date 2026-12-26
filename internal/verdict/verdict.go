@@ -20,7 +20,8 @@ const (
 	TriggerAIUnavailable   = "ai-unavailable"
 	// TriggerContentUnavailable fires when the content rules could not run,
 	// such as a missing or mismatched ast-grep, so the rules they cover were
-	// not checked (ADR 0026).
+	// not checked (ADR 0026), or when they skipped a file too large to read
+	// (ADR 0041).
 	TriggerContentUnavailable = "content-unavailable"
 	// TriggerPolicyLoosening fires when the change's own policy file loosens
 	// a field the base policy does not, so a human sees the loosening before it
@@ -163,6 +164,16 @@ type Content struct {
 	// degraded and fires content-unavailable at high risk: a rule that
 	// couldn't run is not a rule that found nothing (ADR 0003).
 	Err error
+	// Unread lists the files a content check skipped. It still ran over the
+	// others, so its Findings count, but the verdict is degraded and fires content-unavailable at high risk, naming each file
+	// (ADR 0041).
+	Unread []UnreadFile
+}
+
+// UnreadFile is a changed file the content rules skipped, and why.
+type UnreadFile struct {
+	Path   string
+	Reason string
 }
 
 // HeadPolicy is what the change does to the repo policy file, beyond editing
@@ -226,7 +237,10 @@ func Evaluate(in Input) Verdict {
 		}
 	}
 	if in.Content.Err != nil {
-		b.degrade(TriggerContentUnavailable, policy.RiskHigh, "content rules did not run: "+in.Content.Err.Error())
+		b.degrade(TriggerContentUnavailable, "", policy.RiskHigh, "content rules did not run: "+in.Content.Err.Error())
+	}
+	for _, f := range in.Content.Unread {
+		b.degrade(TriggerContentUnavailable, f.Path, policy.RiskHigh, "content rules skipped a file: "+f.Reason)
 	}
 
 	for _, id := range in.Policy.Triggers {
@@ -349,15 +363,16 @@ func (b builder) reason(rule, file, detail string) {
 }
 
 // degrade marks the evaluation degraded by rule, at risk r, adding detail to
-// the verdict's error after any earlier one.
-func (b builder) degrade(rule string, r policy.Risk, detail string) {
+// the verdict's error after any earlier one. file is the file at fault, or
+// empty when it isn't one file.
+func (b builder) degrade(rule, file string, r policy.Risk, detail string) {
 	b.v.Evaluation = EvaluationDegraded
 	if b.v.Error != "" {
 		b.v.Error += "; "
 	}
 	b.v.Error += detail
 	b.fire(rule, r, nil)
-	b.reason(rule, "", detail)
+	b.reason(rule, file, detail)
 }
 
 func (b builder) ai(ai AI) {
@@ -366,7 +381,7 @@ func (b builder) ai(ai AI) {
 		if ai.Err != nil {
 			detail += ": " + ai.Err.Error()
 		}
-		b.degrade(TriggerAIUnavailable, policy.RiskLow, detail)
+		b.degrade(TriggerAIUnavailable, "", policy.RiskLow, detail)
 		return
 	}
 	for _, run := range ai.Runs {

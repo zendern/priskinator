@@ -63,6 +63,9 @@ func MergeBase(ctx context.Context, dir, base, head string, opts Options) (strin
 // regular file, such as a symlink, a submodule, or a directory.
 var ErrNotRegular = errors.New("not a regular file")
 
+// ErrTooLarge is returned for a file larger than the limit it was read with.
+var ErrTooLarge = errors.New("file too large")
+
 // ReadFile returns the content of path at commit, read from git's objects, and
 // false when the path does not exist there. A path that is not a regular file,
 // or is larger than limit bytes, is an error rather than a miss, so a symlinked
@@ -98,7 +101,7 @@ func ReadFile(ctx context.Context, dir, commit, path string, limit int64, opts O
 		return nil, false, fmt.Errorf("size of %s: %w", path, err)
 	}
 	if size > limit {
-		return nil, false, fmt.Errorf("%s at %s is %d bytes, over the %d-byte limit", path, commit, size, limit)
+		return nil, false, fmt.Errorf("%w: %s at %s is %d bytes, over the %d-byte limit", ErrTooLarge, path, commit, size, limit)
 	}
 	data, err := g.run(ctx, nil, "cat-file", "blob", oid)
 	if err != nil {

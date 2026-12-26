@@ -508,6 +508,24 @@ func TestContentErrorFailsClosed(t *testing.T) {
 	}
 }
 
+func TestSkippedFileFailsClosedAndIsNamed(t *testing.T) {
+	v := Evaluate(Input{Policy: resolved(t, ""), ChangeSet: docs(), Content: Content{
+		Covered:  []string{"G7.secrets"},
+		Findings: []triggers.Finding{{Rule: "G9.suppressions", Path: "a.go", Line: 3, Detail: "nolint"}},
+		Unread:   []UnreadFile{{Path: "big.yaml", Reason: "too large"}},
+	}})
+	want := "content rules skipped a file: too large"
+	if v.Risk != policy.RiskHigh || v.Evaluation != EvaluationDegraded || v.Error != want {
+		t.Fatalf("verdict = %+v", v)
+	}
+	if !hasReason(v, Reason{Rule: TriggerContentUnavailable, File: "big.yaml", Detail: want}) || !slices.Contains(v.Triggers, "G9.suppressions") {
+		t.Fatalf("triggers %v, reasons %+v", v.Triggers, v.Reasons)
+	}
+	if slices.Contains(v.NotEvaluated, "G7.secrets") || !slices.Contains(v.NotEvaluated, "G9.suppressions") {
+		t.Fatalf("NotEvaluated = %v, want only the finished check dropped", v.NotEvaluated)
+	}
+}
+
 func TestDegradedErrorsAreJoined(t *testing.T) {
 	v := Evaluate(Input{
 		Policy:    resolved(t, "version: 1\nai: {enabled: true}\n"),

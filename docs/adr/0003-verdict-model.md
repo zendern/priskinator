@@ -1,5 +1,5 @@
 ---
-status: accepted; amended by 0026, 0040
+status: accepted; amended by 0026, 0040, 0041
 date: 2026-10-13
 decision-makers: Nathan Zender
 ---
@@ -56,6 +56,8 @@ evaluation: ok | degraded | error
 Amended by ADR 0026: content rules that could not run (ast-grep missing or another version, timed out or failed, or a file to scan too large) make the evaluation `degraded` and fire `content-unavailable` at high risk; the content rules stay listed as not checked yet.
 
 Amended by ADR 0040: another ast-grep version is no longer a failure.
+
+Amended by ADR 0041: a file too large to scan is skipped and named, and the content rules still run over the other files. The evaluation is still `degraded` at high risk.
 
 | Condition | Result |
 |---|---|
