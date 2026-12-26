@@ -54,7 +54,7 @@ Layout:
 | `internal/evidence` | Evidence records and sinks |
 | `internal/forge/github` | GitHub adapter |
 | `internal/ai` | Optional AI assessment |
-| `internal/fixture` | Golden-fixture test harness |
+| `internal/fixture` | Golden fixtures: loading and comparing |
 | `internal/arch` | Test that checks the package layers (ADR 0022) |
 
 ## License

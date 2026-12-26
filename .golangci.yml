@@ -183,7 +183,7 @@ linters:
         # fetch, ADR 0033) run other programs, each with a scrubbed environment
         # and fixed arguments.
         # internal/testgit runs git too, but only for tests: it builds scratch
-        # repositories and the testgit rule below keeps it out of production.
+        # repositories and the test-helpers rule below keeps it out of production.
         subprocess:
           files:
             - $all
@@ -195,16 +195,19 @@ linters:
           deny:
             - pkg: os/exec
               desc: only internal/changeset, internal/content and internal/fetch run subprocesses, with hardened settings; internal/testgit runs git for tests only (ADR 0005, ADR 0033)
-        # internal/testgit builds scratch git repositories for tests. It runs
-        # git with the test's settings, not the hardened ones in changeset, so
-        # production code may not import it.
-        testgit:
+        # Test helpers. internal/testgit builds scratch git repositories with
+        # the test's settings, not the hardened ones in changeset, and
+        # internal/fixture/fixturetest links the testing package, so production
+        # code may not import either.
+        test-helpers:
           files:
             - $all
             - "!$test"
           deny:
             - pkg: github.com/zendern/priskinator/internal/testgit
               desc: internal/testgit is a test helper; import it only from _test.go files (ADR 0005)
+            - pkg: github.com/zendern/priskinator/internal/fixture/fixturetest
+              desc: internal/fixture/fixturetest links the testing package; use internal/fixture outside tests (ADR 0010)
         # One package per job across the module.
         consistency:
           files:

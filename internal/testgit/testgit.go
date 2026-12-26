@@ -1,5 +1,5 @@
 // Package testgit builds scratch git repositories for tests. It is imported
-// only from _test.go files: depguard's testgit rule and the internal/arch layer
+// only from _test.go files: depguard's test-helpers rule and the internal/arch layer
 // table keep it out of production code.
 //
 // Every command runs real git with an isolated, signing-free configuration and

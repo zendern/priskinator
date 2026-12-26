@@ -9,6 +9,7 @@ import (
 	"github.com/zendern/priskinator/internal/changeset"
 	"github.com/zendern/priskinator/internal/fixture"
 	"github.com/zendern/priskinator/internal/fixture/changes"
+	"github.com/zendern/priskinator/internal/fixture/fixturetest"
 	"github.com/zendern/priskinator/internal/policy"
 )
 
@@ -16,7 +17,7 @@ import (
 // (ADR 0007, Confirmation). Risk here is the scoring risk alone, before
 // triggers.
 func TestFixtures(t *testing.T) {
-	fixture.Run(t, "testdata", func(f fixture.Fixture) (fixture.Result, error) {
+	fixturetest.Run(t, "testdata", func(f fixture.Fixture) (fixture.Result, error) {
 		res, err := policy.Resolve(nil, f.PolicyYAML())
 		if err != nil {
 			return fixture.Result{}, err
