@@ -17,7 +17,7 @@ priskinator runs in CI against pull requests. It decides, deterministically, whe
 
 To use it in a repository, see [Set up the gate](docs/setup.md).
 
-Design decisions live in [`docs/adr/`](docs/adr/README.md).
+Design decisions live in [`docs/adr/`](docs/adr/README.md). How the default thresholds held up on 4,050 past pull requests is in the [calibration report](docs/calibration.md).
 
 ## Development
 
