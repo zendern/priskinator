@@ -38,6 +38,11 @@ type ChangeSet struct {
 	Base  string
 	Head  string
 	Files []File
+	// DiffSHA256 is the hex SHA-256 of git's raw listing followed by its patch,
+	// exactly the output Files was parsed from. The listing names every blob by
+	// ID, so binary changes, which have no patch text worth reading, count too.
+	// Another git version may write a different diff for the same commits.
+	DiffSHA256 string
 }
 
 // File is one changed path. Old* fields describe the base side and New* fields

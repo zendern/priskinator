@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted; amended by 0030
 date: 2026-10-13
 decision-makers: Nathan Zender
 ---
@@ -38,6 +38,8 @@ No GRC function or auditor has reviewed this yet (as of 2026-10-13). The mapping
 
 ### 1. One evidence record per evaluation, plus one per merge
 
+Amended by ADR 0030: the evaluation record embeds the versioned verdict JSON instead of repeating its fields, names the git host, and has a `change_id` string instead of a pull request number. Each record is named by its time and content hash. The original text is kept below for history.
+
 Evaluation record (written on every evaluation):
 
 ```json
@@ -69,6 +71,8 @@ Merge record (written when the PR merges):
 The merged SHA gives deployment tooling a key to link the production artifact back to its review evidence.
 
 ### 2. Evidence storage
+
+Amended by ADR 0030: a repository's prefix is `<host>/<repo>/`, so the same name on two git hosts does not share one.
 
 | Option | Tamper-evident | Retention control | Notes |
 |---|---|---|---|

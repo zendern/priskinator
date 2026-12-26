@@ -96,6 +96,10 @@ type Inputs struct {
 	// none. The effective policy alone doesn't fix the verdict: which layer set
 	// a value decides whether a loosening is applied or refused (ADR 0020).
 	OrgPolicySHA256, RepoPolicySHA256 string
+	// DiffSHA256 is the hex SHA-256 of the diff that was evaluated (see
+	// internal/changeset). The evidence record stores it; the verdict JSON
+	// leaves it out, since the commits already name the change.
+	DiffSHA256 string
 }
 
 // Reason is one thing that contributed to the verdict, with its evidence.
