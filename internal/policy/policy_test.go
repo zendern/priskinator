@@ -50,7 +50,7 @@ func TestDefaultsPathExamples(t *testing.T) {
 	d := Defaults()
 	cases := map[string][]string{
 		"G1.ci-workflows":     {".github/workflows/**", "**/action.yml"},
-		"G2.gate-governance":  {".priskinator/**", ".github/chainguard/**", "**/.gitattributes"},
+		"G2.gate-governance":  {".priskinator/**", "**/*gitleaks*.toml", "**/.gitleaksignore", ".github/chainguard/**", "**/.gitattributes"},
 		"G3.lint-config":      {"**/.golangci.y*ml", "**/eslint.config.*"},
 		"G4.hook-managers":    {"**/.pre-commit-config.yaml", "**/lefthook.yml", ".husky/**"},
 		"G5.test-harness":     {"**/conftest.py", "**/jest.config.*"},
@@ -60,6 +60,7 @@ func TestDefaultsPathExamples(t *testing.T) {
 		"G10.oversize-file":   nil,
 		"G9.suppressions":     nil,
 		"G7.security-content": nil,
+		"G7.secrets":          nil,
 	}
 	for id, want := range cases {
 		tr, ok := d.Triggers[id]
