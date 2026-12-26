@@ -14,11 +14,6 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// Version is the ast-grep release the rule packs are written and tested for.
-// Scan refuses any other version, because a rule can match differently from
-// one release to the next (ADR 0026). mise.toml pins the same version.
-const Version = "0.51.4"
-
 // languages maps each ast-grep language a rule may use to the file
 // extensions ast-grep reads as that language. Scan only reads files whose
 // extension some rule's language claims.
