@@ -164,8 +164,79 @@ func evaluate(ctx context.Context, req Request, in *verdict.Inputs) (verdict.Ver
 		Generated: gen,
 		Proposed:  proposed,
 		Head:      hp,
-		Content:   scanContent(ctx, req, res.Policy, cs, gopts),
+		Content:   mergeContent(scanContent(ctx, req, res.Policy, cs, gopts), supplyChain(ctx, req, res.Policy, cs, gopts)),
 	}), nil
+}
+
+// mergeContent joins the ast-grep content rules' results with the
+// supply-chain checks'. Either error fails both closed.
+func mergeContent(a, b verdict.Content) verdict.Content {
+	if a.Err != nil || b.Err != nil {
+		return verdict.Content{Err: errors.Join(a.Err, b.Err)}
+	}
+	covered := append(slices.Clone(a.Covered), b.Covered...)
+	slices.Sort(covered)
+	return verdict.Content{Covered: slices.Compact(covered), Findings: append(slices.Clone(a.Findings), b.Findings...)}
+}
+
+// supplyChain runs the G8 manifest checks whose policy rule is enabled over
+// each changed manifest's base and head copies (ADR 0036). Copies that are
+// symlinks, binary or LFS pointers are not read, and a copy that can't be read
+// fails closed.
+func supplyChain(ctx context.Context, req Request, p *policy.Policy, cs *changeset.ChangeSet, gopts changeset.Options) verdict.Content {
+	var rules []string
+	for _, id := range content.SupplyChainRules {
+		if t := p.Triggers[id]; t != nil && t.IsEnabled() {
+			rules = append(rules, id)
+		}
+	}
+	if len(rules) == 0 {
+		return verdict.Content{}
+	}
+	var changes []content.Change
+	for _, f := range cs.Files {
+		if !content.IsManifest(f.Path) || f.Binary || f.LFS {
+			continue
+		}
+		c := content.Change{Path: f.Path}
+		var err error
+		if f.Status != changeset.StatusDeleted && regular(f.NewMode) {
+			if c.Head, err = readCopy(ctx, req, cs.Head, f.Path, gopts); err != nil {
+				return verdict.Content{Err: err}
+			}
+		}
+		if f.Status != changeset.StatusAdded && regular(f.OldMode) {
+			if c.Base, err = readCopy(ctx, req, cs.Base, basePath(f), gopts); err != nil {
+				return verdict.Content{Err: err}
+			}
+		}
+		changes = append(changes, c)
+	}
+	found, err := content.SupplyChain(changes)
+	if err != nil {
+		return verdict.Content{Err: err}
+	}
+	out := verdict.Content{Covered: rules}
+	for _, fd := range found {
+		if slices.Contains(rules, fd.Trigger) {
+			out.Findings = append(out.Findings, triggers.Finding{Rule: fd.Trigger, Path: fd.Path, Line: fd.Line, Detail: fd.Message})
+		}
+	}
+	return out
+}
+
+func regular(mode string) bool {
+	return mode == changeset.ModeRegular || mode == changeset.ModeExecutable
+}
+
+// readCopy reads path at commit, failing when it is missing or larger than
+// content.MaxFileBytes.
+func readCopy(ctx context.Context, req Request, commit, path string, gopts changeset.Options) ([]byte, error) {
+	data, ok, err := changeset.ReadFile(ctx, req.Repo, commit, path, content.MaxFileBytes, gopts)
+	if err == nil && !ok {
+		err = fmt.Errorf("%s is missing at %s", path, commit)
+	}
+	return data, err
 }
 
 // markCommentOnly sets CommentOnly on each file the change edits in place

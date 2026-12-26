@@ -14,17 +14,6 @@
 | ` G2.gate-governance ` priskinator policy and prompts, trust policies, ownership and repository settings | ` .priskinator/policy.yaml ` | matches ".priskinator/\*\*" |
 | ` policy-loosening ` | ` /limits/max_changed_lines ` | raises 5000 to 9000 |
 
-<details>
-<summary>Not checked yet (3)</summary>
-
-These rules are on, but priskinator can't check them yet, so a human reviewer should:
-
-- ` G8.base-image ` Container base image change
-- ` G8.install-hooks ` Package install hooks (preinstall, install, postinstall, prepare)
-- ` G8.new-dependency ` New direct dependency in a manifest
-
-</details>
-
 [How priskinator rates a PR](https://github.com/zendern/priskinator/blob/main/docs/verdict.md)
 
 </details>
