@@ -327,6 +327,11 @@ scoring:
     - "**/*.css.map"
     - "**/__snapshots__/**"
     - "**/*.snap"
+  # What a repo can leave out of scoring, through exclude_paths and its
+  # .gitattributes linguist marks together: at most half the files tracked at
+  # the base commit (ADR 0037). Only the org baseline can raise it.
+  exclude_limits:
+    max_excluded_percent: 50
 
 ai:
   enabled: false
