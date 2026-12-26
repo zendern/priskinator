@@ -59,6 +59,7 @@ func runGate(args []string, stdout, stderr io.Writer) int {
 	fs.BoolVar(&req.Fetch, "fetch", false, "download both commits from GitHub into a temporary repository instead of reading --repo")
 	fs.StringVar(&req.OrgPolicyPath, "org-policy", "", "org baseline policy file")
 	fs.StringVar(&req.AstGrep, "ast-grep", "", "ast-grep binary for the content rules (default: ast-grep on PATH)")
+	fs.StringVar(&req.Gitleaks, "gitleaks", "", "gitleaks binary that looks for secrets (default: gitleaks on PATH)")
 	fs.StringVar(&mode, "mode", "", "post a check run: shadow, advisory or enforcing (default: post nothing)")
 	fs.StringVar(&pub.CheckName, "check-name", "priskinator", "name of the check run")
 	fs.StringVar(&pub.Broker.Provider, "token-provider", "octo-sts", "where the token for the check run comes from")
