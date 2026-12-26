@@ -23,6 +23,18 @@ decided it.
 
 ### What runs today
 
+`G7.secrets` fires when an added line in any text file holds a secret such as
+a key or token. It runs a pinned gitleaks (ADR 0039). The verdict names the
+file, the line and the gitleaks rule, never the secret.
+
+- Your `.gitleaks.toml` and `.gitleaksignore` count as they are on the base
+  branch. Changes to them in the pull request don't, and changing them
+  fires `G2.gate-governance`.
+- A `gitleaks:allow` comment added in the pull request doesn't count either. A
+  secret the base branch already accepts stays accepted when its line moves.
+- To clear a false positive, have a reviewer approve it. Once merged with its
+  comment or `.gitleaksignore` entry, it won't fire again.
+
 The rules that match paths, the G10 rules, `G9.test-deletion` and
 `G9.snapshot-only` run on every change: G1 to G6, `G7.security-paths`,
 `G8.registry-config` and all of G10. The rules that read the changed code run
@@ -41,11 +53,10 @@ fires:
 - `G7.security-content`: TLS verification turned off, JWT verification
   without an algorithm allow list, CORS that allows any origin with
   credentials, cookie `Secure` or `HttpOnly` turned off and SQL built from
-  strings, in Go, Python, JavaScript and TypeScript (ADR 0035). Secrets in the
-  source aren't detected yet. It also fires when a change removes an
-  auth guard, such as `@login_required`, auth middleware in a route or
-  `@UseGuards`, and names the removed line; a guard that only moves or is
-  reworded doesn't count.
+  strings, in Go, Python, JavaScript and TypeScript (ADR 0035). It also fires
+  when a change removes an auth guard, such as `@login_required`, auth
+  middleware in a route or `@UseGuards`, and names the removed line; a guard
+  that only moves or is reworded doesn't count.
 
 `G9.test-deletion` fires when a test file is deleted or loses more assertion
 lines than it gains, and `G9.snapshot-only` when snapshot or golden files
@@ -69,10 +80,10 @@ A manifest priskinator can't parse fails the content checks closed, as below.
 A rule your own policy adds without paths is listed under "Not checked yet"
 (in JSON, `not_evaluated`), since nothing checks it.
 
-If the content rules can't run, for example because ast-grep is missing or is
-another version, the verdict fires `content-unavailable`, rates the change
-high and says why. The rules it couldn't run, such as `G9.suppressions`, stay
-listed as not checked.
+If the content rules can't run, for example because gitleaks is missing or
+ast-grep is another version, the verdict fires `content-unavailable`, rates the
+change high and says why. The rules it couldn't run, such as `G9.suppressions`,
+stay listed as not checked.
 
 ### Comment-only changes
 

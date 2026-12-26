@@ -58,6 +58,7 @@ func TestSimulateFlags(t *testing.T) {
 		"policy":     {[]string{"--policy", strict}, "high               2  100%"},
 		"org policy": {[]string{"--org-policy", strict}, "high               2  100%"},
 		"json":       {[]string{"--format", "json"}, `"version": "dev"`},
+		"gitleaks":   {[]string{"--gitleaks", "/nonexistent/gitleaks", "--format", "json"}, "find gitleaks"},
 	} {
 		out, stderr, code := runCLI(append([]string{"simulate", "--repo", r.Dir}, tc.args...)...)
 		if code != exitOK || !strings.Contains(out, tc.want) {

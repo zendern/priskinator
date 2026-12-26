@@ -45,6 +45,9 @@ type Request struct {
 	// AstGrep is the ast-grep binary for the content rules; empty means
 	// ast-grep on PATH.
 	AstGrep string
+	// Gitleaks is the gitleaks binary that looks for secrets; empty means
+	// gitleaks on PATH.
+	Gitleaks string
 	// ToolVersion is the priskinator version, recorded in the verdict.
 	ToolVersion string
 	// Format is how Run writes the verdict.
@@ -224,6 +227,6 @@ func failed(err error, inputs verdict.Inputs) verdict.Verdict {
 func evaluation(req Request, tip, parent string) engine.Request {
 	return engine.Request{
 		Repo: req.Dir, Base: tip, Parent: parent, Head: req.HeadSHA, FromMergeBase: true,
-		OrgPolicyPath: req.OrgPolicyPath, AstGrep: req.AstGrep, ToolVersion: req.ToolVersion,
+		OrgPolicyPath: req.OrgPolicyPath, AstGrep: req.AstGrep, Gitleaks: req.Gitleaks, ToolVersion: req.ToolVersion,
 	}
 }

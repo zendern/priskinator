@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -85,6 +86,17 @@ func TestSimulate(t *testing.T) {
 	}
 	if !slices.ContainsFunc(ci.Verdict.Triggers, func(id string) bool { return strings.HasPrefix(id, "G1.") }) {
 		t.Errorf("merged pull request triggers = %v, want the CI one", ci.Verdict.Triggers)
+	}
+}
+
+func TestSimulateUsesTheGivenGitleaks(t *testing.T) {
+	r, _ := history(t)
+	sim, err := Simulate(context.Background(), SimulateRequest{Repo: r.Dir, Since: utc(2), Until: utc(3), Gitleaks: "/nonexistent/gitleaks"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprintf("%+v", sim.PRs); !strings.Contains(got, "find gitleaks") {
+		t.Errorf("scored %s, want the given gitleaks looked for", got)
 	}
 }
 

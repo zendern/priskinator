@@ -58,6 +58,9 @@ type Request struct {
 	// AstGrep is the ast-grep binary the content rules run with; empty means
 	// ast-grep on PATH.
 	AstGrep string
+	// Gitleaks is the gitleaks binary that looks for secrets; empty means
+	// gitleaks on PATH.
+	Gitleaks string
 	// Rules are the content rules to run; nil means the shipped packs
 	// (content.Default).
 	Rules *content.Pack
@@ -171,19 +174,29 @@ func evaluate(ctx context.Context, req Request, in *verdict.Inputs) (verdict.Ver
 		Generated: gen,
 		Proposed:  proposed,
 		Head:      hp,
-		Content:   mergeContent(scanContent(ctx, req, res.Policy, cs, gopts), supplyChain(ctx, req, res.Policy, cs, gopts)),
+		Content: mergeContent(
+			scanContent(ctx, req, res.Policy, cs, gopts),
+			supplyChain(ctx, req, res.Policy, cs, gopts),
+			scanSecrets(ctx, req, base, res.Policy, cs, gopts),
+		),
 	}), nil
 }
 
-// mergeContent joins the ast-grep content rules' results with the
-// supply-chain checks'. Either error fails both closed.
-func mergeContent(a, b verdict.Content) verdict.Content {
-	if a.Err != nil || b.Err != nil {
-		return verdict.Content{Err: errors.Join(a.Err, b.Err)}
+// mergeContent joins the results of the content checks. An error in one fails
+// them all closed, but what the others found still counts.
+func mergeContent(results ...verdict.Content) verdict.Content {
+	var out verdict.Content
+	for _, r := range results {
+		out.Covered = append(out.Covered, r.Covered...)
+		out.Findings = append(out.Findings, r.Findings...)
+		out.Err = errors.Join(out.Err, r.Err)
 	}
-	covered := append(slices.Clone(a.Covered), b.Covered...)
-	slices.Sort(covered)
-	return verdict.Content{Covered: slices.Compact(covered), Findings: append(slices.Clone(a.Findings), b.Findings...)}
+	if out.Err != nil {
+		out.Covered = nil
+	}
+	slices.Sort(out.Covered)
+	out.Covered = slices.Compact(out.Covered)
+	return out
 }
 
 // supplyChain runs the G8 manifest checks whose policy rule is enabled over
@@ -230,6 +243,62 @@ func supplyChain(ctx context.Context, req Request, p *policy.Policy, cs *changes
 		}
 	}
 	return out
+}
+
+// scanSecrets looks for secrets in the change's added lines with gitleaks,
+// when the policy rule for them is enabled (ADR 0039). Every changed text file
+// is read, from the head commit's objects. The repository's gitleaks settings,
+// and the secrets it has already accepted, come from trusted: the base commit,
+// like the policy, so nothing in the change can hide its own secret. Failures
+// are handled as in scanContent.
+func scanSecrets(ctx context.Context, req Request, trusted string, p *policy.Policy, cs *changeset.ChangeSet, gopts changeset.Options) verdict.Content {
+	if t := p.Triggers[content.SecretsTrigger]; t == nil || !t.IsEnabled() {
+		return verdict.Content{}
+	}
+	read := func(commit, path string) ([]byte, bool, error) {
+		return changeset.ReadFile(ctx, req.Repo, commit, path, content.MaxSecretFileBytes, gopts)
+	}
+	var files []content.File
+	basePaths := map[string]string{}
+	for _, f := range cs.Files {
+		if !scannable(f) {
+			continue
+		}
+		data, ok, err := read(cs.Head, f.Path)
+		if err == nil && !ok {
+			err = fmt.Errorf("%s is missing at %s", f.Path, cs.Head)
+		}
+		if err != nil {
+			return verdict.Content{Err: err}
+		}
+		files = append(files, content.File{Path: f.Path, Content: data, Added: addedLines(f)})
+		basePaths[f.Path] = basePath(f)
+	}
+	config, err := content.LoadGitleaksConfig(func(path string) ([]byte, bool, error) { return read(trusted, path) })
+	if err != nil {
+		return verdict.Content{Err: err}
+	}
+	base := func(path string) (content.File, bool, error) {
+		data, ok, err := read(trusted, basePaths[path])
+		return content.File{Path: basePaths[path], Content: data}, ok, err
+	}
+	found, err := content.ScanSecrets(ctx, files, config, base, content.Options{Binary: req.Gitleaks})
+	if err != nil {
+		return verdict.Content{Err: err}
+	}
+	out := verdict.Content{Covered: []string{content.SecretsTrigger}}
+	for _, fd := range found {
+		out.Findings = append(out.Findings, triggers.Finding{Rule: fd.Trigger, Path: fd.Path, Line: fd.Line, Detail: detail(fd)})
+	}
+	return out
+}
+
+// detail is a finding's message and the rule that found it.
+func detail(fd content.Finding) string {
+	if fd.Message == "" {
+		return fd.Rule
+	}
+	return fd.Message + " (" + fd.Rule + ")"
 }
 
 func regular(mode string) bool {
@@ -382,11 +451,7 @@ func scanContent(ctx context.Context, req Request, p *policy.Policy, cs *changes
 	}
 	out := verdict.Content{Covered: pack.Triggers()}
 	for _, fd := range append(found, removed...) {
-		detail := fd.Rule
-		if fd.Message != "" {
-			detail = fd.Message + " (" + fd.Rule + ")"
-		}
-		out.Findings = append(out.Findings, triggers.Finding{Rule: fd.Trigger, Path: fd.Path, Line: fd.Line, Detail: detail, Base: fd.Removed})
+		out.Findings = append(out.Findings, triggers.Finding{Rule: fd.Trigger, Path: fd.Path, Line: fd.Line, Detail: detail(fd), Base: fd.Removed})
 	}
 	return out
 }

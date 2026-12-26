@@ -28,11 +28,13 @@ type SimulateRequest struct {
 	// PolicyPath is a repo policy file to score every pull request with. Empty
 	// means the policy each one's base commit had.
 	PolicyPath string
-	// OrgPolicyPath, Git, ToolVersion and AstGrep are as in Request.
+	// OrgPolicyPath, Git, ToolVersion, AstGrep and Gitleaks are as in
+	// Request.
 	OrgPolicyPath string
 	Git           string
 	ToolVersion   string
 	AstGrep       string
+	Gitleaks      string
 }
 
 // Simulate scores the pull requests merged to a branch in a period, as if
@@ -75,6 +77,7 @@ func Simulate(ctx context.Context, req SimulateRequest) (calibration.Simulation,
 		requests[i].Git = req.Git
 		requests[i].ToolVersion = req.ToolVersion
 		requests[i].AstGrep = req.AstGrep
+		requests[i].Gitleaks = req.Gitleaks
 	}
 	parallel(len(requests), func(i int) { sim.PRs[i].Verdict = Evaluate(ctx, requests[i]) })
 	markFixed(ctx, req.Repo, &sim, history, gopts)
