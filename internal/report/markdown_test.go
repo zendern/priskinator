@@ -53,6 +53,37 @@ func TestMarkdownCoversEverySection(t *testing.T) {
 	golden(t, "markdown-all.md", MarkdownText(fullVerdict()))
 }
 
+// A comment keeps the card and the guide of the version that wrote it.
+func TestMarkdownLinksToItsVersion(t *testing.T) {
+	sha := strings.Repeat("0a", 20)
+	for version, ref := range map[string]string{
+		"v0.1.0":             "v0.1.0",
+		"v12.34.56-rc.78":    "v12.34.56-rc.78",
+		sha:                  sha,
+		"":                   "main",
+		"dev":                "main",
+		"0.1.0":              "main",
+		"v0.1.0-3-g87365f4":  "main",
+		"v0.1.0-dirty":       "main",
+		"v0.1.0-rc.1-dirty":  "main",
+		sha + "0":            "main",
+		"x" + sha:            "main",
+		"v0.1.0/../../other": "main",
+	} {
+		v := fullVerdict()
+		v.Inputs.ToolVersion = version
+		got := MarkdownText(v)
+		for link, want := range map[string]int{
+			"https://raw.githubusercontent.com/zendern/priskinator/" + ref + "/assets/verdict/v1/medium-low-1-review-": 2,
+			"https://github.com/zendern/priskinator/blob/" + ref + "/docs/verdict.md":                                  1,
+		} {
+			if n := strings.Count(got, link); n != want {
+				t.Errorf("version %q: %d links to %s, want %d", version, n, link, want)
+			}
+		}
+	}
+}
+
 func TestMarkdownEvaluationError(t *testing.T) {
 	golden(t, "markdown-error.md", MarkdownText(withEmptyLists(verdict.Failed(errors.New("git failed")))))
 }
