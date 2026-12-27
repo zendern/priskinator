@@ -15,6 +15,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/zendern/priskinator/internal/changeset"
 	"github.com/zendern/priskinator/internal/policy"
 	"github.com/zendern/priskinator/internal/scoring"
 	"github.com/zendern/priskinator/internal/testgit"
@@ -55,7 +56,7 @@ func TestEvaluateFailsClosed(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if _, err := evaluate(context.Background(), tt.req, &verdict.Inputs{}); err == nil || !strings.Contains(err.Error(), tt.want) {
+			if _, err := evaluate(context.Background(), tt.req, &known{}); err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("error = %v, want %q", err, tt.want)
 			}
 		})
@@ -87,7 +88,7 @@ func TestEvaluateRejectsNonRegularFiles(t *testing.T) {
 			}
 			r.Write("a.txt", "a\n")
 			head := r.Commit("head")
-			_, err := evaluate(context.Background(), Request{Repo: r.Dir, Base: base, Head: head}, &verdict.Inputs{})
+			_, err := evaluate(context.Background(), Request{Repo: r.Dir, Base: base, Head: head}, &known{})
 			if err == nil || !strings.Contains(err.Error(), "not a regular file") {
 				t.Errorf("error = %v, want a not-regular error", err)
 			}
@@ -194,8 +195,12 @@ func TestEvaluateReturnsTheVerdict(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := v.Inputs; got != (verdict.Inputs{ToolVersion: "v1.2.3", Base: base, Head: head, PolicySHA256: want}) {
-		t.Errorf("Inputs = %+v, want the tool version, both commits and the defaults' hash %s", got, want)
+	cs, err := changeset.FromGit(context.Background(), r.Dir, base, head, changeset.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := v.Inputs; got != (verdict.Inputs{ToolVersion: "v1.2.3", Base: base, Head: head, PolicySHA256: want, DiffSHA256: cs.DiffSHA256}) {
+		t.Errorf("Inputs = %+v, want the tool version, both commits, the diff's hash and the defaults' hash %s", got, want)
 	}
 	if again := Evaluate(context.Background(), Request{Repo: r.Dir, Base: "HEAD~1", Head: "HEAD", ToolVersion: "v1.2.3"}); !reflect.DeepEqual(again, v) {
 		t.Errorf("same change by other revision names = %+v, want %+v", again, v)
@@ -210,6 +215,10 @@ func TestEvaluateRecordsKnownInputsOnFailure(t *testing.T) {
 	r.Write(".priskinator/policy.yaml", "version: 1\n")
 	head := r.Commit("head")
 	badOrg := writeFile(t, "version: 99\n")
+	cs, err := changeset.FromGit(context.Background(), r.Dir, base, head, changeset.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	tests := []struct {
 		name string
@@ -218,7 +227,7 @@ func TestEvaluateRecordsKnownInputsOnFailure(t *testing.T) {
 	}{
 		{"bad base", Request{Base: "nope", Head: head}, verdict.Inputs{ToolVersion: "t"}},
 		{"bad head", Request{Base: base, Head: "nope"}, verdict.Inputs{ToolVersion: "t", Base: base}},
-		{"bad org baseline", Request{Base: base, Head: head, OrgPolicyPath: badOrg}, verdict.Inputs{ToolVersion: "t", Base: base, Head: head, OrgPolicySHA256: fileHash([]byte("version: 99\n"), true)}},
+		{"bad org baseline", Request{Base: base, Head: head, OrgPolicyPath: badOrg}, verdict.Inputs{ToolVersion: "t", Base: base, Head: head, OrgPolicySHA256: fileHash([]byte("version: 99\n"), true), DiffSHA256: cs.DiffSHA256}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -344,3 +353,28 @@ func TestEvaluateHashesThePolicyFiles(t *testing.T) {
 
 // noGuard leaves a resolved policy as it is.
 func noGuard(*policy.Result) scoring.Generated { return scoring.Generated{} }
+
+func TestExplainReturnsTheEffectivePolicy(t *testing.T) {
+	r := testgit.New(t)
+	r.Write(PolicyPath, "version: 1\nlimits:\n  max_changed_files: 7\n")
+	base := r.Commit("base")
+	r.Write("a.md", "a\n")
+	head := r.Commit("head")
+
+	req := Request{Repo: r.Dir, Base: base, Head: head}
+	v, p := Explain(context.Background(), req)
+	if p == nil || p.Limits.MaxChangedFiles == nil || *p.Limits.MaxChangedFiles != 7 {
+		t.Fatalf("policy = %+v, want the repo's limit applied", p)
+	}
+	if hash, err := policyHash(p); err != nil || hash != v.Inputs.PolicySHA256 {
+		t.Errorf("policy hash = %s, %v; the verdict names %s", hash, err, v.Inputs.PolicySHA256)
+	}
+	if again := Evaluate(context.Background(), req); !reflect.DeepEqual(again, v) {
+		t.Errorf("Evaluate = %+v, want Explain's verdict %+v", again, v)
+	}
+
+	req.Head = "nope"
+	if v, p := Explain(context.Background(), req); !v.EvaluationFailed() || p != nil {
+		t.Errorf("Explain = %+v, %+v; want a failed verdict and no policy", v, p)
+	}
+}

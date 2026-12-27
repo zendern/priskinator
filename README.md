@@ -62,10 +62,11 @@ Layout:
 | `internal/content` | ast-grep rule packs and gitleaks over added lines |
 | `internal/scoring` | Risk score and factor breakdown |
 | `internal/verdict` | Fail-closed verdict |
-| `internal/evidence` | Evidence records and sinks |
+| `internal/evidence` | Evidence records |
+| `internal/evidence/sink` | Where evidence records are stored, one package per store |
 | `internal/forge/github` | GitHub adapter |
 | `internal/ai` | Optional AI assessment |
-| `internal/fixture` | Golden-fixture test harness |
+| `internal/fixture` | Golden fixtures: loading and comparing |
 | `internal/arch` | Test that checks the package layers (ADR 0022) |
 
 ## License

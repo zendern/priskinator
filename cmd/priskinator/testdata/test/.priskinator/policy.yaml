@@ -1,0 +1,6 @@
+version: 1
+triggers:
+  repo.payments:
+    paths: ["payments/**"]
+    risk: high
+    reviewers: [payments]
