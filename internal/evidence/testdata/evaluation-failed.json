@@ -1,0 +1,29 @@
+{
+  "schema": "priskinator.evidence.evaluation/v1",
+  "host": "github.com",
+  "repo": "acme/.github",
+  "evaluated_at": "2026-12-25T01:30:05Z",
+  "verdict": {
+    "schema": "priskinator.verdict/v1",
+    "tool": {
+      "name": "priskinator",
+      "version": ""
+    },
+    "risk": "high",
+    "human_review": "required",
+    "bot_eligible": false,
+    "triggers": [
+      "evaluation-error"
+    ],
+    "required_reviewers": [],
+    "reasons": [
+      {
+        "rule": "evaluation-error",
+        "detail": "git failed"
+      }
+    ],
+    "not_evaluated": [],
+    "evaluation": "error",
+    "error": "git failed"
+  }
+}

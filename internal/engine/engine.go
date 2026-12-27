@@ -114,6 +114,7 @@ func evaluate(ctx context.Context, req Request, in *verdict.Inputs) (verdict.Ver
 	if err != nil {
 		return verdict.Verdict{}, err
 	}
+	in.DiffSHA256 = cs.DiffSHA256
 	read := func(commit, path string) ([]byte, bool, error) {
 		return changeset.ReadFile(ctx, req.Repo, commit, path, policy.MaxPolicyBytes, gopts)
 	}
