@@ -4,6 +4,15 @@
   "repo": "acme/.github",
   "change_id": "7",
   "evaluated_at": "2026-12-25T01:30:05Z",
+  "run": {
+    "platform": "github-actions",
+    "url": "https://github.com/acme/app/actions/runs/1658821493",
+    "attempt": 3,
+    "workflow": "acme/ci/.github/workflows/gate.yml@refs/heads/main",
+    "workflow_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "runner": "GitHub Actions 12",
+    "runner_environment": "github-hosted"
+  },
   "image_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
   "policy_source": "acme/priskinator-policy@2222222222222222222222222222222222222222",
   "diff_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",

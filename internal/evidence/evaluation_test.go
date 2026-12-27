@@ -47,6 +47,7 @@ func fullEvaluation() Evaluation {
 		Repo:         "acme/.github",
 		ChangeID:     "7",
 		At:           time.Date(2026, 12, 24, 23, 30, 5, 999, time.FixedZone("", -2*60*60)),
+		Run:          DetectRun(func(k string) string { return githubActions[k] }),
 		ImageDigest:  "sha256:" + strings.Repeat("1", 64),
 		PolicySource: "acme/priskinator-policy@" + strings.Repeat("2", 40),
 		Verdict: verdict.Verdict{
@@ -87,7 +88,7 @@ func validate(t *testing.T, schema, doc []byte) {
 
 func TestNewEvaluation(t *testing.T) {
 	failed := fullEvaluation()
-	failed.ChangeID, failed.ImageDigest, failed.PolicySource = "", "", ""
+	failed.ChangeID, failed.Run, failed.ImageDigest, failed.PolicySource = "", Run{}, "", ""
 	failed.Verdict = verdict.Failed(errors.New("git failed"))
 
 	for name, e := range map[string]Evaluation{"evaluation.json": fullEvaluation(), "evaluation-failed.json": failed} {
@@ -174,6 +175,10 @@ func TestNewEvaluationRejects(t *testing.T) {
 		"space in repo":        func(e *Evaluation) { e.Repo = "acme/my app" },
 		"newline in change id": func(e *Evaluation) { e.ChangeID = "7\n" },
 		"bad image digest":     func(e *Evaluation) { e.ImageDigest = "latest" },
+		"run without platform": func(e *Evaluation) { e.Run.Platform = "" },
+		"bad run url":          func(e *Evaluation) { e.Run.URL = "/acme/app/actions/runs/" },
+		"negative attempt":     func(e *Evaluation) { e.Run.Attempt = -1 },
+		"bad workflow commit":  func(e *Evaluation) { e.Run.WorkflowSHA = "main" },
 		"bad diff hash":        func(e *Evaluation) { e.Verdict.Inputs.DiffSHA256 = "abc" },
 		"year past the format": func(e *Evaluation) { e.At = time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC) },
 	}
@@ -199,6 +204,7 @@ func TestEvaluationSchemaRejects(t *testing.T) {
 		"no host":         {`"host": "github.com",`, ``},
 		"numeric change":  {`"change_id": "7"`, `"change_id": 7`},
 		"empty change":    {`"change_id": "7"`, `"change_id": ""`},
+		"unknown run key": {`"attempt": 3`, `"attempt": 3, "hostname": "x"`},
 		"no repo":         {`"repo": "acme/.github",`, ``},
 		"local time":      {"01:30:05Z", "01:30:05+02:00"},
 	} {

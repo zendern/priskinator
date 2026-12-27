@@ -39,6 +39,8 @@ type Evaluation struct {
 	ChangeID string
 	// At is when the evaluation ran. It is recorded in UTC to the second.
 	At time.Time
+	// Run says where the evaluation ran. The zero value leaves it out.
+	Run Run
 	// ImageDigest is the digest of the container image that ran the
 	// evaluation, or empty.
 	ImageDigest string
@@ -56,6 +58,7 @@ type jsonEvaluation struct {
 	Repo         string          `json:"repo"`
 	ChangeID     string          `json:"change_id,omitempty"`
 	EvaluatedAt  string          `json:"evaluated_at"`
+	Run          Run             `json:"run,omitzero"`
 	ImageDigest  string          `json:"image_digest,omitempty"`
 	PolicySource string          `json:"policy_source,omitempty"`
 	DiffSHA256   string          `json:"diff_sha256,omitempty"`
@@ -73,6 +76,7 @@ func NewEvaluation(e Evaluation) (Record, error) {
 		Repo:         e.Repo,
 		ChangeID:     e.ChangeID,
 		EvaluatedAt:  timestamp(e.At),
+		Run:          e.Run,
 		ImageDigest:  e.ImageDigest,
 		PolicySource: e.PolicySource,
 		DiffSHA256:   e.Verdict.Inputs.DiffSHA256,
