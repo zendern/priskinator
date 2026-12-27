@@ -98,7 +98,11 @@ Layout:
 | `internal/evidence/sink` | Where evidence records are stored, one package per store |
 | `internal/forge/github` | GitHub adapter |
 | `internal/ai` | Optional AI assessment |
+| `internal/gate` | One gate run: find the pull request, rate it, post the verdict |
+| `internal/broker` | Short-lived token the gate posts with |
+| `internal/fetch` | Downloads the commits the gate rates |
 | `internal/fixture` | Golden fixtures: loading and comparing |
+| `internal/testgit` | Scratch git repositories for tests |
 | `internal/arch` | Test that checks the package layers (ADR 0022) |
 
 ## License
