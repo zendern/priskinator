@@ -3,6 +3,7 @@ package gate
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"slices"
@@ -60,12 +61,17 @@ const (
 func publishing(t *testing.T, mode Mode) (Request, *fakeForge) {
 	t.Helper()
 	req, f := change(t)
+	publish(&req, mode)
+	return req, f
+}
+
+// publish sets req up to post a check run.
+func publish(req *Request, mode Mode) {
 	env := map[string]string{
 		"GH_TOKEN": "reader", "ACTIONS_ID_TOKEN_REQUEST_URL": "https://runner.example/token", "ACTIONS_ID_TOKEN_REQUEST_TOKEN": "runner",
 	}
 	req.Getenv = func(k string) string { return env[k] }
 	req.Publish = &Publish{Mode: mode, CheckName: "risk", Broker: broker.Config{URL: "https://sts.example"}}
-	return req, f
 }
 
 func TestRunPostsTheCheck(t *testing.T) {
@@ -88,7 +94,7 @@ func TestRunPostsTheCheck(t *testing.T) {
 		}
 	}
 	// The last read is the comment list, with the token that writes it.
-	if want := []string{"Bearer reader", "Bearer reader", "Bearer reader", "Bearer reader", "Bearer minted"}; !slices.Equal(f.auth, want) {
+	if want := []string{"Bearer reader", "Bearer reader", "Bearer reader", "Bearer reader", "Bearer reader", "Bearer reader", "Bearer minted"}; !slices.Equal(f.auth, want) {
 		t.Errorf("reads used %q, want %q", f.auth, want)
 	}
 	for _, secret := range []string{"minted", "proof", "runner", "reader"} {
@@ -118,6 +124,57 @@ func TestRunDiscardsASupersededVerdict(t *testing.T) {
 	res, err := Run(t.Context(), io.Discard, req)
 	if err != nil || !res.Superseded || res.Posted != "" || slices.Contains(f.calls, posted) || !slices.Contains(f.calls, revoked) {
 		t.Errorf("Run = %+v, %v with calls %q, want nothing posted and the token revoked", res, err, f.calls)
+	}
+}
+
+// A push to the default branch during the evaluation may have changed the
+// policy. The run that push starts can finish first, so posting the old verdict
+// would replace the new one.
+func TestRunEvaluatesAgainWhenTheDefaultBranchMoves(t *testing.T) {
+	req, f, r := repoChange(t)
+	publish(&req, Enforcing)
+	r.Write(".priskinator/policy.yaml", "version: 1\nscoring:\n  floors:\n    - description: text\n      paths: [\"*.txt\"]\n      risk: high\n")
+	stricter := r.Commit("stricter policy")
+	f.tips = []string{stricter}
+	res, err := Run(t.Context(), io.Discard, req)
+	if err != nil || res.Verdict.EvaluationFailed() || res.Posted != "pending" || res.Verdict.Inputs.Base != stricter || res.Verdict.Risk != policy.RiskHigh {
+		t.Errorf("Run = %+v, %v, want the verdict of the policy at %s", res, err, stricter)
+	}
+	if !strings.HasPrefix(f.check.Output.Title, "high risk") {
+		t.Errorf("title = %q, want the high rating posted", f.check.Output.Title)
+	}
+}
+
+// The same goes for the pull request below in a stack: the change would be
+// measured from the wrong commit.
+func TestRunEvaluatesAgainWhenTheParentMoves(t *testing.T) {
+	req, f := publishing(t, Enforcing)
+	list := func(below string) string {
+		stack := func(position int, p string) string {
+			return strings.Replace(p, "{", fmt.Sprintf(`{"stack":{"number":3,"position":%d,"base":{"ref":"trunk"}},`, position), 1)
+		}
+		return "[" + stack(1, pull(6, "trunk", below)) + "," + stack(2, pull(7, "below", req.HeadSHA)) + "]"
+	}
+	f.pulls, f.later = list(strings.Repeat("d", 40)), list(f.tip)
+	res, err := Run(t.Context(), io.Discard, req)
+	if err != nil || res.Verdict.EvaluationFailed() || res.Posted != "pending" {
+		t.Errorf("Run = %+v, %v, want the change measured from the new head below", res, err)
+	}
+}
+
+// A branch that never holds still must not keep the gate busy, or pass.
+func TestRunFailsClosedWhenTheDefaultBranchKeepsMoving(t *testing.T) {
+	req, f := publishing(t, Enforcing)
+	first := f.tip
+	for i := range 9 {
+		f.tips = append(f.tips, []string{req.HeadSHA, first}[i%2])
+	}
+	res, err := Run(t.Context(), io.Discard, req)
+	if err != nil || res.Posted != "failure" || !strings.Contains(res.Verdict.Error, "below moved during all 3 evaluations") || res.Verdict.Inputs.Head != req.HeadSHA {
+		t.Errorf("Run = %+v, %v, want a failed check that says why", res, err)
+	}
+	if len(f.tips) != 9-4 {
+		t.Errorf("the branch was read %d times, want once before each evaluation and once after the last", 9-len(f.tips))
 	}
 }
 
