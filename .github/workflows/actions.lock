@@ -12,6 +12,8 @@ workflows:
         - 'actions/deploy-pages@v5.0.1'
         - 'actions/upload-pages-artifact@v5.0.1'
         - 'zendern/gha-shared@v4.0.0'
+    '.github/workflows/e2e.yml':
+        - 'zendern/gha-shared@v4.0.0'
     '.github/workflows/gate.yml': []
     '.github/workflows/image.yml':
         - 'actions/attest@v4.2.2'
