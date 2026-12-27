@@ -74,7 +74,7 @@ func TestMarkdownLinksToItsVersion(t *testing.T) {
 		v.Inputs.ToolVersion = version
 		got := MarkdownText(v)
 		for link, want := range map[string]int{
-			"https://raw.githubusercontent.com/zendern/priskinator/" + ref + "/assets/verdict/v1/medium-low-1-review-": 2,
+			"https://raw.githubusercontent.com/zendern/priskinator/" + ref + "/assets/verdict/v2/medium-low-1-review-": 2,
 			"https://github.com/zendern/priskinator/blob/" + ref + "/docs/verdict.md":                                  1,
 		} {
 			if n := strings.Count(got, link); n != want {
@@ -198,7 +198,7 @@ func TestCardFilesExist(t *testing.T) {
 		}
 		for _, name := range names {
 			for _, theme := range []string{"light", "dark"} {
-				if _, err := os.Stat("../../assets/verdict/v1/" + name + "-" + theme + ".svg"); err != nil {
+				if _, err := os.Stat("../../assets/verdict/v2/" + name + "-" + theme + ".svg"); err != nil {
 					t.Error(err)
 				}
 			}
