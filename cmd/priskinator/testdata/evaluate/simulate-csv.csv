@@ -1,0 +1,3 @@
+number,merged_at,commit,risk,human_review,evaluation,points,tier,size,files,diffusion,complexity_delta,test_signal,triggers,title
+2,2026-03-12T12:00:00Z,7efe2f013d5f4dd4626e96517d11f50c4d525e7e,low,required,ok,0,low,0,0,0,,0,,docs: 90 days ago (#2)
+3,2026-06-01T00:00:00Z,2d70b8f0a1bbb9ddb083813bce17a315865e8e68,high,required,ok,0,low,0,0,0,,0,G1.ci-workflows,ci: add a workflow (#3)

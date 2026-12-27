@@ -1,0 +1,32 @@
+period: 2026-03-12T12:00:00Z to 2026-06-10T12:00:00Z
+merged pull requests: 2
+commits skipped: 1 (they name no pull request)
+
+risk
+  low                1   50%
+  medium             0    0%
+  high               1   50%
+
+outcome
+  human review       2  100%
+  any trigger        1   50%
+  incomplete         0    0%
+
+triggers                           PRs  per week
+  G1.ci-workflows                    1       0.1
+
+week of       PRs  triggered  high risk
+  2026-03-09    1          0          0
+  2026-03-16    0          0          0
+  2026-03-23    0          0          0
+  2026-03-30    0          0          0
+  2026-04-06    0          0          0
+  2026-04-13    0          0          0
+  2026-04-20    0          0          0
+  2026-04-27    0          0          0
+  2026-05-04    0          0          0
+  2026-05-11    0          0          0
+  2026-05-18    0          0          0
+  2026-05-25    0          0          0
+  2026-06-01    1          1          1
+  2026-06-08    0          0          0
