@@ -42,12 +42,12 @@ var themes = []theme{
 var tiers = []string{"low", "medium", "high"}
 
 // Every card is width by 104.
-const width = 340
+const width = 380
 
 // Track geometry: three segments of width segW starting at trackX.
 const (
 	trackX = 108
-	segW   = 68
+	segW   = 82
 	segGap = 4
 )
 
@@ -79,12 +79,16 @@ func card(risk string, tier, step int, review bool, t theme) string {
 	text := func(x, y, size, weight int, fill, anchor, words string) {
 		fmt.Fprintf(&b, `<text x="%d" y="%d" fill="%s" %s font-size="%d" font-weight="%d" text-anchor="%s">%s</text>`, x, y, fill, font, size, weight, anchor, words)
 	}
-	text(trackX, 30, 20, 700, t.colours[risk], "start", strings.ToUpper(risk[:1])+risk[1:]+" merge risk")
+	// Whether a human must review comes first: it is what the reader acts on.
+	icon := fmt.Sprintf(`<path d="M-7 0 l5 5 l9 -11" fill="none" stroke="%s" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`, t.colours["low"])
 	label := "No human review needed"
 	if review {
+		icon = fmt.Sprintf(`<g fill="none" stroke="%s" stroke-width="2.6" stroke-linecap="round"><circle cx="0" cy="-4" r="4"/><path d="M-7 8 a7 7 0 0 1 14 0"/></g>`, t.fg)
 		label = "Human review required"
 	}
-	text(trackX, 48, 14, 500, t.fg, "start", label)
+	fmt.Fprintf(&b, `<g transform="translate(%d,21)">%s</g>`, trackX+8, icon)
+	text(trackX+24, 28, 18, 700, t.fg, "start", label)
+	text(trackX, 47, 14, 700, t.colours[risk], "start", strings.ToUpper(risk[:1])+risk[1:]+" merge risk")
 
 	for i, name := range tiers {
 		fill := t.border
