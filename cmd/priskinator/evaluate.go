@@ -44,7 +44,8 @@ the CI run and runner, or just "local" outside CI.
 Flags:
 `
 
-// now is the time recorded in evidence. Tests replace it.
+// now is the clock, for the time recorded in evidence and the period simulate
+// scores. Tests replace it.
 var now = time.Now
 
 // runEvaluate parses the evaluate flags, evaluates the change with the engine

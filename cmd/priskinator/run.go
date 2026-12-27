@@ -14,6 +14,7 @@ Commands:
   evaluate     Rate a change
   explain      Show why a change got its rating
   gate         Rate a pull request from CI
+  simulate     Score past pull requests from a local clone
   test-policy  Check the policy against example changes
   version      Print the version
 
@@ -22,8 +23,8 @@ Exit codes:
      test-policy, every fixture passed; for gate, there may be no pull request
      to evaluate
   1  evaluation failed, and any verdict printed is an evaluation error; a
-     fixture failed or could not run; or the verdict or its evidence could
-     not be written
+     fixture failed or could not run; for simulate, nothing could be scored;
+     or the verdict or its evidence could not be written
   2  usage error
 `
 
@@ -40,6 +41,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runExplain(args[1:], stdout, stderr)
 	case "gate":
 		return runGate(args[1:], stdout, stderr)
+	case "simulate":
+		return runSimulate(args[1:], stdout, stderr)
 	case "test-policy":
 		return runTestPolicy(args[1:], stdout, stderr)
 	case "version":
