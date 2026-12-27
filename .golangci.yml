@@ -131,8 +131,9 @@ linters:
               desc: the gate calls report, never the reverse (ADR 0022)
         # ADR 0022: cmd parses flags, wires packages together and picks exit
         # codes. Evaluation goes through internal/engine and output through
-        # internal/report, so the CLI and the gate can't drift apart. Tests may
-        # build verdicts directly.
+        # internal/report, so the CLI and the gate can't drift apart. It may
+        # hand the verdict to internal/evidence for storage (ADR 0030). Tests
+        # may build verdicts directly.
         cli:
           files:
             - "**/cmd/**"
@@ -154,8 +155,6 @@ linters:
               desc: cmd does not talk to GitHub; call internal/gate (ADR 0022)
             - pkg: github.com/zendern/priskinator/internal/ai
               desc: cmd does not call the AI layer; call internal/gate (ADR 0022)
-            - pkg: github.com/zendern/priskinator/internal/evidence
-              desc: cmd does not write evidence; call internal/gate (ADR 0022)
             - pkg: github.com/zendern/priskinator/internal/broker
               desc: cmd does not get tokens; call internal/gate (ADR 0022)
             - pkg: github.com/zendern/priskinator/internal/fetch
