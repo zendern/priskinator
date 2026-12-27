@@ -1,0 +1,6 @@
+name: a one-line migration is at least medium
+change:
+  files:
+    - {path: db/migrations/0042_drop_column.sql, status: added, added: 1}
+expect:
+  risk: medium

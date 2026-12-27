@@ -193,6 +193,15 @@ repos:
         files: (^|/)go\.(mod|sum)$
         pass_filenames: false
         priority: checks
+      # Builds the docs site, runs the policy tests its guide shows and checks
+      # its links. The decision records and spikes aren't on the site.
+      - id: docs-site
+        name: docs site
+        entry: mise run docs-build
+        language: system
+        files: ^(book\.toml|assets/site/.*|docs/(?!adr/|spikes/).*)$
+        pass_filenames: false
+        priority: checks
       # Every test suite, on push rather than on every commit. CI's prek run is
       # the pre-commit stage only, so CI's test job runs the same task.
       - id: all-tests
@@ -226,9 +235,10 @@ repos:
         priority: checks
         args: [--job=workflow-summary]
         # None is behind the gate: mutation is advisory, merged runs
-        # after, priskinator-signal only starts the gate, and image runs only
+        # after, priskinator-signal only starts the gate, docs publishes from
+        # main what the docs-site hook checked, and image runs only
         # when its files change and checks each image again before publishing.
-        exclude: ^\.github/workflows/(image|mutation|merged|priskinator-signal)\.yml$
+        exclude: ^\.github/workflows/(docs|image|mutation|merged|priskinator-signal)\.yml$
       - id: workflow-defaults
         priority: checks
         args: [--empty-permissions, --concurrency, --pr-types=ready_for_review]

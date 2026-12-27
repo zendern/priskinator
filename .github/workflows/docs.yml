@@ -1,0 +1,46 @@
+name: docs
+
+# Publishes the docs site to GitHub Pages when main changes it. Pull requests
+# are checked by ci: its checks job runs the docs-site hook, which builds the
+# site with the same mise task.
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/docs.yml
+      - assets/site/**
+      - book.toml
+      - docs/**
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  # One deployment at a time. A newer one waits, so none is cut off halfway.
+  group: docs
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: publish docs site
+    # A manual run from another branch must not replace the site.
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write # publishes the site
+      id-token: write # proves to Pages which workflow is publishing
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: zendern/gha-shared/setup@v4.0.0
+        with:
+          go-version-file: go.mod
+      - run: mise run docs-build
+      - uses: actions/upload-pages-artifact@v5.0.1
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5.0.1

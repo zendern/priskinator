@@ -1,0 +1,8 @@
+name: a small payments change still goes to the payments team
+change:
+  files:
+    - {path: payments/charge.go, added: 5}
+expect:
+  risk: high
+  triggers: [repo.payments]
+  reviewers: [payments]

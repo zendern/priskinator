@@ -1,0 +1,27 @@
+/* On top of mdBook's own styles. The logo follows the site's theme, which a
+   reader can change, not only the browser's color scheme. */
+.logo {
+  display: block;
+  margin: 0 auto;
+  width: 160px;
+  height: 160px;
+}
+
+.logo.dark,
+html:is(.navy, .coal, .ayu) .logo.light {
+  display: none;
+}
+
+html:is(.navy, .coal, .ayu) .logo.dark {
+  display: block;
+}
+
+/* Tables line up with the text instead of floating in the middle. */
+.content table {
+  margin-inline: 0;
+}
+
+.content table :is(th, td) {
+  padding-inline: 12px;
+  text-align: start;
+}

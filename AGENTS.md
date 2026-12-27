@@ -25,6 +25,7 @@ mise run fuzz                                       # fuzz the git diff parsers,
 mise run vuln                                       # govulncheck
 mise run licenses                                   # go-licenses against the allow list
 mise run build                                      # ./bin/priskinator
+mise run docs-build                                 # build and check the docs site; a new command or flag needs its page in docs/commands
 ```
 
 Hooks run through [prek](https://prek.j178.dev). Before a commit: file hygiene, secret scanning, golangci-lint, `go mod tidy`, govulncheck, go-licenses, shell checks, and arbitre plus the shared workflow hooks on `.github/`. On the message: Conventional Commits. Before a push: signed commits only, no pushes to `main`, and `mise run all-tests`. CI runs the pre-commit-stage hooks with `--all-files`, `mise run all-tests`, 30 seconds of fuzzing per parser target, and mutation testing on non-draft PRs that target `main` (skipped when every changed file is under `docs/` or is Markdown).
