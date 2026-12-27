@@ -227,10 +227,51 @@ func (r *repo) waitForGate(t *testing.T) {
 	t.Helper()
 	time.Sleep(20 * time.Second)
 	waitFor(t, "the gate runs to end", func() bool {
-		var list struct {
-			Runs []struct{ Status string } `json:"workflow_runs"`
-		}
-		r.call(t, http.MethodGet, "/actions/workflows/priskinator-gate.yml/runs?per_page=30", nil, &list)
-		return !slices.ContainsFunc(list.Runs, func(run struct{ Status string }) bool { return run.Status != "completed" })
+		return !slices.ContainsFunc(r.gateRuns(t), func(run gateRun) bool { return run.Status != "completed" })
 	})
+}
+
+// gateRun is a run of the gate's caller workflow.
+type gateRun struct {
+	ID        int64
+	Status    string
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// gateRuns returns the latest gate runs, for any pull request: GitHub doesn't
+// say which one a run is for.
+func (r *repo) gateRuns(t *testing.T) []gateRun {
+	t.Helper()
+	var list struct {
+		Runs []gateRun `json:"workflow_runs"`
+	}
+	r.call(t, http.MethodGet, "/actions/workflows/priskinator-gate.yml/runs?per_page=30", nil, &list)
+	return list.Runs
+}
+
+// scanGateLogs fails the test when the log of a gate run started after since
+// has text in it. It returns how many logs it read.
+func (r *repo) scanGateLogs(t *testing.T, since time.Time, text string) (logs int) {
+	t.Helper()
+	for _, run := range r.gateRuns(t) {
+		if run.CreatedAt.Before(since) {
+			continue
+		}
+		var list struct{ Jobs []struct{ ID int64 } }
+		r.call(t, http.MethodGet, fmt.Sprintf("/actions/runs/%d/jobs", run.ID), nil, &list)
+		for _, job := range list.Jobs {
+			status, body, err := r.request(http.MethodGet, fmt.Sprintf("/actions/jobs/%d/logs", job.ID), "", nil)
+			if status == http.StatusNotFound {
+				continue // cancelled or skipped before it started
+			}
+			if err != nil || status != http.StatusOK {
+				t.Fatalf("read the log of job %d: %d %v", job.ID, status, err)
+			}
+			logs++
+			if strings.Contains(string(body), text) {
+				t.Errorf("the log of gate run %d has %q in it", run.ID, text)
+			}
+		}
+	}
+	return logs
 }
