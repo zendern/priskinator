@@ -148,3 +148,35 @@ func TestMergedBetweenRejectsAnEmptyRange(t *testing.T) {
 		}
 	}
 }
+
+func TestPullCommits(t *testing.T) {
+	const commit = `{"commit":{"message":"x\n\nWhy","author":{"date":"2026-05-02T00:00:00Z"},"committer":{"date":"2026-05-03T00:00:00Z"}}}`
+	list := func(pages ...int) transport {
+		return func(r *http.Request) *http.Response {
+			if r.URL.Path != "/repos/zendern/priskinator/pulls/7/commits" || r.URL.Query().Get("per_page") != "100" {
+				t.Errorf("request %s", r.URL)
+			}
+			page := 1
+			if s := r.URL.Query().Get("page"); s != "" {
+				page = int(s[0] - '0')
+			}
+			body := "[" + strings.TrimSuffix(strings.Repeat(commit+",", pages[page-1]), ",") + "]"
+			if page == len(pages) {
+				return response(http.StatusOK, body)
+			}
+			return response(http.StatusOK, body, "Link", `<https://api.github.com/x?page=`+string(rune('1'+page))+`>; rel="next"`)
+		}
+	}
+	got, err := newClient(t, Options{}, list(100, 100, 49)).PullCommits(t.Context(), repo, 7)
+	if want := (Commit{Authored: at(t, "2026-05-02T00:00:00Z"), Message: "x\n\nWhy"}); err != nil || len(got) != 249 || got[248] != want {
+		t.Errorf("got %d commits, %v, want 249 like %+v", len(got), err, want)
+	}
+	// GitHub stops at 250, so there may be more.
+	if got, err = newClient(t, Options{}, list(100, 100, 50)).PullCommits(t.Context(), repo, 7); err != nil || got != nil {
+		t.Errorf("got %d commits, %v, want none", len(got), err)
+	}
+	broken := func(*http.Request) *http.Response { return response(http.StatusNotFound, `{"message":"Not Found"}`) }
+	if _, err := newClient(t, Options{}, broken).PullCommits(t.Context(), repo, 7); err == nil || !strings.Contains(err.Error(), "commits of pull request zendern/priskinator#7") {
+		t.Errorf("error = %v", err)
+	}
+}

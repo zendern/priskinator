@@ -20,33 +20,32 @@ var (
 // markReverted records on each pull request the first later commit that
 // reverted it. history is the whole branch, newest first. A revert that names
 // nothing recognisable is missed, and so is one done by hand.
-func markReverted(prs []calibration.PR, history []changeset.MainlineCommit) {
-	byCommit, byNumber := map[string]int{}, map[int]int{}
+func markReverted(prs []calibration.PR, history []changeset.MainlineCommit, owner owners) {
+	byNumber := map[int]int{}
 	for i, pr := range prs {
-		byCommit[pr.Commit] = i
 		byNumber[pr.Number] = i
 	}
 	merged := map[int]bool{}
 	for h := len(history) - 1; h >= 0; h-- {
 		c := history[h]
-		number, _ := pullNumber(c)
-		for _, i := range revertTargets(c, byCommit, byNumber) {
+		for _, i := range revertTargets(c, owner, byNumber) {
 			// Only what is already on the branch can be reverted.
 			if merged[i] && prs[i].RevertedBy == nil {
-				prs[i].RevertedBy = &calibration.Followup{Commit: c.SHA, Number: number, At: c.Committed}
+				prs[i].RevertedBy = &calibration.Followup{Commit: c.SHA, Number: owner.number(prs, c), At: c.Committed}
 			}
 		}
-		if i, ok := byCommit[c.SHA]; ok {
+		// A rebased pull request is on the branch from its last commit on.
+		if i, ok := owner[c.SHA]; ok && prs[i].Commit == c.SHA {
 			merged[i] = true
 		}
 	}
 }
 
 // revertTargets returns the indexes of the pull requests c says it reverts.
-func revertTargets(c changeset.MainlineCommit, byCommit map[string]int, byNumber map[int]int) []int {
+func revertTargets(c changeset.MainlineCommit, owner owners, byNumber map[int]int) []int {
 	var out []int
 	for _, m := range revertedCommit.FindAllStringSubmatch(c.Body, -1) {
-		if i, ok := byCommit[m[1]]; ok {
+		if i, ok := owner[m[1]]; ok {
 			out = append(out, i)
 		}
 	}

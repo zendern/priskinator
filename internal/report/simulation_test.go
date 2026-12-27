@@ -38,7 +38,7 @@ func simulation() calibration.Simulation {
 		// Two weeks and a half, from a Monday.
 		Since:   time.Date(2026, time.March, 2, 0, 0, 0, 0, time.UTC),
 		Until:   time.Date(2026, time.March, 19, 12, 0, 0, 0, time.UTC),
-		Skipped: 3, UntracedFixes: 4,
+		Skipped: 3, Missing: 2, UntracedFixes: 4,
 		PRs: []calibration.PR{
 			{Number: 1, Title: "=HYPERLINK(\"x\") (#1)", Commit: "aaa", MergedAt: at(2, 1), RevertedBy: &calibration.Followup{Commit: "ddd", Number: 9, At: at(12, 12)}, Verdict: verdict.Verdict{
 				Risk: "low", HumanReview: "optional", Evaluation: "ok", Score: scored(5, 0, "low", false),
@@ -65,7 +65,8 @@ func render(t *testing.T, f Format, s calibration.Simulation) string {
 func TestSimulationText(t *testing.T) {
 	const want = `period: 2026-03-02T00:00:00Z to 2026-03-19T12:00:00Z
 merged pull requests: 3
-commits skipped: 3 (they name no pull request)
+commits skipped: 3 (no known pull request)
+pull requests left out: 2 (merged to another branch, or their commits were not found)
 
 risk               PRs        later reverted  fixed in 30 days
   low                1   33%               1                 0
@@ -97,13 +98,13 @@ week of       PRs  triggered  high risk
 func TestSimulationTextLeavesOutEmptySections(t *testing.T) {
 	s := simulation()
 	s.PRs = s.PRs[:1]
-	s.UntracedFixes = 0
+	s.UntracedFixes, s.Missing = 0, 0
 	got := render(t, Human, s)
-	if strings.Contains(got, "\ntriggers ") || strings.Contains(got, "fail closed") || strings.Contains(got, "could not trace") {
+	if strings.Contains(got, "\ntriggers ") || strings.Contains(got, "fail closed") || strings.Contains(got, "could not trace") || strings.Contains(got, "left out") {
 		t.Errorf("no trigger fired and every verdict is complete, but got\n%s", got)
 	}
 	s.PRs = nil
-	if got := render(t, Human, s); !strings.HasSuffix(got, "merged pull requests: 0\ncommits skipped: 3 (they name no pull request)\n") {
+	if got := render(t, Human, s); !strings.HasSuffix(got, "merged pull requests: 0\ncommits skipped: 3 (no known pull request)\n") {
 		t.Errorf("with no pull requests, got\n%s", got)
 	}
 }
@@ -117,6 +118,7 @@ func TestSimulationJSON(t *testing.T) {
 		Schema       string
 		Since, Until string
 		Skipped      int             `json:"skipped_commits"`
+		Missing      int             `json:"missing_pull_requests"`
 		Summary      json.RawMessage `json:"summary"`
 		PullRequests []struct {
 			Number     int
@@ -128,7 +130,7 @@ func TestSimulationJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(raw), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.Schema != "priskinator.simulation/v0" || got.Since != "2026-03-02T00:00:00Z" || got.Until != "2026-03-19T12:00:00Z" || got.Skipped != 3 {
+	if got.Schema != "priskinator.simulation/v0" || got.Since != "2026-03-02T00:00:00Z" || got.Until != "2026-03-19T12:00:00Z" || got.Skipped != 3 || got.Missing != 2 {
 		t.Errorf("header = %+v", got)
 	}
 	var summary bytes.Buffer

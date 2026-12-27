@@ -19,6 +19,8 @@ type MainlineCommit struct {
 	// Committed is when the commit was made, which for a pull request merged
 	// on GitHub is when it was merged.
 	Committed time.Time
+	// Authored is when the change was first committed. A rebase keeps it.
+	Authored time.Time
 	// Subject is the first line of the message. Its author wrote it, so it is
 	// untrusted text.
 	Subject string
@@ -28,8 +30,8 @@ type MainlineCommit struct {
 
 // mainlineFormat ends each field with NUL, which no field can contain.
 const (
-	mainlineFormat = "%H%x00%P%x00%cI%x00%s%x00%b%x00"
-	mainlineFields = 5
+	mainlineFormat = "%H%x00%P%x00%cI%x00%aI%x00%s%x00%b%x00"
+	mainlineFields = 6
 )
 
 // Mainline returns the first-parent history of head, newest first. head must
@@ -60,9 +62,13 @@ func parseMainline(out []byte) ([]MainlineCommit, error) {
 		if err != nil {
 			return nil, fmt.Errorf("commit %s: %w", sha, err)
 		}
+		authored, err := time.Parse(time.RFC3339, fields[3])
+		if err != nil {
+			return nil, fmt.Errorf("commit %s: %w", sha, err)
+		}
 		parent, others, _ := strings.Cut(fields[1], " ")
 		commits = append(commits, MainlineCommit{
-			SHA: sha, Parent: parent, Merge: others != "", Committed: committed, Subject: fields[3], Body: fields[4],
+			SHA: sha, Parent: parent, Merge: others != "", Committed: committed, Authored: authored, Subject: fields[4], Body: fields[5],
 		})
 	}
 	if rest := strings.Join(fields, " "); rest != "\n" {

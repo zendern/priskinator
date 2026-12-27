@@ -44,7 +44,7 @@ type payload struct {
 // PullHead returns the head commit of a pull request in req's repository, as it
 // is now, so a person can name the pull request instead of the commit.
 func PullHead(ctx context.Context, req Request, number int) (string, error) {
-	repo, client, err := reader(req)
+	repo, client, err := reader(req, maxWait)
 	if err != nil {
 		return "", err
 	}
@@ -67,7 +67,7 @@ func Heads(ctx context.Context, req Request, ev Event) (heads []string, note str
 	if err := json.Unmarshal(ev.Payload, &p); err != nil {
 		return nil, "", fmt.Errorf("read the %s event: %w", ev.Name, err)
 	}
-	repo, client, err := reader(req)
+	repo, client, err := reader(req, maxWait)
 	if err != nil {
 		return nil, "", err
 	}

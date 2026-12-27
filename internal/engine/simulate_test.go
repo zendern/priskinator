@@ -197,7 +197,7 @@ func TestSimulateStoppedPartWay(t *testing.T) {
 
 func TestSimulateSkipsACommitWithNoParent(t *testing.T) {
 	sim := calibration.Simulation{Since: utc(1), Until: utc(30)}
-	requests := selectPRs(&sim, []changeset.MainlineCommit{{SHA: "a", Committed: utc(2), Subject: "shallow (#7)"}})
+	requests, _ := selectPRs(&sim, []changeset.MainlineCommit{{SHA: "a", Committed: utc(2), Subject: "shallow (#7)"}})
 	if len(requests) != 0 || len(sim.PRs) != 0 || sim.Skipped != 1 {
 		t.Errorf("got %d requests, %+v", len(requests), sim)
 	}

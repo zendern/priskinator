@@ -35,13 +35,13 @@ func TestMarkReverted(t *testing.T) {
 	} {
 		tc.commit.SHA, tc.commit.Committed = "later", utc(3)
 		prs := []calibration.PR{{Number: 1, Commit: sha}}
-		markReverted(prs, []changeset.MainlineCommit{tc.commit, target})
+		markReverted(prs, []changeset.MainlineCommit{tc.commit, target}, owners{sha: 0})
 		if got := prs[0].RevertedBy != nil; got != tc.want {
 			t.Errorf("%s: reverted = %v, want %v", name, got, tc.want)
 		}
 		// Nothing can revert a pull request before it is merged.
 		prs[0].RevertedBy = nil
-		markReverted(prs, []changeset.MainlineCommit{target, tc.commit})
+		markReverted(prs, []changeset.MainlineCommit{target, tc.commit}, owners{sha: 0})
 		if prs[0].RevertedBy != nil {
 			t.Errorf("%s: reverted by an earlier commit", name)
 		}
@@ -55,7 +55,7 @@ func TestMarkRevertedKeepsTheFirst(t *testing.T) {
 		{SHA: "d", Subject: `Revert "x (#1)"`, Committed: utc(4)},
 		{SHA: "b", Subject: "y (#5)"},
 		{SHA: "a", Subject: "x (#1)"},
-	})
+	}, owners{"a": 0, "b": 1})
 	if got, want := *prs[0].RevertedBy, (calibration.Followup{Commit: "d", At: utc(4)}); got != want {
 		t.Errorf("#1 reverted by %+v, want %+v", got, want)
 	}

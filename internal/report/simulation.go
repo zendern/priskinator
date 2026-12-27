@@ -50,7 +50,10 @@ func simulationText(s calibration.Simulation) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "period: %s to %s\n", s.Since.UTC().Format(time.RFC3339), s.Until.UTC().Format(time.RFC3339))
 	fmt.Fprintf(&b, "merged pull requests: %d\n", sum.PRs)
-	fmt.Fprintf(&b, "commits skipped: %d (they name no pull request)\n", s.Skipped)
+	fmt.Fprintf(&b, "commits skipped: %d (no known pull request)\n", s.Skipped)
+	if s.Missing > 0 {
+		fmt.Fprintf(&b, "pull requests left out: %d (merged to another branch, or their commits were not found)\n", s.Missing)
+	}
 	if sum.PRs == 0 {
 		return b.String()
 	}
@@ -100,6 +103,7 @@ type jsonSimulation struct {
 	Since         time.Time   `json:"since"`
 	Until         time.Time   `json:"until"`
 	Skipped       int         `json:"skipped_commits"`
+	Missing       int         `json:"missing_pull_requests"`
 	UntracedFixes int         `json:"untraced_fixes"`
 	Summary       jsonSummary `json:"summary"`
 	PullRequests  []jsonPR    `json:"pull_requests"`
@@ -149,7 +153,7 @@ func toFollowup(f *calibration.Followup) *jsonFollowup {
 func writeSimulationJSON(w io.Writer, s calibration.Simulation) error {
 	sum := calibration.Summarize(s)
 	out := jsonSimulation{
-		Schema: SimulationSchema, Since: s.Since.UTC(), Until: s.Until.UTC(), Skipped: s.Skipped, UntracedFixes: s.UntracedFixes,
+		Schema: SimulationSchema, Since: s.Since.UTC(), Until: s.Until.UTC(), Skipped: s.Skipped, Missing: s.Missing, UntracedFixes: s.UntracedFixes,
 		Summary: jsonSummary{
 			PullRequests: sum.PRs, Risks: map[string]int{}, Reverted: map[string]int{}, Fixed: map[string]int{}, HumanReview: sum.Review,
 			Triggered: sum.Triggered, Incomplete: sum.Incomplete, Triggers: counts(sum.Rules),

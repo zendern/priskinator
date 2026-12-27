@@ -20,9 +20,13 @@ type Simulation struct {
 	Since, Until time.Time
 	// PRs are in merge order, oldest first.
 	PRs []PR
-	// Skipped counts the commits in the period that were left out because they
-	// don't name a pull request, such as direct pushes and rebase merges.
+	// Skipped counts the commits in the period that were left out because no
+	// pull request is known for them, such as direct pushes. Without the
+	// forge's list of pull requests, that includes rebase merges.
 	Skipped int
+	// Missing counts the listed pull requests that were left out because their
+	// commits are not on the branch, or could not be told apart.
+	Missing int
 	// UntracedFixes counts the fixes whose earlier lines git could not trace,
 	// so a pull request they fixed may be missing its mark.
 	UntracedFixes int
@@ -33,7 +37,8 @@ type PR struct {
 	Number int
 	// Title is untrusted text.
 	Title string
-	// Commit is the squashed or merge commit on the branch.
+	// Commit is the squashed or merge commit on the branch, or the last of the
+	// rebased ones.
 	Commit   string
 	MergedAt time.Time
 	Verdict  verdict.Verdict

@@ -123,6 +123,36 @@ func (c *Client) MergedBetween(ctx context.Context, repo Repo, from, to time.Tim
 	return merged, nil
 }
 
+// maxPullCommits is the most commits GitHub lists for a pull request.
+const maxPullCommits = 250
+
+// Commit is one of a pull request's own commits.
+type Commit struct {
+	Authored time.Time
+	// Message is untrusted text.
+	Message string
+}
+
+// PullCommits returns a pull request's own commits, oldest first. GitHub lists
+// at most maxPullCommits, so it returns none for one that has that many.
+func (c *Client) PullCommits(ctx context.Context, repo Repo, number int) ([]Commit, error) {
+	var out []Commit
+	err := c.everyPage(ctx, func(page github.ListOptions) (*github.Response, bool, error) {
+		commits, resp, err := c.api.PullRequests.ListCommits(ctx, repo.Owner, repo.Name, number, &page)
+		for _, rc := range commits {
+			out = append(out, Commit{Authored: rc.GetCommit().GetAuthor().GetDate().Time, Message: rc.GetCommit().GetMessage()})
+		}
+		return resp, true, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("commits of pull request %s#%d: %w", repo, number, err)
+	}
+	if len(out) >= maxPullCommits {
+		return nil, nil
+	}
+	return out, nil
+}
+
 func pullRequest(p *github.PullRequest) PullRequest {
 	target := p.GetBase().GetRef()
 	if p.Stack != nil && p.Stack.Base != nil && p.Stack.Base.Ref != "" {

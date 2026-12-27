@@ -32,7 +32,7 @@ func RepositoryAt(url string) (string, error) {
 // Like Run, it covers only pull requests into the default branch, on their own
 // or through a stack; any other one is an error.
 func Pull(ctx context.Context, req Request, number int) (change engine.Request, cleanup func(), err error) {
-	repo, client, err := reader(req)
+	repo, client, err := reader(req, maxWait)
 	if err != nil {
 		return engine.Request{}, nil, err
 	}

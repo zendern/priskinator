@@ -25,6 +25,9 @@ type SimulateRequest struct {
 	Branch string
 	// Since is included and Until is not.
 	Since, Until time.Time
+	// Merged is the pull requests to score, as the forge lists them. Nil means
+	// those the commit subjects on the branch name.
+	Merged *MergedPulls
 	// PolicyPath is a repo policy file to score every pull request with. Empty
 	// means the policy each one's base commit had.
 	PolicyPath string
@@ -40,7 +43,8 @@ type SimulateRequest struct {
 // Simulate scores the pull requests merged to a branch in a period, as if
 // priskinator had rated each one when it merged (ADR 0032). It reads only the
 // clone. A pull request is a mainline commit whose subject names one, and its
-// change is that commit against its first parent.
+// change is that commit against its first parent. With req.Merged, the pull
+// requests come from there instead, and only their commits from the clone.
 //
 // A pull request that can't be evaluated gets a failed verdict, like any
 // other. Simulate itself fails only when nothing could be scored properly: an
@@ -68,8 +72,14 @@ func Simulate(ctx context.Context, req SimulateRequest) (calibration.Simulation,
 	if err != nil {
 		return sim, err
 	}
-	requests := selectPRs(&sim, history)
-	markReverted(sim.PRs, history)
+	var requests []Request
+	var owner owners
+	if req.Merged == nil {
+		requests, owner = selectPRs(&sim, history)
+	} else if requests, owner, err = selectMerged(ctx, &sim, history, *req.Merged); err != nil {
+		return sim, err
+	}
+	markReverted(sim.PRs, history, owner)
 	for i := range requests {
 		requests[i].Repo = req.Repo
 		requests[i].OrgPolicyPath = req.OrgPolicyPath
@@ -80,7 +90,7 @@ func Simulate(ctx context.Context, req SimulateRequest) (calibration.Simulation,
 		requests[i].Gitleaks = req.Gitleaks
 	}
 	parallel(len(requests), func(i int) { sim.PRs[i].Verdict = Evaluate(ctx, requests[i]) })
-	markFixed(ctx, req.Repo, &sim, history, gopts)
+	markFixed(ctx, req.Repo, &sim, history, owner, gopts)
 	if err := ctx.Err(); err != nil {
 		return sim, err
 	}
@@ -112,9 +122,11 @@ func simulatedPolicy(req SimulateRequest) ([]byte, error) {
 }
 
 // selectPRs adds the pull requests merged in sim's period to it, oldest
-// first, and returns the change to evaluate for each. history is newest first.
-func selectPRs(sim *calibration.Simulation, history []changeset.MainlineCommit) []Request {
+// first, and returns the change to evaluate for each and the commits they put on
+// the branch. history is newest first.
+func selectPRs(sim *calibration.Simulation, history []changeset.MainlineCommit) ([]Request, owners) {
 	var requests []Request
+	owner := owners{}
 	for i := len(history) - 1; i >= 0; i-- {
 		c := history[i]
 		if c.Committed.Before(sim.Since) || !c.Committed.Before(sim.Until) {
@@ -126,10 +138,11 @@ func selectPRs(sim *calibration.Simulation, history []changeset.MainlineCommit) 
 			sim.Skipped++
 			continue
 		}
+		owner[c.SHA] = len(sim.PRs)
 		sim.PRs = append(sim.PRs, calibration.PR{Number: number, Title: title(c), Commit: c.SHA, MergedAt: c.Committed})
 		requests = append(requests, Request{Base: c.Parent, Head: c.SHA})
 	}
-	return requests
+	return requests, owner
 }
 
 // GitHub ends a squashed commit's subject with the pull request's number, and

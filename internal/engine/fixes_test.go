@@ -162,7 +162,7 @@ func TestMarkFixedCountsWhatItCannotTrace(t *testing.T) {
 		h := append([]changeset.MainlineCommit(nil), history...)
 		tc.breakIt(h)
 		sim := calibration.Simulation{PRs: []calibration.PR{{Number: 1, Commit: first}}}
-		markFixed(context.Background(), r.Dir, &sim, h, changeset.Options{})
+		markFixed(context.Background(), r.Dir, &sim, h, owners{first: 0}, changeset.Options{})
 		if sim.UntracedFixes != tc.want || (sim.PRs[0].FixedBy != nil) != (tc.want == 0) {
 			t.Errorf("%s: %d untraced, fixed by %+v", name, sim.UntracedFixes, sim.PRs[0].FixedBy)
 		}
@@ -186,7 +186,7 @@ func TestMarkFixedLooksPastWhatItSkips(t *testing.T) {
 		{SHA: second, Parent: first, Subject: "fix: b (#2)", Committed: utc(2)},
 		{SHA: first, Parent: root, Subject: "feat: b (#1)", Committed: utc(1)},
 		{SHA: root, Committed: utc(1)},
-	}, changeset.Options{})
+	}, owners{first: 0}, changeset.Options{})
 	if by := fixedBy(sim.PRs[0]); by != 2 || sim.UntracedFixes != 1 {
 		t.Errorf("fixed by #%d with %d untraced, want #2 and 1", by, sim.UntracedFixes)
 	}
