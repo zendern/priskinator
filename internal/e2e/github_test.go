@@ -220,6 +220,23 @@ func (p *pull) waitForVerdicts(t *testing.T, n int) []check {
 	return got
 }
 
+// waitForLabel waits until want is the only risk label on the pull request. The
+// gate sets it a moment after it posts the check.
+func (p *pull) waitForLabel(t *testing.T, want string) {
+	t.Helper()
+	waitFor(t, fmt.Sprintf("the label %s alone on #%d", want, p.number), func() bool {
+		var labels []struct{ Name string }
+		p.repo.call(t, http.MethodGet, fmt.Sprintf("/issues/%d/labels", p.number), nil, &labels)
+		var risks []string
+		for _, l := range labels {
+			if strings.HasPrefix(l.Name, "priskinator/") {
+				risks = append(risks, l.Name)
+			}
+		}
+		return slices.Equal(risks, []string{want})
+	})
+}
+
 // waitForGate waits until no gate run is queued or running, so a check that
 // would have been posted is there. It pauses first, because a gate run starts
 // a moment after its signal ends.
