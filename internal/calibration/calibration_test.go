@@ -33,9 +33,10 @@ func TestSummarize(t *testing.T) {
 			pr(time.Date(2026, 3, 16, 8, 0, 0, 0, time.FixedZone("NZDT", 13*3600)), policy.RiskHigh, yes, verdict.EvaluationError, "G9.z"),
 		},
 	}
+	s.PRs[2].RevertedBy = &Followup{Commit: "abc"}
 	want := Summary{
 		PRs:    5,
-		Risks:  []Count{{"low", 1}, {"medium", 2}, {"high", 2}},
+		Risks:  []Level{{"low", 1, 0}, {"medium", 2, 1}, {"high", 2, 0}},
 		Review: 4, Triggered: 3, Incomplete: 2,
 		Rules: []Count{{"G9.z", 2}, {"G1.b", 1}, {"G2.a", 1}},
 		Weeks: []Week{
@@ -70,7 +71,7 @@ func TestWeeksStartOnMonday(t *testing.T) {
 
 func TestSummarizeNothing(t *testing.T) {
 	got := Summarize(Simulation{Since: day(2, 0), Until: day(3, 0)})
-	want := Summary{Risks: []Count{{"low", 0}, {"medium", 0}, {"high", 0}}, Weeks: []Week{{Start: day(2, 0)}}}
+	want := Summary{Risks: []Level{{Name: "low"}, {Name: "medium"}, {Name: "high"}}, Weeks: []Week{{Start: day(2, 0)}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}

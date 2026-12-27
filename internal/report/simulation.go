@@ -55,9 +55,9 @@ func simulationText(s calibration.Simulation) string {
 		return b.String()
 	}
 
-	b.WriteString("\nrisk\n")
+	b.WriteString("\nrisk               PRs        later reverted\n")
 	for _, r := range sum.Risks {
-		share(&b, r.Name, r.PRs, sum.PRs)
+		fmt.Fprintf(&b, "  %-14s %5d  %3.0f%%  %14d\n", r.Name, r.PRs, percent(r.PRs, sum.PRs), r.Reverted)
 	}
 	b.WriteString("\noutcome\n")
 	share(&b, "human review", sum.Review, sum.PRs)
@@ -83,8 +83,10 @@ func simulationText(s calibration.Simulation) string {
 }
 
 func share(b *strings.Builder, name string, n, of int) {
-	fmt.Fprintf(b, "  %-14s %5d  %3.0f%%\n", name, n, 100*float64(n)/float64(of))
+	fmt.Fprintf(b, "  %-14s %5d  %3.0f%%\n", name, n, percent(n, of))
 }
+
+func percent(n, of int) float64 { return 100 * float64(n) / float64(of) }
 
 // SimulationSchema is the "schema" field of a JSON simulation. It is version 0
 // because the format can still change without notice.
@@ -102,6 +104,7 @@ type jsonSimulation struct {
 type jsonSummary struct {
 	PullRequests int            `json:"pull_requests"`
 	Risks        map[string]int `json:"risks"`
+	Reverted     map[string]int `json:"reverted"`
 	HumanReview  int            `json:"human_review"`
 	Triggered    int            `json:"triggered"`
 	Incomplete   int            `json:"incomplete"`
@@ -117,10 +120,24 @@ type jsonWeek struct {
 }
 
 type jsonPR struct {
-	Number   int         `json:"number"`
-	Title    string      `json:"title"`
-	MergedAt time.Time   `json:"merged_at"`
-	Verdict  jsonVerdict `json:"verdict"`
+	Number     int           `json:"number"`
+	Title      string        `json:"title"`
+	MergedAt   time.Time     `json:"merged_at"`
+	RevertedBy *jsonFollowup `json:"reverted_by,omitempty"`
+	Verdict    jsonVerdict   `json:"verdict"`
+}
+
+type jsonFollowup struct {
+	Commit string    `json:"commit"`
+	Number int       `json:"number,omitempty"`
+	At     time.Time `json:"at"`
+}
+
+func toFollowup(f *calibration.Followup) *jsonFollowup {
+	if f == nil {
+		return nil
+	}
+	return &jsonFollowup{Commit: f.Commit, Number: f.Number, At: f.At.UTC()}
 }
 
 func writeSimulationJSON(w io.Writer, s calibration.Simulation) error {
@@ -128,10 +145,14 @@ func writeSimulationJSON(w io.Writer, s calibration.Simulation) error {
 	out := jsonSimulation{
 		Schema: SimulationSchema, Since: s.Since.UTC(), Until: s.Until.UTC(), Skipped: s.Skipped,
 		Summary: jsonSummary{
-			PullRequests: sum.PRs, Risks: counts(sum.Risks), HumanReview: sum.Review,
+			PullRequests: sum.PRs, Risks: map[string]int{}, Reverted: map[string]int{}, HumanReview: sum.Review,
 			Triggered: sum.Triggered, Incomplete: sum.Incomplete, Triggers: counts(sum.Rules),
 		},
 		PullRequests: []jsonPR{},
+	}
+	for _, r := range sum.Risks {
+		out.Summary.Risks[r.Name] = r.PRs
+		out.Summary.Reverted[r.Name] = r.Reverted
 	}
 	for _, week := range sum.Weeks {
 		out.Summary.Weeks = append(out.Summary.Weeks, jsonWeek{
@@ -140,7 +161,7 @@ func writeSimulationJSON(w io.Writer, s calibration.Simulation) error {
 	}
 	for _, pr := range s.PRs {
 		out.PullRequests = append(out.PullRequests, jsonPR{
-			Number: pr.Number, Title: pr.Title, MergedAt: pr.MergedAt.UTC(), Verdict: toJSON(withEmptyLists(pr.Verdict)),
+			Number: pr.Number, Title: pr.Title, MergedAt: pr.MergedAt.UTC(), RevertedBy: toFollowup(pr.RevertedBy), Verdict: toJSON(withEmptyLists(pr.Verdict)),
 		})
 	}
 	enc := json.NewEncoder(w)
@@ -165,7 +186,7 @@ func writeSimulationCSV(w io.Writer, s calibration.Simulation) error {
 	header := []string{"number", "merged_at", "commit", "risk", "human_review", "evaluation", "points", "tier"}
 	header = append(header, factors...)
 	// Write's errors are kept and returned by Error below.
-	_ = out.Write(append(header, "triggers", "title"))
+	_ = out.Write(append(header, "triggers", "reverted_by", "title"))
 	for _, pr := range s.PRs {
 		v := pr.Verdict
 		row := []string{
@@ -186,7 +207,7 @@ func writeSimulationCSV(w io.Writer, s calibration.Simulation) error {
 		for _, name := range factors {
 			row = append(row, points[name])
 		}
-		_ = out.Write(append(row, strings.Join(v.Triggers, " "), plainCell(pr.Title)))
+		_ = out.Write(append(row, strings.Join(v.Triggers, " "), followupCell(pr.RevertedBy), plainCell(pr.Title)))
 	}
 	out.Flush()
 	return out.Error()
@@ -207,6 +228,18 @@ func factorNames(s calibration.Simulation) []string {
 		}
 	}
 	return names
+}
+
+// followupCell names a follow-up by its pull request, or its commit when it has
+// none.
+func followupCell(f *calibration.Followup) string {
+	if f == nil {
+		return ""
+	}
+	if f.Number != 0 {
+		return "#" + strconv.Itoa(f.Number)
+	}
+	return f.Commit
 }
 
 // plainCell keeps a spreadsheet from running untrusted text as a formula, by
