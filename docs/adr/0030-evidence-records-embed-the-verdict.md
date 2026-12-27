@@ -38,6 +38,15 @@ Replacement for ADR 0009's evaluation record example:
   "repo": "org/repo",
   "change_id": "123",
   "evaluated_at": "2026-12-24T00:00:00Z",
+  "run": {
+    "platform": "github-actions",
+    "url": "https://github.com/org/repo/actions/runs/123456",
+    "attempt": 1,
+    "workflow": "org/repo/.github/workflows/gate.yml@refs/heads/main",
+    "workflow_sha": "…",
+    "runner": "GitHub Actions 12",
+    "runner_environment": "github-hosted"
+  },
   "image_digest": "sha256:…",
   "policy_source": "org/priskinator-policy@<sha>",
   "diff_sha256": "…",
@@ -50,6 +59,9 @@ Replacement for ADR 0009's evaluation record example:
 - `host` is the git host's name, such as `github.com`, `gitlab.com` or a self-hosted name. `org/repo` can exist on two hosts, so a repository is the host and the path together. The merge record has it too.
 - The merge record names an account by the host's permanent ID, with its current name beside it for reading: a login can be renamed and reused, and Bitbucket Cloud no longer identifies accounts by username. `merge_method` is the host's own word, because hosts differ, and is missing when the host doesn't say. An author whose host doesn't mark bots has type `unknown` and is recorded as `responsible_user: unverified` (ADR 0015).
 - `change_id` is the host's own ID for the pull request, merge request or change. It is a string because not every host uses numbers: AWS CodeCommit's API types it as a string, and Gerrit has a text Change-Id.
+- `run` says where the evaluation ran, so an auditor can go from a record to the job and compare it with the store's access log. It is read from the variables GitHub Actions sets, the only supported platform. A run on any other CI platform is recorded as `unknown`. It is self-reported: the access log stays the proof (ADR 0009).
+- `run.runner` is the platform's name for the runner, not the operating system's host name, which in a container is only the container's. A run outside CI is recorded as `local` and nothing else: a developer's machine name proves nothing and may name a person, in a record nobody can delete. A store of real evidence must refuse a `local` or `unknown` record (#48); the filesystem sink takes one, for testing.
+- The merge record has no `run`. Its facts come from the git host, where they can be checked again, and `evaluation_id` leads to the evaluation's run. #49 can add one if its collector needs it.
 - `change_id`, `image_digest` and `policy_source` are left out when there is none, as in a local run.
 - Every evaluation gets a record, including one that failed.
 - The AI fields wait for the AI pass (#55), which must also record the deterministic result separately, and `waivers_applied` waits for waivers (#50). Until then a record says nothing about either, rather than claiming a value nobody computed.

@@ -12,7 +12,7 @@
       "const": "priskinator.evidence.merge/v1"
     },
     "host": {
-      "description": "The git host's name in lower case, without a port: github.com, gitlab.com or a self-hosted name.",
+      "description": "The git host's name in lower case, without a port, such as github.com or a self-hosted name.",
       "type": "string",
       "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$"
     },

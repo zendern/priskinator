@@ -29,6 +29,10 @@ func stored(t *testing.T, dir, repo string) (name string, data []byte) {
 func TestEvaluateStoresEvidence(t *testing.T) {
 	now = func() time.Time { return time.Date(2026, 12, 24, 1, 2, 3, 0, time.UTC) }
 	t.Cleanup(func() { now = time.Now })
+	// Hide the CI job the tests may run in.
+	for _, name := range []string{"CI", "GITHUB_ACTIONS", "TF_BUILD", "CODEBUILD_BUILD_ID", "JENKINS_URL"} {
+		t.Setenv(name, "")
+	}
 	r := testgit.New(t)
 	r.Git("remote", "add", "origin", "git@gitlab.com:acme/app.git")
 	r.Write("a.md", "one\n")
@@ -55,6 +59,7 @@ func TestEvaluateStoresEvidence(t *testing.T) {
 				}
 				var rec struct {
 					ChangeID string `json:"change_id"`
+					Run      map[string]any
 					Verdict  json.RawMessage
 				}
 				if err := json.Unmarshal(data, &rec); err != nil {
@@ -67,8 +72,8 @@ func TestEvaluateStoresEvidence(t *testing.T) {
 				if err := json.Compact(&recorded, rec.Verdict); err != nil {
 					t.Fatal(err)
 				}
-				if rec.ChangeID != "12" || recorded.String() != printed.String() {
-					t.Errorf("record = %s\nwant change 12 and the printed verdict %s", data, stdout)
+				if rec.ChangeID != "12" || len(rec.Run) != 1 || rec.Run["platform"] != "local" || recorded.String() != printed.String() {
+					t.Errorf("record = %s\nwant change 12, a local run and the printed verdict %s", data, stdout)
 				}
 			}
 		})

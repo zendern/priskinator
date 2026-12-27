@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"strconv"
 	"time"
 
@@ -37,7 +38,8 @@ With --evidence-dir, it also stores an evidence record of the evaluation, failed
 ones included, under that directory. The record names the git host and the
 repository, as in the clone's origin remote. With --pr it names that pull
 request instead. One that can't be looked up or downloaded is an error with no
-verdict, so it leaves no record.
+verdict, so it leaves no record. The record also says where the evaluation ran:
+the CI run and runner, or just "local" outside CI.
 
 Flags:
 `
@@ -78,7 +80,7 @@ func runEvaluate(args []string, stdout, stderr io.Writer) int {
 		return exitError
 	}
 	defer cleanup()
-	record.At = now()
+	record.At, record.Run = now(), evidence.DetectRun(os.Getenv)
 	v := engine.Evaluate(ctx, req)
 	c.announce(stderr, v.Inputs.Base, v.Inputs.MergeBase, v.Inputs.Head)
 	if err := report.Write(stdout, f, v); err != nil {
