@@ -8,7 +8,7 @@ claim_pattern:
   repository_owner: zendern
   ref: refs/heads/main
   event_name: (workflow_run|issue_comment|push)
-  job_workflow_ref: zendern/priskinator/\.github/workflows/gate\.yml@a29b3ec5abc12cbf14ab8d48804f7b98375be088
+  job_workflow_ref: zendern/priskinator/\.github/workflows/gate\.yml@c41e2e83f5e2065557daaf209d9da96e70a622ef
 permissions:
   checks: write
   # Advisory and enforcing mode also label the pull request, ask teams for a
