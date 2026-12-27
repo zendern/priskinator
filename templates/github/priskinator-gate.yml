@@ -35,6 +35,6 @@ jobs:
       id-token: write # proves to the token broker which workflow is asking
       contents: read
       pull-requests: read
-    uses: zendern/priskinator/.github/workflows/gate.yml@a29b3ec5abc12cbf14ab8d48804f7b98375be088
+    uses: zendern/priskinator/.github/workflows/gate.yml@c41e2e83f5e2065557daaf209d9da96e70a622ef
     with:
       mode: shadow
