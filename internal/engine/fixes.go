@@ -28,11 +28,7 @@ func isFix(title string) bool { return fixTitle.MatchString(title) && !revertTit
 // the SZZ approach from defect research (ADR 0013). It is a guess: a fix can
 // touch a line that was not at fault, and a fix that only adds lines is missed.
 // It counts in sim.UntracedFixes the fixes git could not trace.
-func markFixed(ctx context.Context, repo string, sim *calibration.Simulation, history []changeset.MainlineCommit, gopts changeset.Options) {
-	byCommit := map[string]int{}
-	for i, pr := range sim.PRs {
-		byCommit[pr.Commit] = i
-	}
+func markFixed(ctx context.Context, repo string, sim *calibration.Simulation, history []changeset.MainlineCommit, owner owners, gopts changeset.Options) {
 	var fixes []fix
 	for i, c := range history {
 		if c.Parent == "" || !isFix(title(c)) {
@@ -48,7 +44,7 @@ func markFixed(ctx context.Context, repo string, sim *calibration.Simulation, hi
 			if earlier.Committed.Before(start) {
 				break
 			}
-			_, ok := byCommit[earlier.SHA]
+			_, ok := owner[earlier.SHA]
 			scored = scored || ok
 		}
 		if scored {
@@ -63,9 +59,11 @@ func markFixed(ctx context.Context, repo string, sim *calibration.Simulation, hi
 			sim.UntracedFixes++
 			continue
 		}
-		number, _ := pullNumber(f.commit)
+		number := owner.number(sim.PRs, f.commit)
 		for _, sha := range f.blamed {
-			if i, ok := byCommit[sha]; ok && sha != f.since {
+			i, ok := owner[sha]
+			// A rebased pull request can fix its own earlier commits.
+			if ok && sha != f.since && number != sim.PRs[i].Number {
 				sim.PRs[i].FixedBy = &calibration.Followup{Commit: f.commit.SHA, Number: number, At: f.commit.Committed}
 			}
 		}

@@ -111,7 +111,7 @@ func Run(ctx context.Context, w io.Writer, req Request) (Result, error) {
 	if !commitID.MatchString(req.HeadSHA) {
 		return Result{}, fmt.Errorf("head %q is not a full commit ID", req.HeadSHA)
 	}
-	repo, client, err := reader(req)
+	repo, client, err := reader(req, maxWait)
 	if err != nil {
 		return Result{}, err
 	}
@@ -191,14 +191,15 @@ func settle(ctx context.Context, client *github.Client, repo github.Repo, req Re
 	return failed(err, v.Inputs), now, false
 }
 
-// reader returns req's repository and the client the gate reads it with.
-func reader(req Request) (github.Repo, *github.Client, error) {
+// reader returns req's repository and a client that reads it, and that waits up
+// to wait for a rate limit.
+func reader(req Request, wait time.Duration) (github.Repo, *github.Client, error) {
 	repo, err := github.ParseRepo(req.Repository)
 	if err != nil {
 		return github.Repo{}, nil, err
 	}
 	client, err := github.New(github.Options{
-		Token: github.TokenFromEnv(req.Getenv), MaxWait: maxWait, Transport: req.Transport,
+		Token: github.TokenFromEnv(req.Getenv), MaxWait: wait, Transport: req.Transport,
 	})
 	return repo, client, err
 }

@@ -89,12 +89,9 @@ func (c *change) resolve(ctx context.Context) (req engine.Request, cleanup func(
 // pull is resolve for a pull request.
 func (c *change) pull(ctx context.Context) (engine.Request, func(), error) {
 	if c.repository == "" {
-		url, err := engine.Origin(ctx, c.Repo)
-		if err == nil {
-			c.repository, err = gate.RepositoryAt(url)
-		}
-		if err != nil {
-			return engine.Request{}, nil, fmt.Errorf("name the repository with --repository: %w", err)
+		var err error
+		if c.repository, err = originRepository(ctx, c.Repo); err != nil {
+			return engine.Request{}, nil, err
 		}
 	}
 	c.label = fmt.Sprintf("%s#%d", c.repository, c.pr)
@@ -102,6 +99,19 @@ func (c *change) pull(ctx context.Context) (engine.Request, func(), error) {
 		Repository: c.repository, Dir: c.Repo, Fetch: c.fetch, OrgPolicyPath: c.OrgPolicyPath,
 		AstGrep: c.AstGrep, Gitleaks: c.Gitleaks, ToolVersion: c.ToolVersion, Getenv: os.Getenv,
 	}, c.pr)
+}
+
+// originRepository returns the GitHub repository that the clone in dir came from.
+func originRepository(ctx context.Context, dir string) (string, error) {
+	url, err := engine.Origin(ctx, dir)
+	if err != nil {
+		return "", fmt.Errorf("name the repository with --repository: %w", err)
+	}
+	repository, err := gate.RepositoryAt(url)
+	if err != nil {
+		return "", fmt.Errorf("name the repository with --repository: %w", err)
+	}
+	return repository, nil
 }
 
 // announce says which commits were compared, when the flags didn't. A failed
