@@ -12,6 +12,7 @@ const usage = `usage: priskinator <command>
 
 Commands:
   evaluate     Rate a change
+  explain      Show why a change got its rating
   gate         Rate a pull request from CI
   test-policy  Check the policy against example changes
   version      Print the version
@@ -35,6 +36,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "evaluate":
 		return runEvaluate(args[1:], stdout, stderr)
+	case "explain":
+		return runExplain(args[1:], stdout, stderr)
 	case "gate":
 		return runGate(args[1:], stdout, stderr)
 	case "test-policy":
