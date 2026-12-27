@@ -1,0 +1,77 @@
+# yaml-language-server: $schema=https://goreleaser.com/static/schema.json
+#
+# What a release holds (ADR 0042): one archive per platform, an SBOM for each,
+# checksums, and notes from the commits since the last tag. The release workflow
+# runs this for a tag; `mise run release-snapshot` builds the same files locally.
+version: 2
+
+project_name: priskinator
+
+builds:
+  - main: ./cmd/priskinator
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    env: [CGO_ENABLED=0]
+    # With the commit's own time and no local paths, the same commit and Go
+    # version give the same binary and the same archive.
+    flags: [-trimpath]
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    ldflags: ["-s -w -X main.version={{ if .IsSnapshot }}{{ .Version }}{{ else }}{{ .Tag }}{{ end }}"]
+
+archives:
+  - name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    builds_info:
+      mtime: "{{ .CommitDate }}"
+    files:
+      - src: LICENSE
+        info:
+          mtime: "{{ .CommitDate }}"
+
+# What each archive contains, as SPDX JSON.
+sboms:
+  - artifacts: archive
+    documents: ["{{ .ArtifactName }}.sbom.json"]
+
+checksum:
+  name_template: checksums.txt
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-snapshot.{{ .ShortCommit }}"
+
+# Pull requests are squashed, so each commit is one Conventional Commit title
+# ending in its pull request number, which GitHub turns into a link.
+changelog:
+  use: git
+  sort: asc
+  format: "{{ .Message }}"
+  filters:
+    exclude:
+      - '^(build|chore|ci|docs|refactor|style|test)(\([^)]*\))?:'
+      - '^Merge '
+  groups:
+    - title: Breaking changes
+      regexp: '^[a-z]+(\([^)]*\))?!:'
+      order: 0
+    - title: Features
+      regexp: '^feat(\([^)]*\))?:'
+      order: 1
+    - title: Fixes
+      regexp: '^fix(\([^)]*\))?:'
+      order: 2
+    - title: Other changes
+      order: 3
+
+release:
+  # The workflow publishes the draft once every file's provenance verifies.
+  draft: true
+  replace_existing_draft: true
+  prerelease: auto
+  footer: |
+    ## Verify a download
+
+    ```sh
+    gh attestation verify FILE --repo zendern/priskinator --signer-workflow zendern/priskinator/.github/workflows/release.yml --source-ref refs/tags/{{ .Tag }}
+    ```
+
+    To run the gate at this version, name commit `{{ .FullCommit }}` in your caller workflow and trust policy. See [Upgrade](https://github.com/zendern/priskinator/blob/{{ .Tag }}/docs/setup.md#upgrade).

@@ -1,0 +1,84 @@
+name: release
+
+# Publishes a release when a version tag is pushed (ADR 0042). The files stay in
+# a draft until the provenance of every one verifies, so nobody can download an
+# unsigned build. A pull request that changes how a release is built gets a
+# trial build that publishes nothing. docs/releasing.md has the steps.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - .goreleaser.yaml
+      - .github/workflows/release.yml
+      - .github/workflows/actions.lock
+      - mise.lock
+      - mise.toml
+      - go.mod
+
+permissions: {}
+
+concurrency:
+  # A new push replaces a pull request's trial build. A release is never cancelled.
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  snapshot:
+    name: trial build
+    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: zendern/gha-shared/setup@v4.0.0
+        with:
+          fetch-depth: "0"
+          go-version-file: go.mod
+      - run: mise run release-snapshot
+
+  publish:
+    name: publish release
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: write # creates the release and uploads its files
+      id-token: write # signs the provenance as this workflow
+      attestations: write # stores the provenance on the repository
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+      MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
+      # The tasks need only the tools installed below and the runner's gh.
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          # The notes and the readiness check need the history.
+          fetch-depth: "0"
+      # No cache: a release uses only what mise.lock and go.sum check.
+      - uses: jdx/mise-action@v5.6.1
+        with:
+          version: 2026.12.9
+          install_args: go aqua:goreleaser/goreleaser aqua:anchore/syft
+          cache: false
+      - run: mise run release-check "$TAG"
+      - name: Build the files and a draft release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: mise run release-build
+      # The binaries too, so one that was unpacked or installed can be checked.
+      - uses: actions/attest@v4.2.2
+        with:
+          subject-path: |
+            dist/*.tar.gz
+            dist/*.sbom.json
+            dist/checksums.txt
+            dist/priskinator_*/priskinator
+      - name: Verify the provenance of what the draft holds
+        run: mise run release-verify "$TAG"
+      - run: mise run release-publish "$TAG"
