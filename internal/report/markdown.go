@@ -17,7 +17,7 @@ var cardRisks = map[policy.Risk]bool{policy.RiskLow: true, policy.RiskMedium: tr
 // priskinator's own public repo, so every repo's comment can show them without
 // hosting or uploading anything. scripts/verdict-cards.go writes them; the
 // version folder keeps old comments pointing at the card they were posted with.
-const cardsURL = "https://raw.githubusercontent.com/zendern/priskinator/%s/assets/verdict/v1/"
+const cardsURL = "https://raw.githubusercontent.com/zendern/priskinator/%s/assets/verdict/v2/"
 
 // docsURL explains how to read a verdict, at the ref sourceRef picks.
 const docsURL = "https://github.com/zendern/priskinator/blob/%s/docs/verdict.md"
