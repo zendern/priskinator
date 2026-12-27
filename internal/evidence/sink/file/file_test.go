@@ -1,4 +1,4 @@
-package evidence
+package file
 
 import (
 	"context"
@@ -9,18 +9,21 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/zendern/priskinator/internal/evidence"
+	"github.com/zendern/priskinator/internal/evidence/sink"
 )
 
 func TestDirPut(t *testing.T) {
 	dir := t.TempDir()
-	r := mustEvaluation(t, fullEvaluation())
-	var sink Sink = Dir(dir)
+	r := evidence.Record{Key: "github.com/acme/.github/evaluations/1.json", Data: []byte("record")}
+	var s sink.Sink = Dir(dir)
 	// The second Put is a retry of a record that was already stored.
 	for range 2 {
-		if err := sink.Put(context.Background(), r); err != nil {
+		if err := s.Put(context.Background(), r); err != nil {
 			t.Fatal(err)
 		}
-		got, err := os.ReadFile(filepath.Join(dir, "github.com", "acme", ".github", "evaluations", r.ID+".json"))
+		got, err := os.ReadFile(filepath.Join(dir, "github.com", "acme", ".github", "evaluations", "1.json"))
 		if err != nil || string(got) != string(r.Data) {
 			t.Errorf("stored %q, %v; want the record", got, err)
 		}
@@ -29,13 +32,13 @@ func TestDirPut(t *testing.T) {
 
 func TestDirPutNeverOverwrites(t *testing.T) {
 	dir := t.TempDir()
-	r := Record{Key: "a/b/evaluations/1.json", Data: []byte("first")}
+	r := evidence.Record{Key: "a/b/evaluations/1.json", Data: []byte("first")}
 	if err := Dir(dir).Put(context.Background(), r); err != nil {
 		t.Fatal(err)
 	}
 	r.Data = []byte("second")
 	err := Dir(dir).Put(context.Background(), r)
-	if !errors.Is(err, ErrConflict) || !strings.Contains(err.Error(), r.Key) {
+	if !errors.Is(err, sink.ErrConflict) || !strings.Contains(err.Error(), r.Key) {
 		t.Errorf("Put = %v, want ErrConflict naming the key", err)
 	}
 	if got, _ := os.ReadFile(filepath.Join(dir, r.Key)); string(got) != "first" {
@@ -75,7 +78,7 @@ func TestDirPutErrors(t *testing.T) {
 		"symlink leaves root": {ctx, dir, "link/1.json"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if err := Dir(tt.dir).Put(tt.ctx, Record{Key: tt.key, Data: []byte("x")}); err == nil {
+			if err := Dir(tt.dir).Put(tt.ctx, evidence.Record{Key: tt.key, Data: []byte("x")}); err == nil {
 				t.Error("Put succeeded")
 			}
 		})
@@ -116,7 +119,7 @@ func TestDirPutRemovesPartialRecords(t *testing.T) {
 				return broken, err
 			}
 			dir := t.TempDir()
-			r := Record{Key: "a/b/1.json", Data: []byte("record")}
+			r := evidence.Record{Key: "a/b/1.json", Data: []byte("record")}
 			if err := Dir(dir).Put(context.Background(), r); !errors.Is(err, full) {
 				t.Errorf("Put = %v, want %v", err, full)
 			}

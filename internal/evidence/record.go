@@ -12,7 +12,7 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
-// Record is one encoded evidence record, ready for a Sink.
+// Record is one encoded evidence record, ready for a sink.
 type Record struct {
 	// ID names the record: its time, then the hex SHA-256 of Data. IDs sort by
 	// time, and the hash shows whether a stored record was altered.
