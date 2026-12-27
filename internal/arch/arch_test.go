@@ -25,7 +25,7 @@ const module = "github.com/zendern/priskinator/"
 // table fails the test, so a new package must be placed in a layer, and
 // widening an entry needs the ADR that allows it.
 var allowed = map[string][]string{
-	"cmd/priskinator": {"internal/engine", "internal/evidence", "internal/gate", "internal/report"},
+	"cmd/priskinator": {"internal/engine", "internal/evidence", "internal/evidence/sink", "internal/evidence/sink/file", "internal/gate", "internal/report"},
 
 	// The gate connects the engine and report to the adapters (ADR 0022).
 	"internal/gate": {"internal/broker", "internal/engine", "internal/fetch", "internal/forge/github", "internal/report", "internal/verdict"},
@@ -41,11 +41,13 @@ var allowed = map[string][]string{
 	"internal/policy":    {},
 
 	// Adapters take the core's types as data (ADR 0011).
-	"internal/ai":           {"internal/changeset", "internal/policy"},
-	"internal/broker":       {},
-	"internal/evidence":     {"internal/policy", "internal/report", "internal/verdict"},
-	"internal/fetch":        {},
-	"internal/forge/github": {"internal/changeset", "internal/policy", "internal/report", "internal/verdict"},
+	"internal/ai":                 {"internal/changeset", "internal/policy"},
+	"internal/broker":             {},
+	"internal/evidence":           {"internal/policy", "internal/report", "internal/verdict"},
+	"internal/evidence/sink":      {"internal/evidence"},
+	"internal/evidence/sink/file": {"internal/evidence", "internal/evidence/sink"},
+	"internal/fetch":              {},
+	"internal/forge/github":       {"internal/changeset", "internal/policy", "internal/report", "internal/verdict"},
 
 	// Fixtures, the test helpers and this package. internal/testgit and
 	// internal/fixture/fixturetest are imported only by tests, so no entry lists

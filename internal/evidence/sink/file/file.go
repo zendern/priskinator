@@ -1,4 +1,5 @@
-package evidence
+// Package file stores evidence records as files in a local directory.
+package file
 
 import (
 	"bytes"
@@ -9,21 +10,13 @@ import (
 	"io/fs"
 	"os"
 	"path"
+
+	"github.com/zendern/priskinator/internal/evidence"
+	"github.com/zendern/priskinator/internal/evidence/sink"
 )
 
-// Sink stores evidence records and never replaces one. Put succeeds when the
-// same record is already stored, so a caller can retry, and fails when
-// something else is stored under its key.
-type Sink interface {
-	Put(ctx context.Context, r Record) error
-}
-
-// ErrConflict is returned when a different record is already stored under the
-// same key.
-var ErrConflict = errors.New("a different record is already stored")
-
-// Dir is a Sink that writes each record to a file under a directory, for local
-// use and tests. It is not tamper-evident: anyone who can write to the
+// Dir is a sink.Sink that writes each record to a file under a directory, for
+// local use and tests. It is not tamper-evident: anyone who can write to the
 // directory can change it. The directory must exist.
 type Dir string
 
@@ -35,7 +28,7 @@ var create = func(root *os.Root, name string) (io.WriteCloser, error) {
 
 // Put writes r to its key under the directory. os.Root keeps a key or a
 // symlink from reaching outside it.
-func (d Dir) Put(ctx context.Context, r Record) error {
+func (d Dir) Put(ctx context.Context, r evidence.Record) error {
 	err := d.put(ctx, r)
 	if err != nil {
 		return fmt.Errorf("store evidence %s: %w", r.Key, err)
@@ -43,7 +36,7 @@ func (d Dir) Put(ctx context.Context, r Record) error {
 	return nil
 }
 
-func (d Dir) put(ctx context.Context, r Record) error {
+func (d Dir) put(ctx context.Context, r evidence.Record) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -71,13 +64,13 @@ func (d Dir) put(ctx context.Context, r Record) error {
 }
 
 // sameContent returns nil when the file at r's key already holds r.
-func sameContent(root *os.Root, r Record) error {
+func sameContent(root *os.Root, r evidence.Record) error {
 	have, err := root.ReadFile(r.Key)
 	if err != nil {
 		return err
 	}
 	if !bytes.Equal(have, r.Data) {
-		return ErrConflict
+		return sink.ErrConflict
 	}
 	return nil
 }

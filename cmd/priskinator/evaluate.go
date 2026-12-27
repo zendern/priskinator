@@ -10,6 +10,8 @@ import (
 
 	"github.com/zendern/priskinator/internal/engine"
 	"github.com/zendern/priskinator/internal/evidence"
+	"github.com/zendern/priskinator/internal/evidence/sink"
+	"github.com/zendern/priskinator/internal/evidence/sink/file"
 	"github.com/zendern/priskinator/internal/gate"
 	"github.com/zendern/priskinator/internal/report"
 )
@@ -85,7 +87,7 @@ func runEvaluate(args []string, stdout, stderr io.Writer) int {
 	}
 	if evidenceDir != "" {
 		record.Verdict = v
-		if err := storeEvidence(ctx, evidence.Dir(evidenceDir), c, record); err != nil {
+		if err := storeEvidence(ctx, file.Dir(evidenceDir), c, record); err != nil {
 			_, _ = fmt.Fprintf(stderr, "evaluate: %v\n", err)
 			return exitError
 		}
@@ -96,8 +98,8 @@ func runEvaluate(args []string, stdout, stderr io.Writer) int {
 	return exitOK
 }
 
-// storeEvidence records e, the evaluation of c, in sink.
-func storeEvidence(ctx context.Context, sink evidence.Sink, c change, e evidence.Evaluation) error {
+// storeEvidence records e, the evaluation of c, in s.
+func storeEvidence(ctx context.Context, s sink.Sink, c change, e evidence.Evaluation) error {
 	if c.pr != 0 {
 		e.Host, e.Repo, e.ChangeID = gate.Host, c.repository, strconv.Itoa(c.pr)
 	} else {
@@ -113,5 +115,5 @@ func storeEvidence(ctx context.Context, sink evidence.Sink, c change, e evidence
 	if err != nil {
 		return err
 	}
-	return sink.Put(ctx, r)
+	return s.Put(ctx, r)
 }
