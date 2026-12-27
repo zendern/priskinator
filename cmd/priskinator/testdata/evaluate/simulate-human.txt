@@ -2,10 +2,10 @@ period: 2026-03-12T12:00:00Z to 2026-06-10T12:00:00Z
 merged pull requests: 2
 commits skipped: 1 (they name no pull request)
 
-risk               PRs        later reverted
-  low                1   50%               0
-  medium             0    0%               0
-  high               1   50%               0
+risk               PRs        later reverted  fixed in 30 days
+  low                1   50%               0                 0
+  medium             0    0%               0                 0
+  high               1   50%               0                 0
 
 outcome
   human review       2  100%
