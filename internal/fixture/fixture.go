@@ -1,6 +1,6 @@
 // Package fixture loads golden fixtures and compares evaluation results against them.
-// Unit tests and `priskinator test` share it (ADR 0010), so it must not import
-// the testing package; tests run fixtures through internal/fixture/fixturetest.
+// Unit tests and `priskinator test-policy` share it (ADR 0010), so it must not
+// import the testing package; tests run fixtures through internal/fixture/fixturetest.
 package fixture
 
 import (

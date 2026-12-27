@@ -10,3 +10,9 @@ func TestPolicyYAML(t *testing.T) {
 		t.Errorf("policy: got %q", got)
 	}
 }
+
+func TestOutcomePassed(t *testing.T) {
+	if !(Outcome{}).Passed() || (Outcome{Problems: []string{"x"}}).Passed() {
+		t.Error("an outcome passes only when it has no problems")
+	}
+}

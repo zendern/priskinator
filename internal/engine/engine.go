@@ -575,17 +575,26 @@ func readOrgPolicy(path string) ([]byte, error) {
 	if path == "" {
 		return nil, nil
 	}
-	f, err := os.Open(filepath.Clean(path))
+	data, err := readPolicyFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("org baseline: %w", err)
+	}
+	return data, nil
+}
+
+// readPolicyFile reads a policy from disk, up to the size limit.
+func readPolicyFile(path string) ([]byte, error) {
+	f, err := os.Open(filepath.Clean(path))
+	if err != nil {
+		return nil, err
 	}
 	defer func() { _ = f.Close() }()
 	data, err := io.ReadAll(io.LimitReader(f, policy.MaxPolicyBytes+1))
 	if err != nil {
-		return nil, fmt.Errorf("org baseline: %w", err)
+		return nil, err
 	}
 	if len(data) > policy.MaxPolicyBytes {
-		return nil, fmt.Errorf("org baseline: %w", errOversizePolicy)
+		return nil, errOversizePolicy
 	}
 	return data, nil
 }
