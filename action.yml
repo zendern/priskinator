@@ -31,7 +31,7 @@ runs:
   using: docker
   # Published and signed by .github/workflows/image.yml. The tag names the commit
   # it was built from, and the digest is what runs.
-  image: docker://ghcr.io/zendern/priskinator:sha-a29b3ec5abc12cbf14ab8d48804f7b98375be088@sha256:69e5fcc7a0a24dce77a8d0de338a1cdc0120aec66b828bc6e1eccb26febd341a
+  image: docker://ghcr.io/zendern/priskinator:sha-4128246608f11c9e8690641794ced506763e9eb5@sha256:f1ea71581058914e8f21a1ec7bd8e08c6665901ac70a6ffea61ffd51afa723e1
   args:
     - gate
     - --github-event
