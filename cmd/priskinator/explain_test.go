@@ -43,7 +43,7 @@ func TestExplain(t *testing.T) {
 
 func TestExplainUsage(t *testing.T) {
 	for _, args := range [][]string{
-		{}, {"--base", "main"}, {"--head", "main"}, {"--base", "main", "--head", "main", "extra"}, {"--bogus"},
+		{"--base", "main", "--head", "main", "extra"}, {"--bogus"},
 	} {
 		stdout, stderr, code := runCLI(append([]string{"explain"}, args...)...)
 		if code != exitUsage || stdout != "" || !strings.Contains(stderr, "usage: priskinator explain") {

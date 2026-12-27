@@ -59,7 +59,8 @@ Replacement for ADR 0009's evaluation record example:
 - A sink never replaces a record. Storing the same record again succeeds, so a retry is safe; different bytes under the same name are an error. An error from a sink fails the check (ADR 0009, decision 2), which is the caller's job.
 - The schema is `internal/evidence/evaluation.v1.schema.json`. Until 1.0, v1 may gain optional fields, which keeps earlier records valid; #150 sets the promise after that.
 - `internal/evidence` may import `internal/report` for the verdict JSON, as `internal/forge/github` already may (ADR 0022).
-- `priskinator evaluate --evidence-dir <dir> --host <host> --repo-name <owner/name> [--change-id <id>]` stores the record with the filesystem sink. The command prints the verdict either way and exits 1 when the record can't be stored.
+- `host` is where the repository lives, not the machine that ran the evaluation. `evaluate` works out the host and repository instead of asking: from the pull request with `--pr`, otherwise from the address of the clone's origin remote. When that gives no full host name, as with an alias from an SSH configuration, storing the record fails instead of recording a guess. The values are a label and not proof: whoever runs the command controls the clone. Proof of origin comes from the store accepting writes only from the gate (ADR 0009).
+- `priskinator evaluate --evidence-dir <dir> [--change-id <id>]` stores the record with the filesystem sink. The command prints the verdict either way and exits 1 when the record can't be stored.
 - Replacement for ADR 0022's entry-points row: `cmd/priskinator` may import `internal/engine`, `internal/report` and `internal/evidence` (and `internal/gate`). It hands the engine's verdict to a sink and decides nothing itself.
 
 ### Consequences
