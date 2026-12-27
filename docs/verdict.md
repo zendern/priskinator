@@ -140,7 +140,9 @@ fires `policy-loosening`.
 These are the built-in defaults from `internal/policy/defaults.yaml`. A
 repository's `.priskinator/policy.yaml` can change them. Any change that
 weakens a default fires the `policy-loosening` trigger, so it needs human
-review before it takes effect (ADR 0010). So does a change that deletes the
+review before it takes effect (ADR 0010). So does an edit that loosens one of
+the repository's own rules, even if it stays stricter than the defaults, such as
+raising its own limit from 4000 to 4500. So does a change that deletes the
 policy file, listing each of its rules that would stop applying, or one that
 makes it invalid, since every later change would ignore it. The JSON output
 (`priskinator evaluate --format json`) shows the exact values used for a

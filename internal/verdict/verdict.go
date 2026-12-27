@@ -148,8 +148,8 @@ type Input struct {
 	ChangeSet changeset.ChangeSet
 	// Generated is the base branch's linguist-generated and vendored paths.
 	Generated scoring.Generated
-	// Proposed holds the weakenings in the head's repo policy, when the change
-	// edits it. Any not already in Policy.Weakenings fire policy-loosening.
+	// Proposed holds what the change's repo policy loosens that the base's
+	// does not, when the change edits it. Each one fires policy-loosening.
 	// When the change deletes the repo policy or makes it invalid, it holds
 	// the repo rules that stop applying (policy.Loosenings).
 	Proposed []policy.Weakening
@@ -265,12 +265,8 @@ func Evaluate(in Input) Verdict {
 		b.reason(TriggerPolicyLoosening, in.Head.Path, "deletes the repo policy; the repo rules below stop applying")
 	}
 	for _, w := range in.Proposed {
-		if !slices.ContainsFunc(in.Policy.Weakenings, func(have policy.Weakening) bool {
-			return have.Path == w.Path && have.Message == w.Message
-		}) {
-			b.fire(TriggerPolicyLoosening, policy.RiskHigh, nil)
-			b.reason(TriggerPolicyLoosening, w.Path, w.Message)
-		}
+		b.fire(TriggerPolicyLoosening, policy.RiskHigh, nil)
+		b.reason(TriggerPolicyLoosening, w.Path, w.Message)
 	}
 
 	v.NotEvaluated = triggers.Unevaluated(p)
