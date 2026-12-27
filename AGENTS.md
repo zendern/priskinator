@@ -59,7 +59,7 @@ Fail closed: an unknown or invalid value must make a verdict stricter, never loo
 - **Package layers** (ADR 0022: depguard, a ruleguard rule, and the `internal/arch` test). `cmd` imports `engine`, `report` and `evidence`, not the core packages; `engine` does not import `report`; `report` imports no `os`, `path/filepath`, `io/fs`, `changeset`, `engine`, network packages or adapters; the core never imports `engine` or `report`; only `engine` calls the git-reading functions in `changeset`. The `internal/arch` test also fails when an offline package (core, engine, report) reaches the network or an adapter through any dependency.
 - **No tagless switches** (`switch { case cond: ... }`) outside tests. Write `if` statements. gremlins cannot mutate case conditions, so `tools/lint/rules.go` bans them. Tagged and type switches are fine.
 - **Coverage**: at least 95% for every file, every package, and the total (`.testcoverage.yml`). Lowering a threshold or excluding a path needs a reason in that file.
-- **Mutation testing**: at least 95% efficacy and 95% mutant coverage, and at most 2% timed-out mutants (`.gremlins.yaml`, `scripts/gremlins.sh`). A surviving mutant needs an assertion that kills it, or a reason in the PR.
+- **Mutation testing**: at least 95% efficacy and 95% mutant coverage, and at most 2% of mutants timed out or without a test result (`.gremlins.yaml`, `scripts/gremlins.sh`). A surviving mutant needs an assertion that kills it, or a reason in the PR.
 - **`//nolint`** must name the linter and give a reason.
 
 ## Working conventions
