@@ -31,6 +31,7 @@ Chosen option: "Read merged PRs from the clone's mainline history", because a cl
 - Its change is that commit against its first parent. That is what the merge did to the branch, so a PR that was behind when it merged is still scored on its own change alone.
 - Each PR is scored with the policy its base commit had, or with one policy given for the whole run.
 - Commits that name no PR are counted and reported as skipped.
+- A PR is marked as risky (ADR 0023) when a later commit on the branch reverts it, or when a fix merged within 30 days changes a line of code it wrote (SZZ, traced with `git blame`). A fix is a commit whose subject says so. The second mark is a guess, so the two are reported separately.
 - `internal/engine` runs the simulation. The result and its counts live in `internal/calibration`, a core package that only holds data, because `internal/report` renders them and may not import the engine (ADR 0022).
 
 The GitHub API (`internal/forge/github`) still supplies what git doesn't have, such as labels for risky-PR labels (ADR 0023).

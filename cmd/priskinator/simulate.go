@@ -17,8 +17,10 @@ const simulateUsage = `usage: priskinator simulate [flags]
 
 Scores the pull requests already merged to a branch, as if priskinator had
 rated each one when it merged, and prints how many land at each risk level and
-which triggers fire. It also marks the ones that were reverted later, by any
-commit up to the tip of the branch, so recent ones have had less time to be.
+which triggers fire. It also marks the ones that proved risky: reverted by any
+later commit, or fixed within 30 days by one that says it is a fix and changes
+a line they wrote. The second is a guess. Recent pull requests have had less
+time for either.
 It reads a local clone and posts nothing.
 
 A pull request is a commit on the branch that names one the way GitHub does:

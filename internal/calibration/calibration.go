@@ -23,6 +23,9 @@ type Simulation struct {
 	// Skipped counts the commits in the period that were left out because they
 	// don't name a pull request, such as direct pushes and rebase merges.
 	Skipped int
+	// UntracedFixes counts the fixes whose earlier lines git could not trace,
+	// so a pull request they fixed may be missing its mark.
+	UntracedFixes int
 }
 
 // PR is one merged pull request and the verdict it would have had.
@@ -37,6 +40,9 @@ type PR struct {
 	// RevertedBy is the first later commit that reverted this pull request, or
 	// nil when none has so far.
 	RevertedBy *Followup
+	// FixedBy is the first fix merged within 30 days that changed a line this
+	// pull request wrote, or nil when there is none.
+	FixedBy *Followup
 }
 
 // Followup is a later commit that shows a pull request was risky (ADR 0023).
@@ -53,6 +59,8 @@ type Level struct {
 	PRs  int
 	// Reverted is how many of them were later reverted.
 	Reverted int
+	// Fixed is how many needed a fix within 30 days.
+	Fixed int
 }
 
 // Count is how many pull requests have something in common.
@@ -100,6 +108,9 @@ func Summarize(s Simulation) Summary {
 		level.PRs++
 		if pr.RevertedBy != nil {
 			level.Reverted++
+		}
+		if pr.FixedBy != nil {
+			level.Fixed++
 		}
 		risks[v.Risk] = level
 		week := &out.Weeks[weekIndex(s.Since, pr.MergedAt)]

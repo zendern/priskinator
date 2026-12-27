@@ -23,6 +23,7 @@ func TestMarkReverted(t *testing.T) {
 		}, true},
 		"GitHub body":                {changeset.MainlineCommit{Subject: "Roll back (#2)", Body: "Because.\n\nReverts zendern/priskinator#1\n"}, true},
 		"GitHub body, short":         {changeset.MainlineCommit{Subject: "Roll back (#2)", Body: "Reverts #1"}, true},
+		"GitHub body, several":       {changeset.MainlineCommit{Subject: "Roll back (#4)", Body: "Reverts #3\nReverts #1\n"}, true},
 		"GitHub title":               {changeset.MainlineCommit{Subject: `Revert "feat: x (#1)" (#2)`}, true},
 		"GitHub branch":              {changeset.MainlineCommit{Subject: "Merge pull request #2 from zendern/revert-1-x", Merge: true}, true},
 		"branch name, not a merge":   {changeset.MainlineCommit{Subject: "Merge pull request #2 from zendern/revert-1-x"}, false},
