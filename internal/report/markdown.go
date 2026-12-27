@@ -2,6 +2,7 @@ package report
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/zendern/priskinator/internal/policy"
@@ -12,20 +13,35 @@ import (
 // cardRisks are the risk levels that have a rating card.
 var cardRisks = map[policy.Risk]bool{policy.RiskLow: true, policy.RiskMedium: true, policy.RiskHigh: true}
 
-// cardsURL is where the rating images live: priskinator's own public repo, so
-// every repo's comment can show them without hosting or uploading anything.
-// scripts/verdict-cards.go writes them; the version folder keeps old comments
-// pointing at the card they were posted with.
-const cardsURL = "https://raw.githubusercontent.com/zendern/priskinator/main/assets/verdict/v1/"
+// cardsURL is where the rating images live, at the ref sourceRef picks:
+// priskinator's own public repo, so every repo's comment can show them without
+// hosting or uploading anything. scripts/verdict-cards.go writes them; the
+// version folder keeps old comments pointing at the card they were posted with.
+const cardsURL = "https://raw.githubusercontent.com/zendern/priskinator/%s/assets/verdict/v1/"
 
-// docsURL explains how to read a verdict.
-const docsURL = "https://github.com/zendern/priskinator/blob/main/docs/verdict.md"
+// docsURL explains how to read a verdict, at the ref sourceRef picks.
+const docsURL = "https://github.com/zendern/priskinator/blob/%s/docs/verdict.md"
+
+// releasedVersion matches the versions that name a commit GitHub has: a
+// release's tag, and the full commit ID the gate's image is built with.
+var releasedVersion = regexp.MustCompile(`^(v\d+\.\d+\.\d+(-rc\.\d+)?|[0-9a-f]{40})$`)
+
+// sourceRef is the git ref to link to for a priskinator version, so a comment
+// keeps showing what the version that wrote it shipped with. Any other build,
+// such as a local one, may not be on GitHub, so it links to main.
+func sourceRef(version string) string {
+	if releasedVersion.MatchString(version) {
+		return version
+	}
+	return "main"
+}
 
 // MarkdownText renders a verdict as GitHub-flavoured Markdown for a PR comment.
 // Paths and details come from the change under review, so every one of them is
 // escaped: a crafted file name can't add formatting, links or @mentions.
 func MarkdownText(v verdict.Verdict) string {
 	var b strings.Builder
+	ref := sourceRef(v.Inputs.ToolVersion)
 	// The card shows the risk level, with alt text for when it doesn't load, so
 	// only a failed evaluation or a score with no thresholds, which have no
 	// card, gets a heading.
@@ -33,7 +49,7 @@ func MarkdownText(v verdict.Verdict) string {
 	if !ok || !cardRisks[v.Risk] || v.Evaluation == verdict.EvaluationError {
 		fmt.Fprintf(&b, "### ⚠️ %s risk · human review %s\n\n", v.Risk, v.HumanReview)
 	} else {
-		fmt.Fprintf(&b, "<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"%[1]s%[2]s-dark.svg\"><img src=\"%[1]s%[2]s-light.svg\" alt=\"%[3]s merge risk, human review %[4]s\" height=\"104\"></picture>\n\n", cardsURL, name, v.Risk, v.HumanReview)
+		fmt.Fprintf(&b, "<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"%[1]s%[2]s-dark.svg\"><img src=\"%[1]s%[2]s-light.svg\" alt=\"%[3]s merge risk, human review %[4]s\" height=\"104\"></picture>\n\n", fmt.Sprintf(cardsURL, ref), name, v.Risk, v.HumanReview)
 	}
 	if v.Evaluation != verdict.EvaluationOK {
 		fmt.Fprintf(&b, "> [!WARNING]\n> Evaluation %s: %s\n\n", v.Evaluation, text(v.Error))
@@ -86,7 +102,7 @@ func MarkdownText(v verdict.Verdict) string {
 		}
 		b.WriteString("\n</details>\n")
 	}
-	fmt.Fprintf(&b, "\n[How priskinator rates a PR](%s)\n\n</details>\n", docsURL)
+	fmt.Fprintf(&b, "\n[How priskinator rates a PR](%s)\n\n</details>\n", fmt.Sprintf(docsURL, ref))
 	return b.String()
 }
 
