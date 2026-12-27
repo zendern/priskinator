@@ -170,6 +170,26 @@ run = "gh actions-lock"
 description = "Rate HEAD against BASE (default origin/main) with this checkout's priskinator"
 run = 'go run ./cmd/priskinator evaluate --base "$(git merge-base "${BASE:-origin/main}" HEAD)" --head HEAD'
 
+[tasks.registry-login]
+description = "Log docker in to a registry, with REGISTRY_USERNAME and REGISTRY_TOKEN: mise run registry-login <registry>"
+run = """printf '%s' "$REGISTRY_TOKEN" | docker login --username "$REGISTRY_USERNAME" --password-stdin"""
+
+[tasks.image-build]
+description = "Build the gate image as `priskinator`, for this machine (needs `docker login dhi.io`)"
+run = 'docker build --build-arg "VERSION=${GITHUB_SHA:-$(git describe --always --dirty)}" --tag priskinator .'
+
+[tasks.image-check]
+description = "Check a built gate image: mise run image-check <image> <base commit> <head commit>"
+run = "scripts/check-image.sh"
+
+[tasks.image-publish]
+description = "Build the gate image for amd64 and arm64 and push it (only the image workflow runs this)"
+run = "scripts/publish-image.sh"
+
+[tasks.image-verify]
+description = "Verify the provenance of the image action.yml names, or of the <image>@<digest> given"
+run = "scripts/verify-image.sh"
+
 [tasks.check]
 description = "Every pre-commit-stage hook in .pre-commit-config.yaml on every file (CI's checks job)"
 run = "prek run --all-files"

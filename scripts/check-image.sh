@@ -4,7 +4,7 @@
 # real evaluation of two commits in this clone succeeds, and on a GitHub runner the image's user
 # can write where only the runner can, as the job summary needs.
 #
-# usage: check-image.sh <image> <base commit> <head commit>
+# usage: mise run image-check <image> <base commit> <head commit>
 set -euo pipefail
 
 image=$1 base=$2 head=$3
