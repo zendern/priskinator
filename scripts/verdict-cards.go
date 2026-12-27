@@ -4,7 +4,7 @@
 // card shows the logo's face for the risk, the merge risk, whether a human must review, and a low/medium/high
 // track with a dot for where the score alone falls: which tier, and how far
 // into it in five steps. When a rule or the AI raised the risk above the score, an
-// arrow runs from the dot to the final tier.
+// arrow runs from the dot to the final tier, and a note says so.
 //
 // The comment links them from this public repo, so repos that use priskinator,
 // private ones and fork PRs included, show them without hosting or uploads.
@@ -29,26 +29,26 @@ const (
 	font    = `font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif"`
 )
 
-type theme struct{ name, panel, border, fg, muted string }
-
-var themes = []theme{
-	{"light", "#f6f8fa", "#d1d9e0", "#1f2328", "#59636e"},
-	{"dark", "#161b22", "#30363d", "#e6edf3", "#8d96a0"},
+type theme struct {
+	name, panel, border, fg, muted string
+	colours                        map[string]string
 }
 
-var (
-	tiers   = []string{"low", "medium", "high"}
-	colours = map[string]string{"low": "#1a7f37", "medium": "#9a6700", "high": "#cf222e"}
-)
+var themes = []theme{
+	{"light", "#f6f8fa", "#d1d9e0", "#1f2328", "#59636e", map[string]string{"low": "#1a7f37", "medium": "#9a6700", "high": "#cf222e"}},
+	{"dark", "#161b22", "#30363d", "#e6edf3", "#8d96a0", map[string]string{"low": "#3fb950", "medium": "#d29922", "high": "#f85149"}},
+}
+
+var tiers = []string{"low", "medium", "high"}
 
 // Every card is width by 104.
-const width = 504
+const width = 340
 
 // Track geometry: three segments of width segW starting at trackX.
 const (
-	trackX = 234
-	segW   = 76
-	segGap = 6
+	trackX = 108
+	segW   = 68
+	segGap = 4
 )
 
 func segX(i int) int { return trackX + i*(segW+segGap) }
@@ -76,35 +76,31 @@ func card(risk string, tier, step int, review bool, t theme) string {
 	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" width="%[1]d" height="104" viewBox="0 0 %[1]d 104" role="img" aria-label="%[2]s merge risk">`, width, risk)
 	fmt.Fprintf(&b, `<rect x="0.5" y="0.5" width="%d" height="103" rx="10" fill="%s" stroke="%s"/>`, width-1, t.panel, t.border)
 	b.WriteString(face(risk, t))
-	fmt.Fprintf(&b, `<rect x="100" y="16" width="116" height="72" rx="10" fill="%s"/>`, colours[risk])
-	fmt.Fprintf(&b, `<text x="158" y="46" fill="#ffffff" %s font-size="11" font-weight="600" text-anchor="middle" opacity="0.85">MERGE RISK</text>`, font)
-	fmt.Fprintf(&b, `<text x="158" y="70" fill="#ffffff" %s font-size="20" font-weight="700" text-anchor="middle">%s</text>`, font, strings.ToUpper(risk))
-
-	icon := fmt.Sprintf(`<path d="M-6 0 l4 4 l8 -9" fill="none" stroke="%s" stroke-width="2.2" stroke-linecap="round"/>`, colours["low"])
+	text := func(x, y, size, weight int, fill, anchor, words string) {
+		fmt.Fprintf(&b, `<text x="%d" y="%d" fill="%s" %s font-size="%d" font-weight="%d" text-anchor="%s">%s</text>`, x, y, fill, font, size, weight, anchor, words)
+	}
+	text(trackX, 30, 20, 700, t.colours[risk], "start", strings.ToUpper(risk[:1])+risk[1:]+" merge risk")
 	label := "No human review needed"
 	if review {
-		icon = fmt.Sprintf(`<g fill="none" stroke="%s" stroke-width="1.8"><circle cx="0" cy="-4" r="3.5"/><path d="M-6 7 a6 6 0 0 1 12 0"/></g>`, t.fg)
 		label = "Human review required"
 	}
-	fmt.Fprintf(&b, `<g transform="translate(%d,28)">%s</g>`, trackX+8, icon)
-	fmt.Fprintf(&b, `<text x="%d" y="33" fill="%s" %s font-size="14" font-weight="600">%s</text>`, trackX+22, t.fg, font, label)
+	text(trackX, 48, 14, 500, t.fg, "start", label)
 
 	for i, name := range tiers {
 		fill := t.border
 		if i == tier {
-			fill = colours[name]
+			fill = t.colours[name]
 		}
-		fmt.Fprintf(&b, `<rect x="%d" y="58" width="%d" height="8" rx="4" fill="%s"/>`, segX(i), segW, fill)
-		fmt.Fprintf(&b, `<text x="%d" y="84" fill="%s" %s font-size="10" text-anchor="middle">%s</text>`, segX(i)+segW/2, t.muted, font, name)
+		fmt.Fprintf(&b, `<rect x="%d" y="70" width="%d" height="6" rx="3" fill="%s"/>`, segX(i), segW, fill)
 	}
 	dot := segX(tier) + 6 + step*(segW-12)/(steps-1)
-	fmt.Fprintf(&b, `<circle cx="%d" cy="62" r="7" fill="%s" stroke="%s" stroke-width="2"/>`, dot, t.fg, t.panel)
-	fmt.Fprintf(&b, `<text x="%d" y="98" fill="%s" %s font-size="10">score: %s</text>`, trackX, t.muted, font, tiers[tier])
+	fmt.Fprintf(&b, `<circle cx="%d" cy="73" r="6" fill="%s" stroke="%s" stroke-width="2"/>`, dot, t.fg, t.panel)
+	text(trackX, 94, 11, 400, t.muted, "start", "score: "+tiers[tier])
 	if ri > tier {
 		to := segX(ri) + segW/2
-		fmt.Fprintf(&b, `<defs><marker id="head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="%s"/></marker></defs>`, colours[risk])
-		fmt.Fprintf(&b, `<path d="M%d 53 Q%d 34 %d 54" fill="none" stroke="%s" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#head)"/>`, dot, (dot+to)/2, to, colours[risk])
-		fmt.Fprintf(&b, `<text x="%d" y="98" fill="%s" %s font-size="10" font-weight="600" text-anchor="end">raised by a rule</text>`, segX(2)+segW, colours[risk], font)
+		fmt.Fprintf(&b, `<defs><marker id="head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="%s"/></marker></defs>`, t.colours[risk])
+		fmt.Fprintf(&b, `<path d="M%d 64 Q%d 46 %d 67" fill="none" stroke="%s" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#head)"/>`, dot, (dot+to)/2, to, t.colours[risk])
+		text(segX(2)+segW, 94, 11, 600, t.colours[risk], "end", "raised to "+risk+" by a rule")
 	}
 	b.WriteString("</svg>\n")
 	return b.String()
