@@ -47,6 +47,9 @@ type Request struct {
 	Parent string
 	// OrgPolicyPath is the org baseline policy file, or empty for none.
 	OrgPolicyPath string
+	// RepoPolicy, when not nil, is used in place of the base commit's policy
+	// file. Only Simulate sets it, to try a policy on past changes.
+	RepoPolicy []byte
 	// Git is the git binary to run; empty means git on PATH.
 	Git string
 	// ToolVersion is the priskinator version, recorded in the verdict's
@@ -136,8 +139,12 @@ func evaluate(ctx context.Context, req Request, k *known) (verdict.Verdict, erro
 	if err != nil {
 		return verdict.Verdict{}, err
 	}
-	in.RepoPolicySHA256 = fileHash(basePolicy, baseHas)
-	res, err := policy.Resolve(org, basePolicy)
+	repoPolicy, repoHas := basePolicy, baseHas
+	if req.RepoPolicy != nil {
+		repoPolicy, repoHas = req.RepoPolicy, true
+	}
+	in.RepoPolicySHA256 = fileHash(repoPolicy, repoHas)
+	res, err := policy.Resolve(org, repoPolicy)
 	if err != nil {
 		return verdict.Verdict{}, err
 	}

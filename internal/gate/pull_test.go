@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -24,7 +25,7 @@ func TestPull(t *testing.T) {
 		Repo: req.Dir, Base: f.tip, Head: head, FromMergeBase: true,
 		OrgPolicyPath: "org.yaml", AstGrep: "sg", Gitleaks: "gl", ToolVersion: "v1",
 	}
-	if got != want {
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Pull = %+v, want %+v", got, want)
 	}
 	if _, err := os.Stat(req.Dir); err != nil {

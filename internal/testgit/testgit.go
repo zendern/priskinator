@@ -40,6 +40,8 @@ type Repo struct {
 	t testing.TB
 	// Dir is the repository's working tree.
 	Dir string
+	// date, when set, is the author and committer date of new commits.
+	date string
 }
 
 // New creates a repository on branch main with one empty root commit, so the
@@ -59,12 +61,19 @@ func (r *Repo) Git(args ...string) string {
 	cmd := exec.Command("git", append(append([]string(nil), config...), args...)...) //nolint:gosec // G204: test-only helper; the test chooses the arguments
 	cmd.Dir = r.Dir
 	cmd.Env = append(os.Environ(), env...)
+	if r.date != "" {
+		cmd.Env = append(cmd.Env, "GIT_AUTHOR_DATE="+r.date, "GIT_COMMITTER_DATE="+r.date)
+	}
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		r.t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
 	}
 	return strings.TrimSpace(string(out))
 }
+
+// At sets the author and committer date of the commits made after it, as an
+// RFC 3339 time. Without it, every commit has the same fixed date.
+func (r *Repo) At(date string) { r.date = date }
 
 // Write writes content to path, relative to the working tree, creating its
 // directories.
