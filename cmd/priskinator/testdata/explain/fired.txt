@@ -1,0 +1,471 @@
+risk: high
+human review: required
+evaluation: ok
+
+rules that fired: 1
+
+  repo.payments
+    risk: high, reviewers: payments
+    - payments/charge.go: matches "payments/**"
+
+policy layers:
+  built-in defaults: priskinator dev
+  org baseline: none
+  repo policy: sha256 2041f6a3e0eacf3e36570a7849afc34eba5be3d10e7dd292e9dff2cbc92b224b
+
+effective policy (sha256 780644ebf469fd0d9b98d358e4cd43b6530d7419a52b53348e9788850943f786):
+
+version: 1
+extends: ""
+match:
+    case_sensitive: false
+limits:
+    max_file_bytes: 1048576
+    max_changed_files: 300
+    max_changed_lines: 5000
+triggers:
+    G1.ci-workflows:
+        description: CI/CD pipeline definitions
+        enabled: null
+        paths:
+            - .github/workflows/**
+            - .github/actions/**
+            - '**/action.yml'
+            - '**/action.yaml'
+            - .gitlab-ci.yml
+            - .gitlab/**
+            - '**/Jenkinsfile'
+            - .circleci/**
+            - azure-pipelines.yml
+            - .azure-pipelines/**
+            - .buildkite/**
+            - bitbucket-pipelines.yml
+        add_paths: []
+        reviewers:
+            - platform
+        risk: high
+        comment_only: ""
+    G2.gate-governance:
+        description: priskinator policy and prompts, trust policies, ownership and repository settings
+        enabled: null
+        paths:
+            - .priskinator/**
+            - .github/chainguard/**
+            - CODEOWNERS
+            - .github/CODEOWNERS
+            - docs/CODEOWNERS
+            - .gitlab/CODEOWNERS
+            - '**/.gitattributes'
+            - .gitmodules
+            - .github/dependabot.yml
+            - .github/dependabot.yaml
+            - '**/renovate.json'
+            - '**/renovate.json5'
+            - .github/renovate.json*
+            - '**/.renovaterc*'
+            - .github/settings.yml
+            - '**/*gitleaks*.toml'
+            - '**/.gitleaksignore'
+        add_paths: []
+        reviewers:
+            - platform
+        risk: high
+        comment_only: ""
+    G3.lint-config:
+        description: Lint, format, and type-check configuration
+        enabled: null
+        paths:
+            - '**/.eslintrc*'
+            - '**/eslint.config.*'
+            - '**/.eslintignore'
+            - '**/.prettierrc*'
+            - '**/prettier.config.*'
+            - '**/biome.json*'
+            - '**/ruff.toml'
+            - '**/.ruff.toml'
+            - '**/.flake8'
+            - '**/.pylintrc'
+            - '**/pylintrc'
+            - '**/mypy.ini'
+            - '**/.mypy.ini'
+            - '**/pyrightconfig.json'
+            - '**/.golangci.y*ml'
+            - '**/.golangci.toml'
+            - '**/.golangci.json'
+            - '**/.rubocop.yml'
+            - '**/tsconfig*.json'
+            - '**/.stylelintrc*'
+            - '**/clippy.toml'
+            - '**/.clippy.toml'
+            - '**/rustfmt.toml'
+            - '**/.rustfmt.toml'
+            - '**/.editorconfig'
+            - '**/pyproject.toml'
+            - '**/setup.cfg'
+        add_paths: []
+        reviewers:
+            - platform
+        risk: medium
+        comment_only: ""
+    G4.hook-managers:
+        description: Hook managers and commit gates
+        enabled: null
+        paths:
+            - '**/.pre-commit-config.yaml'
+            - '**/.pre-commit-config.yml'
+            - '**/lefthook.yml'
+            - '**/lefthook.yaml'
+            - '**/.lefthook.yml'
+            - '**/.lefthook.yaml'
+            - '**/lefthook-local.yml'
+            - '**/lefthook-local.yaml'
+            - .lefthook/**
+            - .husky/**
+            - '**/.lintstagedrc*'
+            - '**/lint-staged.config.*'
+            - .githooks/**
+            - '**/commitlint.config.*'
+            - '**/.commitlintrc*'
+        add_paths: []
+        reviewers:
+            - platform
+        risk: medium
+        comment_only: ""
+    G5.test-harness:
+        description: Test harness and coverage thresholds
+        enabled: null
+        paths:
+            - '**/pytest.ini'
+            - '**/tox.ini'
+            - '**/noxfile.py'
+            - '**/conftest.py'
+            - '**/jest.config.*'
+            - '**/vitest.config.*'
+            - '**/vitest.workspace.*'
+            - '**/karma.conf.*'
+            - '**/.mocharc*'
+            - '**/playwright.config.*'
+            - '**/codecov.yml'
+            - '**/.codecov.yml'
+            - '**/.coveragerc'
+            - '**/.nycrc*'
+        add_paths: []
+        reviewers:
+            - platform
+        risk: medium
+        comment_only: ""
+    G6.build-scripts:
+        description: Build and task scripts that CI invokes
+        enabled: null
+        paths:
+            - '**/Makefile'
+            - '**/GNUmakefile'
+            - '**/*.mk'
+            - '**/justfile'
+            - '**/.justfile'
+            - '**/Taskfile.y*ml'
+            - '**/Taskfile.dist.y*ml'
+            - '**/mise.toml'
+            - '**/mise.*.toml'
+            - '**/.mise.toml'
+            - '**/.mise.*.toml'
+            - '**/mise.lock'
+            - '**/.mise.lock'
+            - '**/mise/**'
+            - '**/.mise/**'
+            - '**/mise-tasks/**'
+            - '**/.mise-tasks/**'
+            - '**/package.json'
+            - scripts/ci/**
+        add_paths: []
+        reviewers:
+            - platform
+        risk: medium
+        comment_only: ""
+    G7.secrets:
+        description: Secret such as a key, token or password in an added line
+        enabled: null
+        paths: []
+        add_paths: []
+        reviewers:
+            - security
+        risk: high
+        comment_only: ""
+    G7.security-content:
+        description: Security-sensitive logic changes found by content rules
+        enabled: null
+        paths: []
+        add_paths: []
+        reviewers:
+            - security
+        risk: high
+        comment_only: ""
+    G7.security-paths:
+        description: Security-sensitive paths
+        enabled: null
+        paths:
+            - '**/auth/**'
+            - '**/authn/**'
+            - '**/authz/**'
+            - '**/security/**'
+            - '**/crypto/**'
+            - '**/session*/**'
+            - '**/middleware/*auth*'
+        add_paths: []
+        reviewers:
+            - security
+        risk: high
+        comment_only: ""
+    G8.base-image:
+        description: Container base image change
+        enabled: null
+        paths: []
+        add_paths: []
+        reviewers:
+            - security
+        risk: high
+        comment_only: ""
+    G8.install-hooks:
+        description: Package install hooks (preinstall, install, postinstall, prepare)
+        enabled: null
+        paths: []
+        add_paths: []
+        reviewers:
+            - security
+        risk: high
+        comment_only: ""
+    G8.new-dependency:
+        description: New direct dependency in a manifest
+        enabled: null
+        paths: []
+        add_paths: []
+        reviewers:
+            - security
+        risk: high
+        comment_only: ""
+    G8.registry-config:
+        description: Package registry or index configuration
+        enabled: null
+        paths:
+            - '**/.npmrc'
+            - '**/.yarnrc'
+            - '**/.yarnrc.yml'
+            - '**/pip.conf'
+            - '**/pip.ini'
+            - '**/uv.toml'
+            - '**/.cargo/config'
+            - '**/.cargo/config.toml'
+        add_paths: []
+        reviewers:
+            - security
+        risk: high
+        comment_only: ""
+    G9.ci-escape-hatches:
+        description: CI escape hatch added (continue-on-error, || true, --no-verify, ...)
+        enabled: null
+        paths: []
+        add_paths: []
+        reviewers:
+            - platform
+        risk: medium
+        comment_only: ""
+    G9.snapshot-only:
+        description: Snapshot or golden files changed without a source change
+        enabled: null
+        paths: []
+        add_paths: []
+        reviewers:
+            - platform
+        risk: medium
+        comment_only: ""
+    G9.suppressions:
+        description: Lint, type-check, or coverage suppression added
+        enabled: null
+        paths: []
+        add_paths: []
+        reviewers:
+            - platform
+        risk: medium
+        comment_only: ""
+    G9.test-deletion:
+        description: Test file deleted or assertions removed
+        enabled: null
+        paths: []
+        add_paths: []
+        reviewers:
+            - platform
+        risk: medium
+        comment_only: ""
+    G9.test-skips:
+        description: Test skipped or marked expected to fail
+        enabled: null
+        paths: []
+        add_paths: []
+        reviewers:
+            - platform
+        risk: medium
+        comment_only: ""
+    G10.binary:
+        description: Binary file added or changed
+        enabled: null
+        paths: []
+        add_paths: []
+        reviewers:
+            - platform
+        risk: medium
+        comment_only: ""
+    G10.executable-mode:
+        description: File mode changed to executable
+        enabled: null
+        paths: []
+        add_paths: []
+        reviewers:
+            - platform
+        risk: medium
+        comment_only: ""
+    G10.lfs:
+        description: Git LFS pointer added or changed
+        enabled: null
+        paths: []
+        add_paths: []
+        reviewers:
+            - platform
+        risk: medium
+        comment_only: ""
+    G10.oversize-file:
+        description: File above limits.max_file_bytes
+        enabled: null
+        paths: []
+        add_paths: []
+        reviewers:
+            - platform
+        risk: medium
+        comment_only: ""
+    G10.submodule:
+        description: Submodule pointer change
+        enabled: null
+        paths: []
+        add_paths: []
+        reviewers:
+            - platform
+        risk: medium
+        comment_only: ""
+    G10.symlink:
+        description: Symlink added or changed
+        enabled: null
+        paths: []
+        add_paths: []
+        reviewers:
+            - platform
+        risk: medium
+        comment_only: ""
+    G10.watched-path-moved:
+        description: Rename or deletion out of a path watched by G1-G8
+        enabled: null
+        paths: []
+        add_paths: []
+        reviewers:
+            - platform
+        risk: high
+        comment_only: ""
+    repo.payments:
+        description: ""
+        enabled: null
+        paths:
+            - payments/**
+        add_paths: []
+        reviewers:
+            - payments
+        risk: high
+        comment_only: ""
+scoring:
+    thresholds:
+        medium: 20
+        high: 50
+    factors:
+        size:
+            - up_to: 50
+              points: 0
+            - up_to: 200
+              points: 5
+            - up_to: 500
+              points: 15
+            - up_to: 1000
+              points: 25
+            - up_to: null
+              points: 40
+        files:
+            - up_to: 10
+              points: 0
+            - up_to: 30
+              points: 5
+            - up_to: 100
+              points: 15
+            - up_to: null
+              points: 25
+        diffusion:
+            - up_to: 2
+              points: 0
+            - up_to: 5
+              points: 5
+            - up_to: 10
+              points: 15
+            - up_to: null
+              points: 25
+        complexity_delta:
+            - up_to: 5
+              points: 0
+            - up_to: 15
+              points: 10
+            - up_to: null
+              points: 25
+        test_signal:
+            - up_to: 20
+              points: 0
+            - up_to: 100
+              points: 5
+            - up_to: null
+              points: 15
+    floors: []
+    exclude_paths:
+        - '**/vendor/**'
+        - '**/node_modules/**'
+        - '**/go.sum'
+        - '**/package-lock.json'
+        - '**/pnpm-lock.yaml'
+        - '**/yarn.lock'
+        - '**/poetry.lock'
+        - '**/uv.lock'
+        - '**/Cargo.lock'
+        - '**/go.work.sum'
+        - '**/Gemfile.lock'
+        - '**/composer.lock'
+        - '**/Pipfile.lock'
+        - '**/Podfile.lock'
+        - '**/bun.lockb'
+        - '**/*.pb.go'
+        - '**/*_pb2.py'
+        - '**/*_pb2.pyi'
+        - '**/*_pb2_grpc.py'
+        - '**/zz_generated*.go'
+        - '**/*.min.js'
+        - '**/*.min.css'
+        - '**/*.js.map'
+        - '**/*.css.map'
+        - '**/__snapshots__/**'
+        - '**/*.snap'
+    exclude_limits:
+        max_excluded_percent: 50
+        max_repo_patterns: null
+    repo_skip_tests: null
+ai:
+    enabled: false
+    required: null
+    provider: ""
+    model: ""
+    endpoint: ""
+    max_input_tokens: 0
+    timeout_seconds: 0
+    allowed: []
+comment_only:
+    risk: low

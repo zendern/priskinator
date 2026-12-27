@@ -27,6 +27,9 @@ import (
 // author is waiting for the check, so after this the gate fails instead.
 const maxWait = time.Minute
 
+// Host is the git host the gate reads pull requests from.
+const Host = "github.com"
+
 // Request says what to evaluate and where its inputs are.
 type Request struct {
 	// Repository is the GitHub repository, as owner/name.
@@ -187,28 +190,41 @@ func parent(pulls []github.PullRequest) string {
 // req asks for that. parent is the head below it in a stack, or empty. Like the
 // engine, it always returns a verdict: a failed download fails closed.
 func evaluate(ctx context.Context, req Request, tip, parent string) verdict.Verdict {
-	if req.Fetch {
-		inputs := verdict.Inputs{ToolVersion: req.ToolVersion, Base: tip, Head: req.HeadSHA}
-		dir, err := os.MkdirTemp("", "priskinator-")
-		if err != nil {
-			return failed(fmt.Errorf("fetch the commits: %w", err), inputs)
-		}
-		defer func() { _ = os.RemoveAll(dir) }()
-		download := req.download
-		if download == nil {
-			download = fetch.Commits
-		}
-		url := "https://github.com/" + req.Repository + ".git"
-		commits := []string{tip, req.HeadSHA}
-		if parent != "" {
-			commits = append(commits, parent)
-		}
-		if err := download(ctx, dir, url, github.TokenFromEnv(req.Getenv), commits...); err != nil {
-			return failed(fmt.Errorf("fetch the commits: %w", err), inputs)
-		}
-		req.Dir = dir
+	change, cleanup, err := prepare(ctx, req, tip, parent)
+	if err != nil {
+		return failed(err, verdict.Inputs{ToolVersion: req.ToolVersion, Base: tip, Head: req.HeadSHA})
 	}
-	return engine.Evaluate(ctx, evaluation(req, tip, parent))
+	defer cleanup()
+	return engine.Evaluate(ctx, change)
+}
+
+// prepare returns the engine request for req's change, as evaluation describes
+// it, once its commits are there to read: with req.Fetch it downloads them into
+// a temporary repository. The caller runs cleanup when it is done with them.
+func prepare(ctx context.Context, req Request, tip, parent string) (change engine.Request, cleanup func(), err error) {
+	if !req.Fetch {
+		return evaluation(req, tip, parent), func() {}, nil
+	}
+	dir, err := os.MkdirTemp("", "priskinator-")
+	if err != nil {
+		return engine.Request{}, nil, fmt.Errorf("fetch the commits: %w", err)
+	}
+	cleanup = func() { _ = os.RemoveAll(dir) }
+	download := req.download
+	if download == nil {
+		download = fetch.Commits
+	}
+	url := "https://" + Host + "/" + req.Repository + ".git"
+	commits := []string{tip, req.HeadSHA}
+	if parent != "" {
+		commits = append(commits, parent)
+	}
+	if err := download(ctx, dir, url, github.TokenFromEnv(req.Getenv), commits...); err != nil {
+		cleanup()
+		return engine.Request{}, nil, fmt.Errorf("fetch the commits: %w", err)
+	}
+	req.Dir = dir
+	return evaluation(req, tip, parent), cleanup, nil
 }
 
 // failed is the verdict when err stopped an evaluation of inputs.

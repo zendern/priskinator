@@ -20,6 +20,8 @@ type fakeForge struct {
 	tip    string
 	pulls  string
 	broken string // a path that answers 500
+	// single is the reply for pull request 7 on its own.
+	single string
 	auth   []string
 	// later replaces pulls after the list has been read once.
 	later string
@@ -44,6 +46,7 @@ func (f *fakeForge) RoundTrip(r *http.Request) (*http.Response, error) {
 		"/repos/o/r":                `{"default_branch":"trunk"}`,
 		"/repos/o/r/branches/trunk": fmt.Sprintf(`{"name":"trunk","commit":{"sha":%q}}`, f.tip),
 		"/repos/o/r/pulls":          f.pulls,
+		"/repos/o/r/pulls/7":        f.single,
 
 		"/repos/o/r/issues/7/comments": `[]`,
 	}

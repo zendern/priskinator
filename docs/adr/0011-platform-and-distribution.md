@@ -1,5 +1,5 @@
 ---
-status: accepted; amended by 0023
+status: accepted; amended by 0023, 0031
 date: 2026-10-13
 decision-makers: Nathan Zender
 ---
@@ -29,7 +29,7 @@ Chosen option: "A forge-agnostic core with thin adapters", because the determini
 
 ### Components
 
-Amended by ADR 0023: "backtesting" in the Delivery row is now called calibration on past PRs. The original text is kept below for history.
+Amended by ADR 0023: "backtesting" in the Delivery row is now called calibration on past PRs. Amended by ADR 0031: the `test` command is called `test-policy`. The original text is kept below for history.
 
 | Component | Responsibility |
 |---|---|

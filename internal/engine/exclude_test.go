@@ -122,7 +122,7 @@ func TestEvaluateFailsClosedWhenTrackedFilesCannotBeListed(t *testing.T) {
 	base := r.Commit("base")
 	r.Write("a.txt", "b\n")
 	head := r.Commit("head")
-	_, err := evaluate(context.Background(), Request{Repo: r.Dir, Base: base, Head: head, Git: fakeGit(t, "--name-only")}, &verdict.Inputs{})
+	_, err := evaluate(context.Background(), Request{Repo: r.Dir, Base: base, Head: head, Git: fakeGit(t, "--name-only")}, &known{})
 	if err == nil || !strings.Contains(err.Error(), "list files at") {
 		t.Errorf("error = %v, want the listing failure", err)
 	}
