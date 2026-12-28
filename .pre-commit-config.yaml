@@ -193,6 +193,19 @@ repos:
         files: (^|/)go\.(mod|sum)$
         pass_filenames: false
         priority: checks
+      # Checks every link in the Markdown files, other sites' included, so a page
+      # that moved elsewhere can fail a commit. A link that must stay but can't be
+      # checked goes in .lycheeignore, with the reason. require_serial makes it
+      # one run: batches in parallel get rate limited. The goldens are expected
+      # output, not docs.
+      - id: lychee
+        name: lychee
+        entry: lychee --no-progress
+        language: system
+        types: [markdown]
+        exclude: ^(cmd/priskinator|internal/report)/testdata/
+        require_serial: true
+        priority: checks
       # Builds the docs site, runs the policy tests its guide shows and checks
       # its links. The decision records and spikes aren't on the site.
       - id: docs-site

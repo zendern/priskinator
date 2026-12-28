@@ -28,7 +28,7 @@ The Go tools are built with the pinned Go, so they can analyze this module. `mis
 
 ## Docs site
 
-`docs/` is published at <https://zendern.github.io/priskinator/> when `main` changes. `mise run docs` previews it, and `mise run docs-build` checks its links and runs the tests of the policy that the guide shows (`docs/examples/shop`). List a new page in `docs/SUMMARY.md`. A new command or flag needs its page updated in the same PR. Keep pages short, and link decision records by their GitHub URL, because they aren't on the site.
+`docs/` is published at <https://zendern.github.io/priskinator/> when `main` changes. `mise run docs` previews it, and `mise run docs-build` checks its links and runs the tests of the policy that the guide shows (`docs/examples/shop`). List a new page in `docs/SUMMARY.md`. The `lychee` hook checks every link in the Markdown files, other sites included; one that can't be checked goes in `.lycheeignore` with a reason. A new command or flag needs its page updated in the same PR. Keep pages short, and link decision records by their GitHub URL, because they aren't on the site.
 
 ## Pull requests
 
