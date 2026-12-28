@@ -1,14 +1,15 @@
 // Package anthropic is the adapter for the Claude API, through Anthropic's Go
-// SDK (ADR 0046).
+// SDK (ADR 0046). The bedrock and vertex packages reuse it for Claude on those
+// clouds.
 package anthropic
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 	"strings"
 
 	sdk "github.com/anthropics/anthropic-sdk-go/v2"
@@ -18,6 +19,7 @@ import (
 )
 
 const (
+	name            = "anthropic"
 	defaultEndpoint = "https://api.anthropic.com"
 	// keyVariable is the environment variable that holds the API key.
 	keyVariable = "ANTHROPIC_API_KEY"
@@ -41,44 +43,40 @@ type Config struct {
 }
 
 type claude struct {
-	messages sdk.MessageService
+	name     string
 	model    string
 	key      string
+	messages sdk.MessageService
+}
+
+// Wrap returns the provider that calls one Claude model through messages.
+// Errors start with name, and key is cut from them unless it is empty.
+func Wrap(name, model, key string, messages sdk.MessageService) (provider.Provider, error) {
+	if model == "" {
+		return nil, fmt.Errorf("%s: no model configured", name)
+	}
+	return &claude{name: name, model: model, key: key, messages: messages}, nil
 }
 
 // New returns the provider for cfg.
 func New(cfg Config) (provider.Provider, error) {
-	if cfg.Model == "" {
-		return nil, errors.New("anthropic: no model configured")
-	}
-	endpoint := cfg.Endpoint
-	if endpoint == "" {
-		endpoint = defaultEndpoint
-	}
-	// The error doesn't repeat the endpoint, which may hold a password.
-	if u, err := url.Parse(endpoint); err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil {
-		return nil, errors.New("anthropic: endpoint: want https://host without a user name")
+	endpoint, err := provider.Endpoint(cmp.Or(cfg.Endpoint, defaultEndpoint))
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 	key := strings.TrimSpace(cfg.Getenv(keyVariable))
 	if key == "" {
-		return nil, fmt.Errorf("anthropic: %s is not set", keyVariable)
+		return nil, fmt.Errorf("%s: %s is not set", name, keyVariable)
 	}
 	client := sdk.NewClient(
 		// The SDK would otherwise take an address, headers and credentials from
 		// the environment, and the policy alone decides where code goes (ADR 0025).
 		option.WithoutEnvironmentDefaults(),
-		option.WithBaseURL(endpoint),
+		option.WithBaseURL(endpoint.String()),
 		option.WithAPIKey(key),
-		option.WithHTTPClient(&http.Client{
-			Transport: cfg.Transport,
-			// A redirect would send the source code somewhere the policy doesn't
-			// name.
-			CheckRedirect: func(*http.Request, []*http.Request) error {
-				return errors.New("the endpoint answered with a redirect")
-			},
-		}),
+		option.WithHTTPClient(provider.HTTPClient(cfg.Transport)),
 	)
-	return &claude{messages: client.Messages, model: cfg.Model, key: key}, nil
+	return Wrap(name, cfg.Model, key, client.Messages)
 }
 
 // Complete implements provider.Provider. The SDK retries temporary failures
@@ -86,7 +84,7 @@ func New(cfg Config) (provider.Provider, error) {
 func (c *claude) Complete(ctx context.Context, req provider.Request) (provider.Reply, error) {
 	schema, err := outputSchema(req.Schema)
 	if err != nil {
-		return provider.Reply{}, fmt.Errorf("anthropic: output schema: %w", err)
+		return provider.Reply{}, fmt.Errorf("%s: output schema: %w", c.name, err)
 	}
 	msg, err := c.messages.New(ctx, sdk.MessageNewParams{
 		Model:        c.model,
@@ -99,10 +97,10 @@ func (c *claude) Complete(ctx context.Context, req provider.Request) (provider.R
 		return provider.Reply{}, c.explain(err)
 	}
 	if msg == nil {
-		return provider.Reply{}, errors.New("anthropic: empty response")
+		return provider.Reply{}, fmt.Errorf("%s: empty response", c.name)
 	}
 	if msg.StopReason != sdk.StopReasonEndTurn {
-		return provider.Reply{}, stopped(msg)
+		return provider.Reply{}, fmt.Errorf("%s: %w", c.name, stopped(msg))
 	}
 	// The JSON is in the last text block.
 	text := ""
@@ -112,7 +110,7 @@ func (c *claude) Complete(ctx context.Context, req provider.Request) (provider.R
 		}
 	}
 	if text == "" {
-		return provider.Reply{}, errors.New("anthropic: the response has no text")
+		return provider.Reply{}, fmt.Errorf("%s: the response has no text", c.name)
 	}
 	return provider.Reply{
 		Output:    []byte(text),
@@ -145,11 +143,11 @@ func outputSchema(schema []byte) (map[string]any, error) {
 func stopped(msg *sdk.Message) error {
 	switch msg.StopReason {
 	case sdk.StopReasonMaxTokens:
-		return errors.New("anthropic: the answer reached the output token cap")
+		return errors.New("the answer reached the output token cap")
 	case sdk.StopReasonRefusal:
-		return fmt.Errorf("anthropic: the model declined the request (category %.*q)", maxMessage, msg.StopDetails.Category)
+		return fmt.Errorf("the model declined the request (category %.*q)", maxMessage, msg.StopDetails.Category)
 	default:
-		return fmt.Errorf("anthropic: the answer stopped early (%.*q)", maxMessage, msg.StopReason)
+		return fmt.Errorf("the answer stopped early (%.*q)", maxMessage, msg.StopReason)
 	}
 }
 
@@ -159,8 +157,18 @@ func stopped(msg *sdk.Message) error {
 func (c *claude) explain(err error) error {
 	var refused *sdk.Error
 	if !errors.As(err, &refused) {
-		return fmt.Errorf("anthropic: request failed: %w", err)
+		return fmt.Errorf("%s: request failed: %w", c.name, err)
 	}
-	text := strings.ReplaceAll(refused.Message, c.key, redacted)
-	return fmt.Errorf("anthropic: status %d %q: %.*q", refused.StatusCode, refused.Type(), maxMessage, text)
+	text := refused.Message
+	if text == "" {
+		// Amazon Bedrock puts its message at the top.
+		var body struct{ Message string }
+		if json.Unmarshal([]byte(refused.RawJSON()), &body) == nil {
+			text = body.Message
+		}
+	}
+	if c.key != "" {
+		text = strings.ReplaceAll(text, c.key, redacted)
+	}
+	return fmt.Errorf("%s: status %d %q: %.*q", c.name, refused.StatusCode, refused.Type(), maxMessage, text)
 }

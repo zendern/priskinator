@@ -176,6 +176,13 @@ func TestCompleteRefusedRequest(t *testing.T) {
 	}
 }
 
+func TestCompleteReadsAMessageAtTheTop(t *testing.T) {
+	a := &api{answers: []answer{{status: http.StatusForbidden, body: `{"message":"no access"}`}}}
+	if _, err := complete(t, a, Config{}); err == nil || err.Error() != `anthropic: status 403 "": "no access"` {
+		t.Errorf("error = %v", err)
+	}
+}
+
 func TestCompleteCutsALongMessage(t *testing.T) {
 	body := `{"type":"error","error":{"type":"invalid_request_error","message":"` + strings.Repeat("a", 1000) + `"}}`
 	_, err := complete(t, &api{answers: []answer{{status: http.StatusBadRequest, body: body}}}, Config{})
@@ -236,7 +243,7 @@ func TestCompleteBrokenSchema(t *testing.T) {
 }
 
 func TestNewRefuses(t *testing.T) {
-	const endpoint = "anthropic: endpoint: want https://host without a user name"
+	const endpoint = "anthropic: endpoint: want https://host without a user name or a query"
 	for name, tc := range map[string]struct {
 		cfg  Config
 		want string
