@@ -1,11 +1,13 @@
 package s3
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -26,9 +28,12 @@ import (
 
 const region = "us-east-1"
 
-var credentials = aws.CredentialsProviderFunc(func(context.Context) (aws.Credentials, error) {
+// owner has every permission in the test stores.
+var owner = aws.CredentialsProviderFunc(func(context.Context) (aws.Credentials, error) {
 	return aws.Credentials{AccessKeyID: "test", SecretAccessKey: "test-secret"}, nil
 })
+
+func jobToken(context.Context) (string, error) { return "job-token", nil }
 
 func evaluation(t *testing.T, platform string) evidence.Record {
 	t.Helper()
@@ -51,7 +56,23 @@ type server struct {
 	admin    *awss3.Client
 }
 
-func startServer(t *testing.T) server {
+// startServer starts the store, with options that go before its backend's.
+func startServer(t *testing.T, options ...string) server {
+	t.Helper()
+	dir := t.TempDir()
+	for _, d := range []string{"objects", "versions", "metadata"} {
+		if err := os.Mkdir(filepath.Join(dir, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := server{endpoint: startVersitygw(t, options, "posix", "--versioning-dir", filepath.Join(dir, "versions"),
+		"--sidecar", filepath.Join(dir, "metadata"), filepath.Join(dir, "objects"))}
+	s.admin = awss3.New(awss3.Options{Region: region, Credentials: owner, BaseEndpoint: &s.endpoint, UsePathStyle: true})
+	return s
+}
+
+// startVersitygw starts one versitygw process and returns its address.
+func startVersitygw(t *testing.T, options []string, command ...string) string {
 	t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -61,16 +82,9 @@ func startServer(t *testing.T) server {
 	if err := l.Close(); err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
-	for _, d := range []string{"objects", "versions", "metadata"} {
-		if err := os.Mkdir(filepath.Join(dir, d), 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
+	args := append([]string{"--port", address, "--region", region, "--health", "/health", "--quiet"}, options...)
 	log := &strings.Builder{}
-	cmd := exec.Command("versitygw", "--port", address, "--region", region, "--health", "/health", "--quiet",
-		"posix", "--versioning-dir", filepath.Join(dir, "versions"), "--sidecar", filepath.Join(dir, "metadata"),
-		filepath.Join(dir, "objects"))
+	cmd := exec.Command("versitygw", append(args, command...)...)
 	cmd.Env = []string{"ROOT_ACCESS_KEY=test", "ROOT_SECRET_KEY=test-secret"}
 	cmd.Stdout, cmd.Stderr = log, log
 	if err := cmd.Start(); err != nil {
@@ -83,19 +97,16 @@ func startServer(t *testing.T) server {
 			t.Log(log)
 		}
 	})
-	s := server{endpoint: "http://" + address}
 	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(20 * time.Millisecond) {
-		resp, err := http.Get(s.endpoint + "/health")
+		resp, err := http.Get("http://" + address + "/health")
 		if err == nil {
 			_ = resp.Body.Close()
-			break
+			return "http://" + address
 		}
 		if time.Now().After(deadline) {
 			t.Fatalf("versitygw did not start: %v", err)
 		}
 	}
-	s.admin = awss3.New(awss3.Options{Region: region, Credentials: credentials, BaseEndpoint: &s.endpoint, UsePathStyle: true})
-	return s
 }
 
 func (s server) bucket(t *testing.T, name string, lock bool) {
@@ -105,12 +116,16 @@ func (s server) bucket(t *testing.T, name string, lock bool) {
 	}
 }
 
+// store writes as the bucket's owner. role_test.go covers the gate's role.
 func (s server) store(t *testing.T, bucket string, days int) sink.Sink {
 	t.Helper()
-	st, err := New(Config{Bucket: bucket, Region: region, Endpoint: s.endpoint, RetentionDays: days, Credentials: credentials})
+	st, err := New(Config{
+		Bucket: bucket, Region: region, Endpoint: s.endpoint, RetentionDays: days, Role: roleARN, IdentityToken: jobToken,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	st.client = s.admin
 	return st
 }
 
@@ -177,7 +192,7 @@ func TestPutNeedsObjectLock(t *testing.T) {
 	}
 }
 
-// fake answers every request the same way and keeps them.
+// fake answers every request to the store the same way and keeps them.
 type fake struct {
 	status int
 	header http.Header
@@ -186,9 +201,27 @@ type fake struct {
 	// failures is how many requests fail with err; 0 means all of them.
 	failures int
 	seen     []*http.Request
+	// session is what the token exchange answers; empty means a session. The
+	// address and forms it was asked with are kept.
+	session   string
+	exchange  string
+	exchanges []string
 }
 
+const session1 = `<AssumeRoleWithWebIdentityResponse><AssumeRoleWithWebIdentityResult><Credentials>
+<AccessKeyId>AKIA1</AccessKeyId><SecretAccessKey>secret</SecretAccessKey><SessionToken>session-token</SessionToken>
+<Expiration>2099-01-01T00:00:00Z</Expiration></Credentials></AssumeRoleWithWebIdentityResult></AssumeRoleWithWebIdentityResponse>`
+
 func (f *fake) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.Method == http.MethodPost {
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			return nil, err
+		}
+		f.exchange, f.exchanges = r.URL.String(), append(f.exchanges, string(body))
+		answer := cmp.Or(f.session, session1)
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(answer)), Request: r}, nil
+	}
 	f.seen = append(f.seen, r)
 	if f.err != nil && (f.failures == 0 || len(f.seen) <= f.failures) {
 		return nil, f.err
@@ -198,7 +231,10 @@ func (f *fake) RoundTrip(r *http.Request) (*http.Response, error) {
 
 func fakeStore(t *testing.T, f *fake, cfg Config) *Store {
 	t.Helper()
-	cfg.Bucket, cfg.Region, cfg.Credentials, cfg.Transport = "evidence", region, credentials, f
+	cfg.Bucket, cfg.Region, cfg.Role, cfg.Transport = "evidence", region, roleARN, f
+	if cfg.IdentityToken == nil {
+		cfg.IdentityToken = jobToken
+	}
 	s, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -296,13 +332,17 @@ func TestPutRetries(t *testing.T) {
 }
 
 func TestNewRejectsBadConfig(t *testing.T) {
-	good := Config{Bucket: "b", Region: "r"}
+	good := Config{Bucket: "b", Region: "r", Role: roleARN, IdentityToken: jobToken}
 	for name, tt := range map[string]struct {
 		change func(*Config)
 		want   string
 	}{
 		"no bucket":          {func(c *Config) { c.Bucket = "" }, "want a bucket and a region"},
 		"no region":          {func(c *Config) { c.Region = "" }, "want a bucket and a region"},
+		"no role":            {func(c *Config) { c.Role = "" }, "want a role"},
+		"no identity token":  {func(c *Config) { c.IdentityToken = nil }, "want a role"},
+		"plain http for STS": {func(c *Config) { c.STSEndpoint = "http://sts.example" }, "token exchange: endpoint: want https"},
+		"store behind STS":   {func(c *Config) { c.Endpoint, c.STSEndpoint = "http://store.example", "https://sts.example" }, "store: endpoint: want https"},
 		"negative retention": {func(c *Config) { c.RetentionDays = -1 }, "retention of -1 days"},
 		"plain http":         {func(c *Config) { c.Endpoint = "http://store.example" }, "want https"},
 		"plain http by IP":   {func(c *Config) { c.Endpoint = "http://10.0.0.1" }, "want https"},
@@ -317,6 +357,64 @@ func TestNewRejectsBadConfig(t *testing.T) {
 		s, err := New(cfg)
 		if err == nil || !strings.Contains(err.Error(), tt.want) || s != nil || strings.Contains(err.Error(), "hunter2") {
 			t.Errorf("%s: New = %v, %v, want an error with %q", name, s, err, tt.want)
+		}
+	}
+}
+
+func TestSession(t *testing.T) {
+	for name, tt := range map[string]struct {
+		cfg           Config
+		address, name string
+	}{
+		"aws":          {Config{}, "https://sts.us-east-1.amazonaws.com/", "priskinator"},
+		"compatible":   {Config{Endpoint: "https://store.example"}, "https://store.example/", "priskinator"},
+		"separate STS": {Config{Endpoint: "https://store.example", STSEndpoint: "https://sts.example", Session: "run-7"}, "https://sts.example/", "run-7"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := &fake{status: http.StatusOK, header: http.Header{"X-Amz-Version-Id": {"1"}}}
+			s := fakeStore(t, f, tt.cfg)
+			for range 2 {
+				if err := s.Put(t.Context(), evaluation(t, "github-actions")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if len(f.exchanges) != 1 || f.exchange != tt.address {
+				t.Fatalf("%d exchanges at %s, want 1 at %s", len(f.exchanges), f.exchange, tt.address)
+			}
+			form, err := url.ParseQuery(f.exchanges[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			for k, want := range map[string]string{
+				"RoleArn": roleARN, "RoleSessionName": tt.name, "WebIdentityToken": "job-token", "DurationSeconds": "900",
+			} {
+				if got := form.Get(k); got != want {
+					t.Errorf("%s = %q, want %q", k, got, want)
+				}
+			}
+			h := f.seen[0].Header
+			if h.Get("X-Amz-Security-Token") != "session-token" || !strings.Contains(h.Get("Authorization"), "Credential=AKIA1/") {
+				t.Errorf("the store was not asked with the session: %v", h)
+			}
+		})
+	}
+}
+
+func TestSessionFailures(t *testing.T) {
+	gone := errors.New("no id-token permission")
+	for name, tt := range map[string]struct {
+		cfg     Config
+		session string
+		want    string
+	}{
+		"no token":      {Config{IdentityToken: func(context.Context) (string, error) { return "", gone }}, "", gone.Error()},
+		"empty answer":  {Config{}, "<AssumeRoleWithWebIdentityResponse><AssumeRoleWithWebIdentityResult/></AssumeRoleWithWebIdentityResponse>", "no credentials"},
+		"not an answer": {Config{}, "nope", "assume " + roleARN},
+	} {
+		f := &fake{status: http.StatusOK, session: tt.session}
+		err := fakeStore(t, f, tt.cfg).Put(t.Context(), evaluation(t, "github-actions"))
+		if err == nil || !strings.Contains(err.Error(), tt.want) || strings.Contains(err.Error(), "job-token") || len(f.seen) != 0 {
+			t.Errorf("%s: Put = %v after %d requests, want an error with %q and none", name, err, len(f.seen), tt.want)
 		}
 	}
 }

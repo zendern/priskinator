@@ -300,3 +300,18 @@ func TestTokenIsNeverPrinted(t *testing.T) {
 		t.Errorf("%d placeholders, want 26:\n%s", n, out.String())
 	}
 }
+
+func TestIdentityToken(t *testing.T) {
+	f := newFake()
+	got, err := IdentityToken(t.Context(), actions, f, "sts.amazonaws.com")
+	if err != nil || got.Reveal() != proof || len(f.seen) != 1 {
+		t.Fatalf("IdentityToken = %q, %v after %d requests, want the proof after 1", got.Reveal(), err, len(f.seen))
+	}
+	if url := f.seen[0].URL.String(); url != runnerURL+"&audience=sts.amazonaws.com" {
+		t.Errorf("asked %s", url)
+	}
+	_, err = IdentityToken(t.Context(), func(string) string { return "" }, f, "x")
+	if err == nil || !strings.Contains(err.Error(), "GitHub OIDC token") {
+		t.Errorf("IdentityToken without a job = %v", err)
+	}
+}
