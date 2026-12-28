@@ -85,7 +85,7 @@ run = "mise run --continue-on-error --output keep-order cover"
 # Not in all-tests: it opens pull requests on GitHub and needs a token there.
 [tasks.e2e]
 description = "Test the installed gate on GitHub, in E2E_REPOSITORY (the e2e workflow runs it nightly)"
-run = 'E2E_REPOSITORY="${E2E_REPOSITORY:-toro-fast-CHI/s4-target}" go test -count=1 -v -timeout 18m ./internal/e2e'
+run = 'E2E_REPOSITORY="${E2E_REPOSITORY:-toro-fast-CHI/priskinator-e2e}" go test -count=1 -v -timeout 18m ./internal/e2e'
 
 # Go's fuzzer runs one target per invocation, so each gets FUZZTIME. The seeds
 # are readable files in internal/changeset/testdata/fuzz-seeds/; its README
