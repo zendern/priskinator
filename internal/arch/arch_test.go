@@ -41,7 +41,7 @@ var allowed = map[string][]string{
 	"internal/policy":    {},
 
 	// Adapters take the core's types as data (ADR 0011).
-	"internal/ai":                       {"internal/ai/provider", "internal/changeset", "internal/policy"},
+	"internal/ai":                       {"internal/ai/provider", "internal/changeset", "internal/content", "internal/policy", "internal/verdict"},
 	"internal/ai/provider":              {},
 	"internal/ai/provider/anthropic":    {"internal/ai/provider"},
 	"internal/ai/provider/bedrock":      {"internal/ai/provider", "internal/ai/provider/anthropic"},
