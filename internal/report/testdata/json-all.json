@@ -17,6 +17,9 @@
   "triggers": [
     "G7.security-paths"
   ],
+  "trigger_risks": {
+    "G7.security-paths": "medium"
+  },
   "required_reviewers": [
     "security"
   ],

@@ -9,6 +9,7 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
+	"github.com/zendern/priskinator/internal/policy"
 	"github.com/zendern/priskinator/internal/scoring"
 	"github.com/zendern/priskinator/internal/verdict"
 )
@@ -109,12 +110,13 @@ func TestSchemaRejects(t *testing.T) {
 		"computed, no effective policy hash": func(m map[string]any) {
 			delete(m["policy"].(map[string]any), "sha256")
 		},
-		"empty policy":       func(m map[string]any) { m["policy"] = map[string]any{} },
-		"bad org hash":       func(m map[string]any) { m["policy"].(map[string]any)["org_sha256"] = "x" },
-		"empty risk":         func(m map[string]any) { m["risk"] = "" },
-		"computed, no score": func(m map[string]any) { delete(m, "score") },
-		"degraded, no error": func(m map[string]any) { delete(m, "error") },
-		"null triggers":      func(m map[string]any) { m["triggers"] = nil },
+		"empty policy":         func(m map[string]any) { m["policy"] = map[string]any{} },
+		"bad org hash":         func(m map[string]any) { m["policy"].(map[string]any)["org_sha256"] = "x" },
+		"empty risk":           func(m map[string]any) { m["risk"] = "" },
+		"computed, no score":   func(m map[string]any) { delete(m, "score") },
+		"degraded, no error":   func(m map[string]any) { delete(m, "error") },
+		"unknown trigger risk": func(m map[string]any) { m["trigger_risks"] = map[string]any{"G1.ci-workflows": "none"} },
+		"null triggers":        func(m map[string]any) { m["triggers"] = nil },
 	}
 	for name, edit := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -127,6 +129,33 @@ func TestSchemaRejects(t *testing.T) {
 				t.Error("schema accepted it")
 			}
 		})
+	}
+}
+
+// TestSchemaAcceptsVerdictsWithoutTriggerRisks keeps stored verdicts from
+// before the field valid.
+func TestSchemaAcceptsVerdictsWithoutTriggerRisks(t *testing.T) {
+	m := map[string]any{}
+	if err := json.Unmarshal([]byte(jsonOf(t, fullVerdict())), &m); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := m["trigger_risks"]; !ok {
+		t.Fatal("the full verdict has no trigger_risks")
+	}
+	delete(m, "trigger_risks")
+	if err := validate(t, compileSchema(t), mustJSON(t, m)); err != nil {
+		t.Error(err)
+	}
+}
+
+// A floor's risk is in the score, so trigger_risks holds triggers only.
+func TestJSONTriggerRisksLeaveOutFloors(t *testing.T) {
+	got := jsonOf(t, verdict.Verdict{
+		Triggers:  []string{"G6.build-scripts", "G9.suppressions"},
+		RuleRisks: map[string]policy.Risk{"G6.build-scripts": policy.RiskLow, "G9.suppressions": policy.RiskMedium, verdict.RuleFloor: policy.RiskHigh},
+	})
+	if want := "\"trigger_risks\": {\n    \"G6.build-scripts\": \"low\",\n    \"G9.suppressions\": \"medium\"\n  }"; !strings.Contains(got, want) {
+		t.Errorf("JSON = %s\nwant %s", got, want)
 	}
 }
 
@@ -167,7 +196,7 @@ func TestJSONFields(t *testing.T) {
 			t.Errorf("JSON = %s\nwant %q", got, want)
 		}
 	}
-	for _, absent := range []string{"base_sha", "merge_base_sha", "head_sha", "policy", "score", "error", "change_class", "descriptions"} {
+	for _, absent := range []string{"base_sha", "merge_base_sha", "head_sha", "policy", "score", "error", "change_class", "descriptions", "trigger_risks"} {
 		if strings.Contains(got, `"`+absent+`"`) {
 			t.Errorf("JSON = %s\nwant no %q when unknown or empty", got, absent)
 		}

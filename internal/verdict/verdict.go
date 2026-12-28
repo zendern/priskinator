@@ -61,7 +61,8 @@ type Verdict struct {
 	ChangeClass string
 	Triggers    []string
 	// RuleRisks is the risk each fired trigger fired at, plus RuleFloor when a
-	// scoring floor raised the score's risk. The verdict JSON leaves it out.
+	// scoring floor raised the score's risk. The verdict JSON records the
+	// triggers' risks here and each floor's under the score.
 	RuleRisks         map[string]policy.Risk
 	RequiredReviewers []string
 	// Descriptions give the policy's description of each fired or
@@ -206,6 +207,7 @@ func Failed(err error) Verdict {
 		Risk:        policy.RiskHigh,
 		HumanReview: HumanReviewRequired,
 		Triggers:    []string{TriggerEvaluationError},
+		RuleRisks:   map[string]policy.Risk{TriggerEvaluationError: policy.RiskHigh},
 		Reasons:     []Reason{{Rule: TriggerEvaluationError, Detail: msg}},
 		Evaluation:  EvaluationError,
 		Error:       msg,

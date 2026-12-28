@@ -15,6 +15,9 @@
     "triggers": [
       "evaluation-error"
     ],
+    "trigger_risks": {
+      "evaluation-error": "high"
+    },
     "required_reviewers": [],
     "reasons": [
       {
