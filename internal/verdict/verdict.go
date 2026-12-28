@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/zendern/priskinator/internal/changeset"
+	"github.com/zendern/priskinator/internal/codeowners"
 	"github.com/zendern/priskinator/internal/policy"
 	"github.com/zendern/priskinator/internal/scoring"
 	"github.com/zendern/priskinator/internal/triggers"
@@ -66,6 +67,10 @@ type Verdict struct {
 	// triggers' risks here and each floor's under the score.
 	RuleRisks         map[string]policy.Risk
 	RequiredReviewers []string
+	// CodeOwners are the owners of the changed files, from the base commit's
+	// CODEOWNERS (ADR 0044). The engine fills it in; the gate counts approvals
+	// with it, and the verdict JSON leaves it out.
+	CodeOwners []codeowners.Owned
 	// Descriptions give the policy's description of each fired or
 	// unevaluated rule that has one, so a report can say what the rule is for.
 	Descriptions map[string]string

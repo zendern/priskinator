@@ -24,6 +24,7 @@ flowchart TD
     internal_scoring["scoring"]
     internal_content["content"]
     internal_changeset["changeset"]
+    internal_codeowners["codeowners"]
     internal_policy["policy"]
   end
   subgraph layer4["Adapters"]
@@ -56,6 +57,7 @@ flowchart TD
   internal_gate --> internal_report
   internal_gate --> internal_verdict
   internal_engine --> internal_changeset
+  internal_engine --> internal_codeowners
   internal_engine --> internal_content
   internal_engine --> internal_fixture
   internal_engine --> internal_fixture_changes
@@ -68,6 +70,7 @@ flowchart TD
   internal_report --> internal_scoring
   internal_report --> internal_verdict
   internal_verdict --> internal_changeset
+  internal_verdict --> internal_codeowners
   internal_verdict --> internal_policy
   internal_verdict --> internal_scoring
   internal_verdict --> internal_triggers
@@ -96,6 +99,7 @@ flowchart TD
 | Core | `internal/scoring` | Package scoring computes the transparent additive risk score and its factor breakdown (ADR 0007). |
 | Core | `internal/content` | Package content runs pinned ast-grep rule packs over the added lines of a change (ADR 0006, ADR 0012, ADR 0026). |
 | Core | `internal/changeset` | Package changeset builds the normalized change set for a pull request from git, reading the head only as data (ADR 0005). |
+| Core | `internal/codeowners` | Package codeowners reads a CODEOWNERS file and says who owns the files a change touches (ADR 0044). |
 | Core | `internal/policy` | Package policy loads, validates, and layers priskinator policy: built-in defaults, org baseline, then repo policy, where a repo can loosen the defaults but only tighten the org baseline (ADR 0010). |
 | Adapters | `internal/forge/github` | Package github adapts GitHub's API for reading pull requests and posting results (ADR 0011, ADR 0017). |
 | Adapters | `internal/broker` | Package broker gets the short-lived GitHub token the gate publishes with. |

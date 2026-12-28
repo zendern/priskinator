@@ -30,7 +30,7 @@ var layers = []layer{
 	{"Orchestration and rendering", []string{"internal/engine", "internal/report"}},
 	{"Core", []string{
 		"internal/verdict", "internal/triggers", "internal/scoring", "internal/content",
-		"internal/changeset", "internal/policy",
+		"internal/changeset", "internal/codeowners", "internal/policy",
 	}},
 	{"Adapters", []string{
 		"internal/forge/github", "internal/broker", "internal/fetch", "internal/evidence",
