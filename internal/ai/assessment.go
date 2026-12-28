@@ -48,7 +48,7 @@ type Finding struct {
 
 // assessmentSchema is both sent to the provider and checked here. It keeps to
 // the keywords providers accept in an output schema, which leaves out number
-// ranges, so parse checks those itself.
+// ranges and text lengths, so parse checks those itself.
 //
 //go:embed assessment.v1.schema.json
 var assessmentSchema []byte
@@ -89,6 +89,9 @@ func parse(output []byte) (Assessment, error) {
 		if t.Line < 0 {
 			return Assessment{}, fmt.Errorf("/triggers/%d/line is negative", i)
 		}
+		if t.Rationale == "" {
+			return Assessment{}, fmt.Errorf("/triggers/%d/rationale is empty", i)
+		}
 	}
 	for i, f := range a.Findings {
 		if f.Line < 0 {
@@ -96,6 +99,9 @@ func parse(output []byte) (Assessment, error) {
 		}
 		if f.Confidence < 0 || f.Confidence > 1 {
 			return Assessment{}, fmt.Errorf("/findings/%d/confidence is not between 0 and 1", i)
+		}
+		if f.Category == "" || f.Rationale == "" {
+			return Assessment{}, fmt.Errorf("/findings/%d has an empty category or rationale", i)
 		}
 	}
 	return a, nil

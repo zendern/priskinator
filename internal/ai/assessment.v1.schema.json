@@ -27,7 +27,7 @@
             "type": "string",
             "pattern": "^ai\\.[a-z][a-z0-9-]*$"
           },
-          "rationale": { "description": "A short explanation for the reviewer.", "type": "string", "minLength": 1 },
+          "rationale": { "description": "A short explanation for the reviewer.", "type": "string" },
           "file": { "description": "The file's path, or empty for the whole change.", "type": "string" },
           "line": { "description": "The line in the new file, or 0 for none.", "type": "integer" }
         }
@@ -41,10 +41,10 @@
         "additionalProperties": false,
         "required": ["category", "severity", "confidence", "rationale", "file", "line"],
         "properties": {
-          "category": { "description": "The kind of problem, in a few words.", "type": "string", "minLength": 1 },
+          "category": { "description": "The kind of problem, in a few words.", "type": "string" },
           "severity": { "type": "string", "enum": ["low", "medium", "high"] },
           "confidence": { "description": "From 0 to 1.", "type": "number" },
-          "rationale": { "description": "A short explanation for the reviewer.", "type": "string", "minLength": 1 },
+          "rationale": { "description": "A short explanation for the reviewer.", "type": "string" },
           "file": { "description": "The file's path, or empty for the whole change.", "type": "string" },
           "line": { "description": "The line in the new file, or 0 for none.", "type": "integer" }
         }

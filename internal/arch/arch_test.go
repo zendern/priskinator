@@ -41,15 +41,19 @@ var allowed = map[string][]string{
 	"internal/policy":    {},
 
 	// Adapters take the core's types as data (ADR 0011).
-	"internal/ai":                    {"internal/ai/provider", "internal/changeset", "internal/policy"},
-	"internal/ai/provider":           {},
-	"internal/ai/provider/anthropic": {"internal/ai/provider"},
-	"internal/broker":                {},
-	"internal/evidence":              {"internal/policy", "internal/report", "internal/verdict"},
-	"internal/evidence/sink":         {"internal/evidence"},
-	"internal/evidence/sink/file":    {"internal/evidence", "internal/evidence/sink"},
-	"internal/fetch":                 {},
-	"internal/forge/github":          {"internal/changeset", "internal/policy", "internal/report", "internal/verdict"},
+	"internal/ai":                       {"internal/ai/provider", "internal/changeset", "internal/policy"},
+	"internal/ai/provider":              {},
+	"internal/ai/provider/anthropic":    {"internal/ai/provider"},
+	"internal/ai/provider/bedrock":      {"internal/ai/provider", "internal/ai/provider/anthropic"},
+	"internal/ai/provider/openai":       {"internal/ai/provider"},
+	"internal/ai/provider/providertest": {"internal/ai/provider"},
+	"internal/ai/provider/vertex":       {"internal/ai/provider", "internal/ai/provider/anthropic"},
+	"internal/broker":                   {},
+	"internal/evidence":                 {"internal/policy", "internal/report", "internal/verdict"},
+	"internal/evidence/sink":            {"internal/evidence"},
+	"internal/evidence/sink/file":       {"internal/evidence", "internal/evidence/sink"},
+	"internal/fetch":                    {},
+	"internal/forge/github":             {"internal/changeset", "internal/policy", "internal/report", "internal/verdict"},
 
 	// Fixtures, the test helpers and this package. internal/testgit and
 	// internal/fixture/fixturetest are imported only by tests, so no entry lists

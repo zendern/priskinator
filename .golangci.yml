@@ -201,9 +201,11 @@ linters:
           files:
             - $all
             - "!**/internal/ai/provider/anthropic/**"
+            - "!**/internal/ai/provider/bedrock/**"
+            - "!**/internal/ai/provider/vertex/**"
           deny:
             - pkg: github.com/anthropics/anthropic-sdk-go
-              desc: the Anthropic SDK stays inside internal/ai/provider/anthropic (ADR 0046)
+              desc: the Anthropic SDK stays inside the adapters that use it, under internal/ai/provider (ADR 0046)
         # Test helpers. internal/testgit builds scratch git repositories with
         # the test's settings, not the hardened ones in changeset, and
         # internal/fixture/fixturetest links the testing package, so production
@@ -217,6 +219,8 @@ linters:
               desc: internal/testgit is a test helper; import it only from _test.go files (ADR 0005)
             - pkg: github.com/zendern/priskinator/internal/fixture/fixturetest
               desc: internal/fixture/fixturetest links the testing package; use internal/fixture outside tests (ADR 0010)
+            - pkg: github.com/zendern/priskinator/internal/ai/provider/providertest
+              desc: internal/ai/provider/providertest checks adapters in tests; import it only from _test.go files (ADR 0046)
         # One package per job across the module.
         consistency:
           files:

@@ -35,24 +35,36 @@ What an adapter does (`internal/ai/provider/<name>`):
 - It follows no redirect and never falls back to another model, even when the provider offers that for refused requests.
 - It returns an answer only when the model finished it. A refusal, an answer cut off at the token cap and any stop reason it doesn't know are errors.
 - Its errors never hold the request, the credential or the model's text. A message from the provider is shortened and quoted.
+- Amazon Bedrock and Google Vertex AI have no default endpoint, because the endpoint decides the region. A Bedrock endpoint is a `bedrock-runtime` host, and the region is read from it. A Vertex AI endpoint goes on to the project and location: `https://aiplatform.googleapis.com/v1/projects/<project>/locations/<location>`. Region and project variables in the environment are ignored.
 - It sets no effort, thinking or sampling options. Which ones a model accepts differs, so they wait for the evaluation set (#59).
+
+The first four adapters:
+
+| `ai.provider` | Models | Called through | Credential |
+|---|---|---|---|
+| `anthropic` | Claude | Anthropic's SDK | `ANTHROPIC_API_KEY` |
+| `bedrock` | Claude | Anthropic's SDK, on `bedrock-runtime`, which serves every Claude model | The AWS default chain, or `AWS_BEARER_TOKEN_BEDROCK` |
+| `vertex` | Claude | Anthropic's SDK | Google's Application Default Credentials |
+| `openai-compatible` | Any | Plain HTTP to `/chat/completions` | `OPENAI_API_KEY`, if the server needs one |
+
+`openai-compatible` uses plain HTTP because OpenAI's SDK follows OpenAI, and the adapter needs only the fields every such server knows. OpenAI and Azure OpenAI get the output cap as `max_completion_tokens`, everyone else as `max_tokens`. Other vendors' models on Bedrock and Vertex AI use other APIs and are not supported.
 
 What is shared (`internal/ai`):
 
 - `Run` needs an output token cap and a timeout, and won't call a provider without them. The timeout covers the retries.
-- One JSON Schema is sent to the provider and checked again on the answer, whatever the provider promises. It uses only keywords the providers accept, so number ranges are checked in code.
+- One JSON Schema is sent to the provider and checked again on the answer, whatever the provider promises. It uses only keywords the providers accept, so number ranges and text lengths are checked in code.
 - AI trigger IDs must start with `ai.`, so a model can't name a policy rule. `file` is empty and `line` is 0 when a reason is about the whole change.
 
 ### Consequences
 
 - Good, because a new provider is one package and can't loosen the checks.
-- Good, because the SDK stays in one package, enforced by a depguard rule.
-- Bad, because Anthropic's SDK adds about a dozen indirect dependencies.
+- Good, because an SDK stays in the adapters that need it, enforced by a depguard rule.
+- Bad, because Anthropic's SDK brings the AWS and Google SDKs, and with them many indirect dependencies.
 - Bad, because a refused or cut-off answer always costs a human review, even where another model would have answered.
 
 ### Confirmation
 
-Tests replay responses for each stop reason, a refused request, an outage and a redirect, and check that the environment can't change the address or the headers. The schema tests cover missing, extra, mistyped and out-of-range values.
+Every adapter passes the same contract tests (`internal/ai/provider/providertest`): a finished answer, one cut off, a refusal, no text, a refused request, an outage and a redirect. Each adapter's own tests check that the environment can't change where the request goes. Claude's tests replay a response for each stop reason. The schema tests cover missing, extra, mistyped and out-of-range values.
 
 ## Pros and Cons of the Options
 
