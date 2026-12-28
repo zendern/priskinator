@@ -109,6 +109,13 @@ line. A policy can raise the comment-only risk with `comment_only: {risk:
 medium}`, or keep a rule's full risk for every edit with `comment_only: full`
 on that rule.
 
+### Waived rules
+
+A policy can waive a rule for some paths until a date (ADR 0045). The verdict
+then lists each file it covered as `waiver`, with who owns the waiver and its
+last day, and counts down the last 14 days. An expired waiver is named too, so
+you can see why the rule fires again.
+
 ## Score
 
 Five factors each add points. The comment shows only the factors that added

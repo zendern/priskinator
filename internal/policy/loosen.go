@@ -40,6 +40,9 @@ func Loosenings(from, to *Policy) []Weakening {
 	}
 	f.AI.Allowed, f.AI.Provider, f.AI.Model, f.AI.Endpoint = t.AI.Allowed, t.AI.Provider, t.AI.Model, t.AI.Endpoint
 
+	ws = append(ws, widerWaivers(f.Waivers, t.Waivers)...)
+	f.Waivers = t.Waivers
+
 	// A rule that was off protected nothing, so no change to it loosens.
 	for id, r := range f.Triggers {
 		if !r.IsEnabled() {

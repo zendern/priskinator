@@ -24,12 +24,15 @@ func WriteExplanation(w io.Writer, v verdict.Verdict, p *policy.Policy) error {
 		explainRule(&b, id, v, p)
 	}
 
-	var other []string
+	var other, waivers []string
 	for _, r := range v.Reasons {
-		if !slices.Contains(v.Triggers, r.Rule) {
+		if r.Rule == verdict.RuleWaiver {
+			waivers = append(waivers, reasonText(r))
+		} else if !slices.Contains(v.Triggers, r.Rule) {
 			other = append(other, r.Rule+": "+reasonText(r))
 		}
 	}
+	section(&b, "waivers", waivers)
 	section(&b, "floors and score", other)
 	section(&b, "not checked yet", v.NotEvaluated)
 

@@ -43,3 +43,10 @@ func TestExplanationNamesMissingLayers(t *testing.T) {
 		t.Errorf("explanation = %s", got)
 	}
 }
+
+func TestExplanationListsWaivers(t *testing.T) {
+	v := verdict.Verdict{Reasons: []verdict.Reason{{Rule: verdict.RuleWaiver, File: "a.go", Detail: "W-1 waives G3.x"}}}
+	if got := explanation(t, v, nil); !strings.Contains(got, "\nwaivers:\n  - a.go: W-1 waives G3.x\n") || strings.Contains(got, "floors and score") {
+		t.Errorf("explanation = %s, want the waiver in its own section", got)
+	}
+}

@@ -73,6 +73,8 @@ type Policy struct {
 	// CommentOnly sets how path rules treat changes that only edit inert
 	// comments (ADR 0027).
 	CommentOnly CommentOnly `yaml:"comment_only"`
+	// Waivers are time-limited exceptions to rules (ADR 0045).
+	Waivers []Waiver `yaml:"waivers,omitempty"`
 }
 
 // CommentOnly sets how path rules treat a file whose change only edits inert

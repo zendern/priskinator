@@ -643,6 +643,26 @@ func fieldCases() []fieldCase {
 			check: func(t *testing.T, got *Policy) { intsEq(t, "timeout_seconds", &got.AI.TimeoutSeconds, 60) },
 		},
 		{
+			field: "waivers", dir: weaken, name: "waive a rule the org sets",
+			org:  "version: 1\ntriggers: {G1.ci-workflows: {risk: high}}\n",
+			repo: "version: 1\nwaivers: [{id: W-1, rule: G1.ci-workflows, paths: [a], justification: j, owner: o, expires: 2027-01-31}]\n", paths: []string{"/waivers/W-1"},
+			check: func(t *testing.T, got *Policy) {
+				if got.Waivers != nil {
+					t.Errorf("waivers = %+v, want none", got.Waivers)
+				}
+			},
+		},
+		{
+			field: "waivers", dir: tighten, name: "an org waiver stands when the repo repeats it",
+			org:  "version: 1\nwaivers: [{id: W-1, rule: G1.ci-workflows, paths: [a], justification: j, owner: o, expires: 2027-01-31}]\n",
+			repo: "version: 1\nwaivers: [{id: W-1, rule: G1.ci-workflows, paths: [a], justification: j, owner: o, expires: 2027-01-31}]\n",
+			check: func(t *testing.T, got *Policy) {
+				if len(got.Waivers) != 1 {
+					t.Errorf("waivers = %+v, want the org's once", got.Waivers)
+				}
+			},
+		},
+		{
 			field: "ai.timeout_seconds", dir: tighten, name: "lower the timeout",
 			org:   "version: 1\nai: {enabled: true, timeout_seconds: 60}\n",
 			repo:  "version: 1\nai: {timeout_seconds: 30}\n",
@@ -1049,7 +1069,8 @@ ai: {enabled: true, required: true, provider: bedrock, model: m, endpoint: "http
 	// TestEveryFieldHasBothCases gives every setting a weakening case, so
 	// this fails for a setting whose reported path the org file can't lock.
 	for _, tc := range fieldCases() {
-		if tc.dir != weaken {
+		// A waiver is locked by the rule it waives, not by its own path.
+		if tc.dir != weaken || tc.field == "waivers" {
 			continue
 		}
 		for _, p := range tc.paths {

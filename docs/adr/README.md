@@ -47,6 +47,7 @@ Decisions for priskinator, recorded per [ADR 0001](0001-record-architecture-deci
 | [0040](0040-pin-ast-grep-only-in-mise.md) | Pin ast-grep only in `mise.toml` | accepted |
 | [0042](0042-release-from-a-tag.md) | Release from a pushed tag, and publish only files whose provenance verifies | proposed |
 | [0044](0044-count-approvals-in-the-gate.md) | Count approvals against the verdict in the gate | proposed |
+| [0045](0045-time-limited-waivers.md) | Waive a rule for some paths until a date | proposed |
 
 ## Open decisions
 
