@@ -25,9 +25,39 @@
 
 </div>
 
-priskinator runs in CI against pull requests. It decides, deterministically, when a human must review a change: changes to CI, linters, hooks, tests, auth, or the gate itself always require review, and everything else is tiered by a transparent risk score. An optional AI pass can raise the risk level but never lower it. Every decision is recorded as evidence for SOC 2 and ISO 27001.
+AI writes code faster than people can review it. Rating each change by risk shows reviewers where to look first, and is the first step to merging low-risk changes automatically, up to the risk a team accepts. Teams under SOC 2 or similar rules also have to prove how each change was controlled, which takes fixed rules and an audit trail, not a model's opinion. [Why priskinator](https://zendern.github.io/priskinator/why.html) says more.
 
-To use it in a repository, see [Set up the gate](docs/setup.md).
+priskinator rates the merge risk of a pull request and says when a human must review it. The rules are fixed and explained, so the same change always gets the same answer:
+
+- **Some changes always need a human**: changes to CI, linters, hooks, tests, auth, dependencies, or the gate itself.
+- **Everything else gets a risk score** of low, medium or high, with each point accounted for.
+- **When a check can't run, the rating goes up**, never down.
+
+[How priskinator rates a PR](docs/verdict.md) lists the rules and the score.
+
+It is early: until 1.0, any release may change a format. The gate advises and doesn't block merges yet, and a person reviews every change. Automatic approval of low-risk changes, an optional AI pass, which can raise a rating but never lower it, and write-once evidence storage for SOC 2 and ISO 27001 audits are planned.
+
+## Use it on pull requests
+
+[Set up the gate](docs/setup.md) to rate every pull request in GitHub Actions and post the result as a check. It starts in a mode that blocks nothing and posts only that check. A repository can adjust the rules in `.priskinator/policy.yaml`; [this repository's policy](.priskinator/policy.yaml) is an example.
+
+## Use it on your machine
+
+Each [release](https://github.com/zendern/priskinator/releases) has binaries for Linux and macOS, on amd64 and arm64. Verify the archive you download before you unpack it:
+
+```sh
+gh attestation verify priskinator_*.tar.gz --repo zendern/priskinator --signer-workflow zendern/priskinator/.github/workflows/release.yml
+```
+
+priskinator also needs `git`, [ast-grep](https://ast-grep.github.io) and [gitleaks](https://github.com/gitleaks/gitleaks) on your `PATH`, at the versions in [`mise.toml`](mise.toml). Without the last two, every change is rated high. Then rate a branch in its clone:
+
+```sh
+priskinator evaluate           # rate what this branch adds to the default branch
+priskinator evaluate --pr 123  # rate a GitHub pull request, with a token in GH_TOKEN
+priskinator explain            # show why the branch got its rating
+```
+
+## Design
 
 Design decisions live in [`docs/adr/`](docs/adr/README.md).
 
@@ -48,6 +78,7 @@ mise run mutate     # mutation testing with gremlins (slow; BASE=<ref> mise run 
 mise run vuln       # govulncheck
 mise run licenses   # dependency license check
 mise run build      # ./bin/priskinator
+mise run release-check  # is main ready for a release? (docs/releasing.md)
 ```
 
 Layout:
