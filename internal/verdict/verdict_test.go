@@ -74,6 +74,7 @@ func TestFailed(t *testing.T) {
 		Risk:        policy.RiskHigh,
 		HumanReview: HumanReviewRequired,
 		Triggers:    []string{TriggerEvaluationError},
+		RuleRisks:   map[string]policy.Risk{TriggerEvaluationError: policy.RiskHigh},
 		Reasons:     []Reason{{Rule: TriggerEvaluationError, Detail: "git diff: exit 128"}},
 		Evaluation:  EvaluationError,
 		Error:       "git diff: exit 128",

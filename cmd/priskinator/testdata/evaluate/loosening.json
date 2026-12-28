@@ -17,6 +17,10 @@
     "G2.gate-governance",
     "policy-loosening"
   ],
+  "trigger_risks": {
+    "G2.gate-governance": "high",
+    "policy-loosening": "high"
+  },
   "required_reviewers": [
     "platform"
   ],

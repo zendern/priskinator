@@ -39,6 +39,7 @@ type jsonVerdict struct {
 	BotEligible       bool              `json:"bot_eligible"`
 	ChangeClass       string            `json:"change_class,omitempty"`
 	Triggers          []string          `json:"triggers"`
+	TriggerRisks      map[string]string `json:"trigger_risks,omitempty"`
 	RequiredReviewers []string          `json:"required_reviewers"`
 	Descriptions      map[string]string `json:"descriptions,omitempty"`
 	Reasons           []jsonReason      `json:"reasons"`
@@ -123,6 +124,14 @@ func toJSON(v verdict.Verdict) jsonVerdict {
 		NotEvaluated:      v.NotEvaluated,
 		Evaluation:        string(v.Evaluation),
 		Error:             v.Error,
+	}
+	for _, id := range v.Triggers {
+		if risk, ok := v.RuleRisks[id]; ok {
+			if out.TriggerRisks == nil {
+				out.TriggerRisks = map[string]string{}
+			}
+			out.TriggerRisks[id] = string(risk)
+		}
 	}
 	if p := (jsonPolicy{SHA256: v.Inputs.PolicySHA256, OrgSHA256: v.Inputs.OrgPolicySHA256, RepoSHA256: v.Inputs.RepoPolicySHA256}); p != (jsonPolicy{}) {
 		out.Policy = &p
