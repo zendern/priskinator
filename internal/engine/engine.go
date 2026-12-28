@@ -174,7 +174,7 @@ func evaluate(ctx context.Context, req Request, k *known) (verdict.Verdict, erro
 			headPF = basePF
 		}
 	}
-	hp, proposed := headChanges(guard, org, res.Policy, basePF, headPF)
+	hp, proposed := headChanges(guard, org, res, basePF, headPF)
 	markCommentOnly(ctx, req, cs, gopts)
 	markTests(ctx, req, cs, gopts)
 	return verdict.Evaluate(verdict.Input{
@@ -528,17 +528,22 @@ func (f policyFile) equal(other policyFile) bool {
 }
 
 // headChanges compares the head's repo policy with the base's, so the verdict
-// can call out each loosening before it takes effect (ADR 0010). When the
-// change edits the policy, it returns the head's own weakenings. When the
-// change deletes the policy or makes it invalid, every later change would get
-// the org baseline and defaults alone, so it returns each base rule that
-// would stop applying (policy.Loosenings), and says which happened. The org
-// baseline has already been resolved once, so it cannot fail here; if it
-// did, the head policy is reported as invalid, which fails closed. guard
+// can call out each loosening before it takes effect (ADR 0010, ADR 0020). It
+// returns every way the head's effective policy is looser than the base's
+// (policy.Loosenings), so a rule the repo set for itself counts even while
+// the head is still tighter than the defaults. When the change deletes the
+// policy or makes it invalid, every later change would get the org baseline
+// and defaults alone, so those are what the base is compared with, and
+// HeadPolicy says which happened. For an edit it also returns what the head
+// loosens or tries to loosen in the org baseline and defaults that the base
+// does not, unless the comparison with the base already covers that field.
+//
+// The org baseline has already been resolved once, so it cannot fail here; if
+// it did, the head policy is reported as invalid, which fails closed. guard
 // holds the head policy to the same exclusion limits as the base's, judged
 // against the same tracked files, so a refusal the base already reports is
 // not a new loosening.
-func headChanges(guard func(*policy.Result) scoring.Generated, org []byte, baseEffective *policy.Policy, base, head policyFile) (verdict.HeadPolicy, []policy.Weakening) {
+func headChanges(guard func(*policy.Result) scoring.Generated, org []byte, baseRes *policy.Result, base, head policyFile) (verdict.HeadPolicy, []policy.Weakening) {
 	hp := verdict.HeadPolicy{Path: PolicyPath}
 	if head.equal(base) {
 		return hp, nil
@@ -551,10 +556,15 @@ func headChanges(guard func(*policy.Result) scoring.Generated, org []byte, baseE
 	}
 	hp.Err = res.ConfigErr
 	guard(res)
+	lost := policy.Loosenings(baseRes.Policy, res.Policy)
 	if hp.Deleted || hp.Err != nil {
-		return hp, policy.Loosenings(baseEffective, res.Policy)
+		return hp, lost
 	}
-	return hp, res.Weakenings
+	own := slices.DeleteFunc(res.Weakenings, func(w policy.Weakening) bool {
+		return slices.Contains(baseRes.Weakenings, w) ||
+			w.Applied && slices.ContainsFunc(lost, func(l policy.Weakening) bool { return l.Path == w.Path })
+	})
+	return hp, append(own, lost...)
 }
 
 // marshalPolicy encodes the effective policy for hashing. Tests replace it to

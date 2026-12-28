@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -105,7 +106,7 @@ func TestHeadChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defaults := policy.Defaults()
+	defaults := &policy.Result{Policy: policy.Defaults()}
 
 	hp, got := headChanges(noGuard, nil, defaults, none, file(loose))
 	if len(got) != 1 || got[0].Path != "/limits/max_changed_lines" || hp.Deleted || hp.Err != nil || hp.Path != PolicyPath {
@@ -118,9 +119,18 @@ func TestHeadChanges(t *testing.T) {
 		t.Errorf("no policy on either side = %+v, %+v; want nothing", hp, got)
 	}
 
-	hp, got = headChanges(noGuard, nil, tightEff.Policy, file(tight), none)
+	hp, got = headChanges(noGuard, nil, tightEff, file(tight), none)
 	if !hp.Deleted || hp.Err != nil || len(got) != 1 || got[0].Message != "raises 4000 to 5000" {
 		t.Errorf("deleted tight policy = %+v, %+v; want the lost limit", hp, got)
+	}
+	// Deleting the policy proposes nothing of its own, so what the guard
+	// refuses without it, such as a .gitattributes mark, is not a loosening.
+	refuse := func(r *policy.Result) scoring.Generated {
+		r.Refuse(AttributesPath, "refused")
+		return noGuard(r)
+	}
+	if hp, got := headChanges(refuse, nil, tightEff, file(tight), none); !hp.Deleted || len(got) != 1 || got[0].Path == AttributesPath {
+		t.Errorf("deleted policy with a refused mark = %+v, %+v; want only the lost limit", hp, got)
 	}
 	hp, got = headChanges(noGuard, nil, defaults, file(loose), none)
 	if !hp.Deleted || len(got) != 0 {
@@ -128,7 +138,7 @@ func TestHeadChanges(t *testing.T) {
 	}
 
 	for name, data := range map[string][]byte{"invalid": []byte("version: 99\n"), "empty file": {}} {
-		hp, got = headChanges(noGuard, nil, tightEff.Policy, file(tight), file(data))
+		hp, got = headChanges(noGuard, nil, tightEff, file(tight), file(data))
 		if hp.Err == nil || hp.Deleted || len(got) != 1 || got[0].Message != "raises 4000 to 5000" {
 			t.Errorf("%s head policy = %+v, %+v; want its error and the lost limit", name, hp, got)
 		}
@@ -140,6 +150,79 @@ func TestHeadChanges(t *testing.T) {
 
 	if hp, got := headChanges(noGuard, []byte("version: 99\n"), defaults, none, file(loose)); hp.Err == nil || got != nil {
 		t.Errorf("invalid org baseline = %+v, %+v; want it reported as an invalid head policy", hp, got)
+	}
+}
+
+// An edit is compared with the base's own policy as well as the defaults, and
+// each loosened field is called out once.
+func TestHeadChangesCallsOutLoosenedRepoRules(t *testing.T) {
+	const org = "version: 1\ntriggers:\n  G1.ci-workflows:\n    risk: high\n"
+	limit := func(n int) string { return fmt.Sprintf("version: 1\nlimits:\n  max_changed_lines: %d\n", n) }
+	for name, tc := range map[string]struct {
+		base, head string
+		want       []string
+	}{
+		"still tighter than the defaults": {limit(4000), limit(4500), []string{"/limits/max_changed_lines raises 4000 to 4500"}},
+		"past the defaults too":           {limit(4000), limit(9000), []string{"/limits/max_changed_lines raises 4000 to 9000"}},
+		"loosens a loosening further":     {limit(6000), limit(9000), []string{"/limits/max_changed_lines raises 6000 to 9000"}},
+		// As before this comparison: the head still loosens the default.
+		"tightens a loosening": {limit(9000), limit(8000), []string{"/limits/max_changed_lines raises 5000 to 8000"}},
+		"tightens":             {limit(4500), limit(4000), nil},
+		"loosening in force, another field": {
+			limit(9000), limit(9000) + "  max_changed_files: 100\n", nil,
+		},
+		// Both the base and the head score below the default, so the message
+		// matches the loosening already in force. It must still be called out.
+		"lowers points again": {
+			"version: 1\nscoring:\n  factors:\n    size:\n      - {points: 20}\n",
+			"version: 1\nscoring:\n  factors:\n    size:\n      - {points: 10}\n",
+			[]string{"/scoring/factors/size gives some values fewer points than the baseline"},
+		},
+		"an org rule": {
+			"version: 1\n", "version: 1\ntriggers:\n  G1.ci-workflows:\n    risk: low\n",
+			[]string{"/triggers/G1.ci-workflows/risk lowers the risk floor from high to low"},
+		},
+		"refused and loosened at one path": {
+			"version: 1\n", "version: 1\nscoring:\n  exclude_paths: [\"**\", \"docs/**\"]\n",
+			[]string{
+				"/scoring/exclude_paths refuses **: it names no directory, file name or extension, so it matches every path",
+				"/scoring/exclude_paths excludes paths the baseline scores: docs/**",
+			},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			baseRes, err := policy.Resolve([]byte(org), []byte(tc.base))
+			if err != nil || baseRes.ConfigErr != nil {
+				t.Fatalf("Resolve: %v, %v", err, baseRes.ConfigErr)
+			}
+			hp, ws := headChanges(noGuard, []byte(org), baseRes, policyFile{[]byte(tc.base), true}, policyFile{[]byte(tc.head), true})
+			if hp.Deleted || hp.Err != nil {
+				t.Fatalf("head policy = %+v, want an edit", hp)
+			}
+			var got []string
+			for _, w := range ws {
+				got = append(got, w.Path+" "+w.Message)
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("proposed\n%q\nwant\n%q", got, tc.want)
+			}
+		})
+	}
+}
+
+// Issue #162's example: the repo raises its own limit and stays under the
+// default.
+func TestEvaluateCallsOutALoosenedRepoRule(t *testing.T) {
+	r := testgit.New(t)
+	r.Write(PolicyPath, "version: 1\nlimits:\n  max_changed_lines: 4000\n")
+	base := r.Commit("base")
+	r.Write(PolicyPath, "version: 1\nlimits:\n  max_changed_lines: 4500\n")
+	head := r.Commit("raise")
+
+	v := Evaluate(context.Background(), Request{Repo: r.Dir, Base: base, Head: head})
+	want := []verdict.Reason{{Rule: verdict.TriggerPolicyLoosening, File: "/limits/max_changed_lines", Detail: "raises 4000 to 4500"}}
+	if got := policyReasons(v); !slices.Equal(got, want) || !slices.Contains(v.Triggers, verdict.TriggerPolicyLoosening) {
+		t.Errorf("triggered %v, reasons %+v; want %+v", v.Triggers, got, want)
 	}
 }
 

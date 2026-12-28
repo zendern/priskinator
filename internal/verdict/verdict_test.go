@@ -207,20 +207,14 @@ func TestEvaluateProposedLoosening(t *testing.T) {
 	inForce := policy.Weakening{Path: "/limits/max_file_bytes", Message: "raises 1 to 2"}
 	res := &policy.Result{Policy: policy.Defaults(), Weakenings: []policy.Weakening{inForce}}
 
-	v := Evaluate(Input{Policy: res, ChangeSet: docs(), Proposed: []policy.Weakening{inForce}})
-	if slices.Contains(v.Triggers, TriggerPolicyLoosening) {
-		t.Error("a loosening already in force fired policy-loosening")
-	}
-
 	applied := inForce
 	applied.Applied = true
-	v = Evaluate(Input{Policy: &policy.Result{Policy: policy.Defaults(), Weakenings: []policy.Weakening{applied}}, ChangeSet: docs()})
+	v := Evaluate(Input{Policy: &policy.Result{Policy: policy.Defaults(), Weakenings: []policy.Weakening{applied}}, ChangeSet: docs()})
 	if len(v.Reasons) != 0 || len(v.Triggers) != 0 {
 		t.Errorf("a merged, applied loosening showed on an unrelated change: %+v", v)
 	}
 
 	added := []policy.Weakening{
-		inForce,
 		{Path: "/limits/max_file_bytes", Message: "raises 1 to 3"},
 		{Path: "/triggers/G7.security-paths/paths", Message: "removes baseline paths: [**/session*/**]"},
 	}
