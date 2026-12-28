@@ -7,7 +7,7 @@ are all built. Checked against `main` and the open pull requests on 2026-12-28.
 ## The system
 
 Green is on `main`, yellow is in an open pull request, grey is not started.
-Nothing in this diagram is yellow today.
+Yellow today: approval counting.
 
 ```mermaid
 flowchart TD
@@ -58,7 +58,8 @@ flowchart TD
   classDef review fill:#fff1c2,stroke:#9a7400,color:#3a2c00
   classDef planned fill:#ececec,stroke:#777,color:#333
   class pr,signal,caller,trust,repopolicy,workflow,action,image,gate,engine,rules,evidence,broker,check built
-  class orgpolicy,drift,auditor,ai,approvals,provider,store planned
+  class approvals review
+  class orgpolicy,drift,auditor,ai,provider,store planned
 ```
 
 The engine already accepts an org baseline as a file (`--org-policy`). It is
@@ -77,7 +78,7 @@ is green for the public octo-sts only.
 | Gate in shadow and advisory modes | [0017](../adr/0017-actions-gate-with-oidc-token-broker.md), [0029](../adr/0029-start-the-gate-from-workflow-run.md) | On `main`, running here in advisory mode | v0.1.0 |
 | Signed binaries and changelog | [0011](../adr/0011-platform-and-distribution.md) | In #240 (#141) | v0.1.0 |
 | Write-once store, merge record collector, waivers, auditor report | [0009](../adr/0009-compliance-evidence-and-segregation-of-duties.md) | Not started (#48, #49, #50, #54) | v0.2.0 |
-| Approval counting | [0004](../adr/0004-what-a-low-risk-verdict-permits.md) | Not started (#44) | v0.2.0 |
+| Approval counting | [0004](../adr/0004-what-a-low-risk-verdict-permits.md), [0044](../adr/0044-count-approvals-in-the-gate.md) | In review (#44) | v0.2.0 |
 | Settings check, self-hosted broker | [0005](../adr/0005-trust-boundary-and-enforcement.md), [0017](../adr/0017-actions-gate-with-oidc-token-broker.md) | Not started (#52, #41) | v0.2.0 |
 | AI assessment | [0008](../adr/0008-ai-assessment-layer.md), [0025](../adr/0025-org-allowlist-for-ai-providers.md) | Policy fields only (#55 to #59) | v0.3.0 |
 | Required check, break-glass | [0009](../adr/0009-compliance-evidence-and-segregation-of-duties.md), [0013](../adr/0013-rollout-and-calibration.md) | Not started (#60, #51) | After 1.0 |

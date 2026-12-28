@@ -102,7 +102,8 @@ var commitID = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 // The token for that is fetched before the evaluation, so a run that can't post
 // fails early, and is revoked at the end. When the default branch moves during
 // the evaluation, Run evaluates again, so that an outdated policy doesn't
-// decide. Outside shadow mode it then shows the verdict on the pull requests
+// decide. The check also says which approvals the verdict still needs (ADR
+// 0044). Outside shadow mode it then shows the verdict on the pull requests
 // too.
 //
 // An error means the verdict was not written or not posted, so the caller must
@@ -144,14 +145,15 @@ func Run(ctx context.Context, w io.Writer, req Request) (Result, error) {
 	} else {
 		res.Verdict, pulls, res.Superseded = settle(ctx, client, repo, req, base, pulls)
 		if !res.Superseded {
-			check := req.Publish.check(req.HeadSHA, res.Verdict)
+			counted := approvals(ctx, client, post, repo, pulls, res.Verdict)
+			check := req.Publish.check(req.HeadSHA, res.Verdict, pulls, counted)
 			app, err := post.PostCheck(ctx, repo, check)
 			if err != nil {
 				return res, err
 			}
 			res.Posted = string(check.Conclusion)
 			if req.Publish.Mode != Shadow {
-				res.Warnings = advise(ctx, post, repo, app, pulls, res.Verdict)
+				res.Warnings = advise(ctx, post, repo, app, pulls, res.Verdict, counted)
 			}
 		}
 	}

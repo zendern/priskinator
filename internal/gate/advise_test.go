@@ -89,7 +89,7 @@ func TestAdvise(t *testing.T) {
 			}
 			pulls := []github.PullRequest{{Number: 7, Labels: tc.labels, Draft: tc.draft}}
 			v := verdict.Verdict{Risk: "high", RequiredReviewers: tc.teams}
-			warnings := advise(t.Context(), client, github.Repo{Owner: "o", Name: "r"}, "gate", pulls, v)
+			warnings := advise(t.Context(), client, github.Repo{Owner: "o", Name: "r"}, "gate", pulls, v, nil)
 			if !slices.Equal(w.sent, tc.want) || len(warnings) != tc.warnings {
 				t.Errorf("sent %q, warnings %q\nwant %q and %d warnings", w.sent, warnings, tc.want, tc.warnings)
 			}

@@ -93,8 +93,9 @@ func TestRunPostsTheCheck(t *testing.T) {
 			t.Errorf("comment = %s, want %s", f.comment, want)
 		}
 	}
-	// The last read is the comment list, with the token that writes it.
-	if want := []string{"Bearer reader", "Bearer reader", "Bearer reader", "Bearer reader", "Bearer reader", "Bearer reader", "Bearer minted"}; !slices.Equal(f.auth, want) {
+	// The reviews are read with the job's token. The last read is the comment
+	// list, with the token that writes it.
+	if want := []string{"Bearer reader", "Bearer reader", "Bearer reader", "Bearer reader", "Bearer reader", "Bearer reader", "Bearer reader", "Bearer minted"}; !slices.Equal(f.auth, want) {
 		t.Errorf("reads used %q, want %q", f.auth, want)
 	}
 	for _, secret := range []string{"minted", "proof", "runner", "reader"} {
@@ -247,14 +248,17 @@ func TestConclusion(t *testing.T) {
 	broken.Evaluation = verdict.EvaluationError
 	for name, tc := range map[string]struct {
 		v                           verdict.Verdict
+		approved                    bool
 		shadow, advisory, enforcing github.Conclusion
 	}{
-		"review required": {required, github.Neutral, github.Neutral, github.Pending},
-		"review optional": {optional, github.Neutral, github.Success, github.Success},
-		"failed":          {broken, github.Neutral, github.Failure, github.Failure},
-		"unknown":         {verdict.Verdict{}, github.Neutral, github.Neutral, github.Pending},
+		"review required":  {required, false, github.Neutral, github.Neutral, github.Pending},
+		"review optional":  {optional, false, github.Neutral, github.Success, github.Success},
+		"failed":           {broken, false, github.Neutral, github.Failure, github.Failure},
+		"approved":         {required, true, github.Neutral, github.Success, github.Success},
+		"failed, approved": {broken, true, github.Neutral, github.Failure, github.Failure},
+		"unknown":          {verdict.Verdict{}, false, github.Neutral, github.Neutral, github.Pending},
 	} {
-		got := [3]github.Conclusion{Shadow.conclusion(tc.v), Advisory.conclusion(tc.v), Enforcing.conclusion(tc.v)}
+		got := [3]github.Conclusion{Shadow.conclusion(tc.v, tc.approved), Advisory.conclusion(tc.v, tc.approved), Enforcing.conclusion(tc.v, tc.approved)}
 		if want := [3]github.Conclusion{tc.shadow, tc.advisory, tc.enforcing}; got != want {
 			t.Errorf("%s: shadow, advisory, enforcing = %v, want %v", name, got, want)
 		}

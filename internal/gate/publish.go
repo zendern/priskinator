@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/zendern/priskinator/internal/approval"
 	"github.com/zendern/priskinator/internal/broker"
 	"github.com/zendern/priskinator/internal/forge/github"
 	"github.com/zendern/priskinator/internal/report"
@@ -44,16 +45,17 @@ type Publish struct {
 	Broker broker.Config
 }
 
-// conclusion is the check result for v. Only a verdict that says human review
-// is optional can pass; anything else waits for a person.
-func (m Mode) conclusion(v verdict.Verdict) github.Conclusion {
+// conclusion is the check result for v. It passes when human review is optional
+// or approved says that the review v asks for is done; anything else waits for
+// a person.
+func (m Mode) conclusion(v verdict.Verdict, approved bool) github.Conclusion {
 	if m == Shadow {
 		return github.Neutral
 	}
 	if v.EvaluationFailed() {
 		return github.Failure
 	}
-	if v.HumanReview == verdict.HumanReviewOptional {
+	if approved || v.HumanReview == verdict.HumanReviewOptional {
 		return github.Success
 	}
 	if m == Advisory {
@@ -78,10 +80,24 @@ func publisher(ctx context.Context, req Request) (*github.Client, error) {
 	return github.New(github.Options{Token: token.Reveal(), MaxWait: maxWait, Transport: req.Transport})
 }
 
-// check is the check run for v.
-func (p Publish) check(head string, v verdict.Verdict) github.Check {
-	return github.Check{
-		Name: p.CheckName, HeadSHA: head, Conclusion: p.Mode.conclusion(v),
-		Title: fmt.Sprintf("%s (%s)", report.Title(v), p.Mode), Summary: report.MarkdownText(v),
+// check is the check run for v on the commit that pulls share, with their
+// approvals as counted.
+func (p Publish) check(head string, v verdict.Verdict, pulls []github.PullRequest, counted map[int]approval.Result) github.Check {
+	res, ok := waiting(pulls, counted)
+	title := report.Title(v)
+	if res.Met {
+		title = report.ApprovedTitle(v)
 	}
+	return github.Check{
+		Name: p.CheckName, HeadSHA: head, Conclusion: p.Mode.conclusion(v, res.Met),
+		Title: fmt.Sprintf("%s (%s)", title, p.Mode), Summary: summary(v, res, ok),
+	}
+}
+
+// summary is v as Markdown, with its approvals when they were counted.
+func summary(v verdict.Verdict, res approval.Result, counted bool) string {
+	if !counted {
+		return report.MarkdownText(v)
+	}
+	return report.GateMarkdown(v, res)
 }

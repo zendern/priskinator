@@ -19,6 +19,7 @@ flowchart TD
     internal_report["report"]
   end
   subgraph layer3["Core"]
+    internal_approval["approval"]
     internal_verdict["verdict"]
     internal_triggers["triggers"]
     internal_scoring["scoring"]
@@ -50,6 +51,7 @@ flowchart TD
   cmd_priskinator --> internal_evidence_sink_file
   cmd_priskinator --> internal_gate
   cmd_priskinator --> internal_report
+  internal_gate --> internal_approval
   internal_gate --> internal_broker
   internal_gate --> internal_engine
   internal_gate --> internal_fetch
@@ -65,10 +67,14 @@ flowchart TD
   internal_engine --> internal_scoring
   internal_engine --> internal_triggers
   internal_engine --> internal_verdict
+  internal_report --> internal_approval
   internal_report --> internal_fixture
   internal_report --> internal_policy
   internal_report --> internal_scoring
   internal_report --> internal_verdict
+  internal_approval --> internal_codeowners
+  internal_approval --> internal_policy
+  internal_approval --> internal_verdict
   internal_verdict --> internal_changeset
   internal_verdict --> internal_codeowners
   internal_verdict --> internal_policy
@@ -94,6 +100,7 @@ flowchart TD
 | Gate | `internal/gate` | Package gate runs one gate evaluation for a GitHub repository: it finds the pull requests a commit belongs to, evaluates the change with the engine, renders the verdict and posts it as a check run (ADR 0022, ADR 0029). |
 | Orchestration and rendering | `internal/engine` | Package engine runs one evaluation end to end (ADR 0003, ADR 0022): it resolves the base and head commits, reads the change set, the base policy and .gitattributes from git, layers the policy over the org baseline, and returns the verdict. |
 | Orchestration and rendering | `internal/report` | Package report renders a verdict for people and programs: plain text for a terminal, JSON, and Markdown for a PR comment (ADR 0022). |
+| Core | `internal/approval` | Package approval counts a pull request's approvals against what its verdict needs (ADR 0004, ADR 0044). |
 | Core | `internal/verdict` | Package verdict combines triggers, scores, and the optional AI result into a fail-closed verdict (ADR 0003). |
 | Core | `internal/triggers` | Package triggers evaluates the mandatory human-review rules, groups G1 to G10 (ADR 0006). |
 | Core | `internal/scoring` | Package scoring computes the transparent additive risk score and its factor breakdown (ADR 0007). |

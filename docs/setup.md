@@ -28,7 +28,7 @@ Then change:
   ```
 
   A repository created before July 15, 2026, and not renamed or transferred since, uses `repo:OWNER/REPO:.*` unless it opted in to [immutable subject claims](https://docs.github.com/en/actions/reference/security/oidc#immutable-subject-claims).
-- **Team reviews**, in an organization: uncomment `members: read` in `priskinator.sts.yaml`, and give each team that the policy routes to write access to the repository. Without both, GitHub refuses the review request and the gate only logs a warning. `shadow` mode asks no one.
+- **Team reviews**, in an organization: uncomment `members: read` in `priskinator.sts.yaml`, and give each team that the policy routes to write access to the repository. Without both, GitHub refuses the review request and the gate only logs a warning. Without `members: read`, an approval can't count for a team either. `shadow` mode asks no one.
 
 Merge them in one pull request. Nothing runs before they are on the default branch, and octo-sts can take 5 minutes to notice a changed trust policy.
 
