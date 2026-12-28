@@ -19,6 +19,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awss3 "github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+	"github.com/aws/aws-sdk-go-v2/service/sts"
 	"github.com/aws/smithy-go"
 
 	"github.com/zendern/priskinator/internal/evidence"
@@ -42,9 +43,18 @@ type Config struct {
 	// RetentionDays is how long nobody can delete a record. 0 means
 	// DefaultRetentionDays.
 	RetentionDays int
-	// Credentials sign the requests. Nothing is read from the environment or
-	// from AWS configuration files.
-	Credentials aws.CredentialsProvider
+	// Role is the ARN of the role that may write to the bucket. The job's
+	// identity token is exchanged for a short session of it. Nothing is read
+	// from AWS variables or configuration files, so no stored key can be used.
+	Role string
+	// STSEndpoint is the https address that exchanges the token. Empty means
+	// Endpoint, or AWS when that is empty too.
+	STSEndpoint string
+	// Session names the session in the store's access log, such as the ID of
+	// the run. Empty means "priskinator".
+	Session string
+	// IdentityToken returns the OIDC token of the running job.
+	IdentityToken func(context.Context) (string, error)
 	// Transport sends the requests; nil means http.DefaultTransport.
 	Transport http.RoundTripper
 }
@@ -65,20 +75,33 @@ func New(cfg Config) (*Store, error) {
 	if cfg.RetentionDays < 0 {
 		return nil, fmt.Errorf("evidence store: retention of %d days: want 1 or more", cfg.RetentionDays)
 	}
+	if cfg.Role == "" || cfg.IdentityToken == nil {
+		return nil, errors.New("evidence store: want a role and the job's identity token")
+	}
+	client := &http.Client{
+		Transport: cfg.Transport,
+		Timeout:   requestTimeout,
+		// A redirect would send the record or the token somewhere the
+		// configuration doesn't name.
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	exchange := sts.Options{Region: cfg.Region, HTTPClient: client}
+	if address := cmp.Or(cfg.STSEndpoint, cfg.Endpoint); address != "" {
+		if err := checkEndpoint(address); err != nil {
+			return nil, fmt.Errorf("evidence store token exchange: %w", err)
+		}
+		exchange.BaseEndpoint = &address
+	}
 	opts := awss3.Options{
-		Region:      cfg.Region,
-		Credentials: cfg.Credentials,
-		HTTPClient: &http.Client{
-			Transport: cfg.Transport,
-			Timeout:   requestTimeout,
-			// A redirect would send the record somewhere the configuration
-			// doesn't name.
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		},
+		Region:     cfg.Region,
+		HTTPClient: client,
+		Credentials: aws.NewCredentialsCache(session{
+			sts: sts.New(exchange), role: cfg.Role, name: cmp.Or(cfg.Session, "priskinator"), token: cfg.IdentityToken,
+		}),
 	}
 	if cfg.Endpoint != "" {
 		if err := checkEndpoint(cfg.Endpoint); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("evidence store: %w", err)
 		}
 		opts.BaseEndpoint = &cfg.Endpoint
 		// Few stores other than AWS have a host name for each bucket.
@@ -96,11 +119,11 @@ func New(cfg Config) (*Store, error) {
 func checkEndpoint(s string) error {
 	u, err := url.Parse(s)
 	if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" {
-		return errors.New("evidence store endpoint: want https://host")
+		return errors.New("endpoint: want https://host")
 	}
 	ip, _ := netip.ParseAddr(u.Hostname())
 	if u.Scheme != "https" && (u.Scheme != "http" || !ip.IsLoopback()) {
-		return errors.New("evidence store endpoint: want https://host")
+		return errors.New("endpoint: want https://host")
 	}
 	return nil
 }

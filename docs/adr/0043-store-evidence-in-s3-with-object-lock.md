@@ -43,7 +43,8 @@ Chosen options: "take 'already there' as stored", because the key is the hash of
 - The sink refuses, before sending anything, an evaluation whose `run.platform` isn't a supported CI platform (`local`, `unknown` or missing), and a record type it doesn't know. The filesystem sink still takes them.
 - An answer without a version ID is an error: object lock needs versioning, so such a store ignored the lock.
 - The store's address must be https. Redirects are refused.
-- The credentials are passed in. The sink reads no AWS variables and no configuration files, so a stored key can't be picked up by accident.
+- The only credentials are a 15-minute session of a role, which the sink gets by exchanging the job's GitHub OIDC token with `AssumeRoleWithWebIdentity`. It has no setting for a key, and it reads no AWS variables or configuration files, so a stored key can't be picked up by accident.
+- The role's two policies are in `templates/aws`. The trust policy names the repository and its owner by ID, the default branch, and the gate workflow at a full commit ID. The permission policy allows adding objects under the repository's prefix, and only with `If-None-Match`, which makes the store refuse an overwrite even from changed code.
 - The AWS SDK for Go is used in this package only, which a depguard rule checks. It is the reference client for conditional writes, object lock and web identity.
 - Replacement for ADR 0009's MinIO bullet: versitygw, pinned in `mise.toml`, is the S3-compatible store that local development and the tests use.
 
@@ -56,7 +57,7 @@ Chosen options: "take 'already there' as stored", because the key is the hash of
 
 ### Confirmation
 
-Tests in `internal/evidence/sink/s3` write to a versitygw process and check that a record is stored once, that the bucket's owner can neither delete it nor shorten its lock, and that a bucket without object lock is an error. Tests with recorded answers cover a lost answer, a refusal and a redirect.
+Tests in `internal/evidence/sink/s3` write to a versitygw process and check that a record is stored once, that the bucket's owner can neither delete it nor shorten its lock, and that a bucket without object lock is an error. Tests of the role run versitygw's IAM service with the policies from `templates/aws` and a stand-in for GitHub's token issuer. They check that the role can add a record and can't overwrite, read, list or delete one or write in another repository's folder, and that a token with any other owner, repository, branch, workflow or audience is refused. Tests with recorded answers cover a lost answer, a refusal and a redirect.
 
 ## Pros and Cons of the Options
 

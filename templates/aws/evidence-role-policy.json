@@ -1,0 +1,18 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "WriteNewRecords",
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::BUCKET/github.com/OWNER/REPO/*",
+      "Condition": { "Null": { "s3:if-none-match": "false" } }
+    },
+    {
+      "Sid": "LockThem",
+      "Effect": "Allow",
+      "Action": "s3:PutObjectRetention",
+      "Resource": "arn:aws:s3:::BUCKET/github.com/OWNER/REPO/*"
+    }
+  ]
+}
