@@ -4,6 +4,7 @@
 
 # Start here
 
+- [Why priskinator](why.md)
 - [Rate your first change](getting-started.md)
 - [Set up the gate on GitHub](setup.md)
 - [How a pull request is rated](verdict.md)

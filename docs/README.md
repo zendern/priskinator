@@ -5,6 +5,8 @@
 
 priskinator rates the merge risk of a pull request as low, medium or high, and names who should review it. The same change always gets the same answer, and every rating says why.
 
+AI writes code faster than people can review it. Risk ratings show reviewers where to look first, and are the first step to merging low-risk changes automatically. Audited teams also need to prove how each change was controlled, which takes fixed rules and a record. [Why priskinator](why.md) says more.
+
 | I want to | Go to |
 |---|---|
 | Try it on my machine | [Rate your first change](getting-started.md) |
