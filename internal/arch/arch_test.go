@@ -41,13 +41,15 @@ var allowed = map[string][]string{
 	"internal/policy":    {},
 
 	// Adapters take the core's types as data (ADR 0011).
-	"internal/ai":                 {"internal/changeset", "internal/policy"},
-	"internal/broker":             {},
-	"internal/evidence":           {"internal/policy", "internal/report", "internal/verdict"},
-	"internal/evidence/sink":      {"internal/evidence"},
-	"internal/evidence/sink/file": {"internal/evidence", "internal/evidence/sink"},
-	"internal/fetch":              {},
-	"internal/forge/github":       {"internal/changeset", "internal/policy", "internal/report", "internal/verdict"},
+	"internal/ai":                    {"internal/ai/provider", "internal/changeset", "internal/policy"},
+	"internal/ai/provider":           {},
+	"internal/ai/provider/anthropic": {"internal/ai/provider"},
+	"internal/broker":                {},
+	"internal/evidence":              {"internal/policy", "internal/report", "internal/verdict"},
+	"internal/evidence/sink":         {"internal/evidence"},
+	"internal/evidence/sink/file":    {"internal/evidence", "internal/evidence/sink"},
+	"internal/fetch":                 {},
+	"internal/forge/github":          {"internal/changeset", "internal/policy", "internal/report", "internal/verdict"},
 
 	// Fixtures, the test helpers and this package. internal/testgit and
 	// internal/fixture/fixturetest are imported only by tests, so no entry lists
@@ -72,7 +74,7 @@ var offline = []string{
 // ending in "/" matches every package under it.
 var forbiddenOffline = []string{
 	"net", "net/http/", "net/http", "net/rpc", "net/smtp", "crypto/tls",
-	"github.com/google/go-github/",
+	"github.com/google/go-github/", "github.com/anthropics/anthropic-sdk-go/",
 	module + "internal/forge", module + "internal/forge/",
 	module + "internal/broker", module + "internal/broker/",
 	module + "internal/fetch", module + "internal/fetch/",
@@ -218,6 +220,7 @@ func TestForbidden(t *testing.T) {
 		module + "internal/broker":     true,
 		module + "internal/fetch":      true,
 		"github.com/google/go-github/": true,
+		"github.com/anthropics/anthropic-sdk-go/v2": true,
 	} {
 		if got := forbidden(dep); got != want {
 			t.Errorf("forbidden(%q) = %v, want %v", dep, got, want)

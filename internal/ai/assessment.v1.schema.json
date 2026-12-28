@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "priskinator AI assessment, version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["risk", "escalate", "triggers", "findings", "summary"],
+  "properties": {
+    "risk": {
+      "description": "The risk of merging the change.",
+      "type": "string",
+      "enum": ["low", "medium", "high"]
+    },
+    "escalate": {
+      "description": "Whether a human must review the change.",
+      "type": "boolean"
+    },
+    "triggers": {
+      "description": "Each reason a human must review the change.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "rationale", "file", "line"],
+        "properties": {
+          "id": {
+            "description": "A short name for the reason, such as ai.intent-mismatch.",
+            "type": "string",
+            "pattern": "^ai\\.[a-z][a-z0-9-]*$"
+          },
+          "rationale": { "description": "A short explanation for the reviewer.", "type": "string", "minLength": 1 },
+          "file": { "description": "The file's path, or empty for the whole change.", "type": "string" },
+          "line": { "description": "The line in the new file, or 0 for none.", "type": "integer" }
+        }
+      }
+    },
+    "findings": {
+      "description": "What a reviewer should look at.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["category", "severity", "confidence", "rationale", "file", "line"],
+        "properties": {
+          "category": { "description": "The kind of problem, in a few words.", "type": "string", "minLength": 1 },
+          "severity": { "type": "string", "enum": ["low", "medium", "high"] },
+          "confidence": { "description": "From 0 to 1.", "type": "number" },
+          "rationale": { "description": "A short explanation for the reviewer.", "type": "string", "minLength": 1 },
+          "file": { "description": "The file's path, or empty for the whole change.", "type": "string" },
+          "line": { "description": "The line in the new file, or 0 for none.", "type": "integer" }
+        }
+      }
+    },
+    "summary": { "description": "One or two sentences on what the change does.", "type": "string" }
+  }
+}

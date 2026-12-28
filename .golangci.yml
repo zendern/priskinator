@@ -195,6 +195,15 @@ linters:
           deny:
             - pkg: os/exec
               desc: only internal/changeset, internal/content and internal/fetch run subprocesses, with hardened settings; internal/testgit runs git for tests only (ADR 0005, ADR 0033)
+        # ADR 0046: a provider's SDK stays inside its adapter, so its types and
+        # its reading of the environment can't spread.
+        ai-sdks:
+          files:
+            - $all
+            - "!**/internal/ai/provider/anthropic/**"
+          deny:
+            - pkg: github.com/anthropics/anthropic-sdk-go
+              desc: the Anthropic SDK stays inside internal/ai/provider/anthropic (ADR 0046)
         # Test helpers. internal/testgit builds scratch git repositories with
         # the test's settings, not the hardened ones in changeset, and
         # internal/fixture/fixturetest links the testing package, so production
