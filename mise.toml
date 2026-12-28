@@ -38,6 +38,10 @@ gh = "2.106.0"
 # mdbook builds the docs site from docs/ (book.toml), and lychee checks its links.
 "github:rust-lang/mdBook" = "0.5.4"
 "aqua:lycheeverse/lychee" = "0.24.2"
+# goreleaser builds a release (.goreleaser.yaml, ADR 0042) and runs syft to list
+# what each archive contains.
+"aqua:goreleaser/goreleaser" = "2.20.7"
+"aqua:anchore/syft" = "1.58.0"
 # The Go tools below are built by `go install` with the go tool above
 # (GOTOOLCHAIN=local, see [env]): tools built with an older Go refuse to
 # analyze this module.
@@ -179,9 +183,32 @@ run = "prek install"
 description = "Install every pinned tool (mise install)"
 run = "mise install"
 
+[tasks.release-check]
+description = "Check that HEAD can be tagged and released (docs/releasing.md)"
+run = "scripts/check-release.sh"
+
+[tasks.release-snapshot]
+description = "Build the files of a release into ./dist, publishing nothing, and start the binary"
+run = [
+  "goreleaser release --snapshot --clean",
+  'dist/priskinator_"$(go env GOOS)_$(go env GOARCH)"*/priskinator version',
+]
+
+[tasks.release-build]
+description = "Build the files of the tagged version and upload them as a draft release (only the release workflow runs this)"
+run = "goreleaser release --clean"
+
+[tasks.release-verify]
+description = "Verify the provenance of every file in a draft release: mise run release-verify <tag>"
+run = "scripts/verify-release.sh"
+
+[tasks.release-publish]
+description = "Publish a verified draft release (only the release workflow runs this): mise run release-publish <tag>"
+run = 'gh release edit --draft=false --repo "${GITHUB_REPOSITORY:?}"'
+
 [tasks.clean]
-description = "Remove ./bin and ./site"
-run = "rm -rf bin site"
+description = "Remove ./bin, ./dist and ./site"
+run = "rm -rf bin dist site"
 
 [tasks.verdict-cards]
 description = "Regenerate the rating images the verdict comment links to (assets/verdict)"

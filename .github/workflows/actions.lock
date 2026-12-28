@@ -22,6 +22,11 @@ workflows:
         - 'zendern/gha-shared@v4.0.0'
     '.github/workflows/priskinator-gate.yml': []
     '.github/workflows/priskinator-signal.yml': []
+    '.github/workflows/release.yml':
+        - 'actions/attest@v4.2.2'
+        - 'actions/checkout@v7.0.1'
+        - 'jdx/mise-action@v5.6.1'
+        - 'zendern/gha-shared@v4.0.0'
 dependencies:
     'actions/attest@v4.2.2':
         ref: 'v4.2.2'

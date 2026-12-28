@@ -249,9 +249,9 @@ repos:
         args: [--job=workflow-summary]
         # None is behind the gate: mutation is advisory, merged runs
         # after, priskinator-signal only starts the gate, docs publishes from
-        # main what the docs-site hook checked, and image runs only
-        # when its files change and checks each image again before publishing.
-        exclude: ^\.github/workflows/(docs|image|mutation|merged|priskinator-signal)\.yml$
+        # main what the docs-site hook checked, and image and release run only
+        # when their files change and check again before publishing.
+        exclude: ^\.github/workflows/(docs|image|mutation|merged|priskinator-signal|release)\.yml$
       - id: workflow-defaults
         priority: checks
         args: [--empty-permissions, --concurrency, --pr-types=ready_for_review]
