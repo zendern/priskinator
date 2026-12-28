@@ -4,7 +4,7 @@
 unleash:
   # Efficacy: killed / (killed + lived). Mutant coverage: mutants some test
   # reaches / all mutants. scripts/gremlins.sh also fails when more than 2% of
-  # mutants time out, since gremlins leaves those out of efficacy.
+  # mutants time out or error, since gremlins leaves those out of efficacy.
   # gremlins can't see coverage on `case` expressions (Go's coverage profile
   # has no statement for them), so tagless switches are banned by a lint rule
   # in tools/lint/rules.go.
@@ -16,6 +16,9 @@ unleash:
   # which hides results: at 10, a run on internal/policy alone timed out 52 of
   # 168 mutants; at 30 none time out.
   timeout-coefficient: 30
+  # Run only the tests that reach the mutated line, not the whole package. The
+  # verdicts are the same, and cmd/priskinator takes well under half the time.
+  test-selection: true
   # Files under testdata are fixtures for the code under test, such as the Go
   # samples the content rules scan, not code to mutate.
   exclude-files:
