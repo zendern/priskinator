@@ -1,19 +1,22 @@
-/* On top of mdBook's own styles. The logo follows the site's theme, which a
-   reader can change, not only the browser's color scheme. */
-.logo {
-  display: block;
-  margin: 0 auto;
-  width: 160px;
-  height: 160px;
+/* On top of mdBook's own styles. The logo in docs/README.md follows the
+   browser's color scheme, as GitHub needs. Here it follows the site's theme,
+   which a reader can change. */
+html:is(.light, .rust) .logo img {
+  content: url("https://raw.githubusercontent.com/zendern/priskinator/main/assets/logo/logo-animated-light.svg");
 }
 
-.logo.dark,
-html:is(.navy, .coal, .ayu) .logo.light {
-  display: none;
+html:is(.navy, .coal, .ayu) .logo img {
+  content: url("https://raw.githubusercontent.com/zendern/priskinator/main/assets/logo/logo-animated-dark.svg");
 }
 
-html:is(.navy, .coal, .ayu) .logo.dark {
-  display: block;
+@media (prefers-reduced-motion: reduce) {
+  html:is(.light, .rust) .logo img {
+    content: url("https://raw.githubusercontent.com/zendern/priskinator/main/assets/logo/logo-light.svg");
+  }
+
+  html:is(.navy, .coal, .ayu) .logo img {
+    content: url("https://raw.githubusercontent.com/zendern/priskinator/main/assets/logo/logo-dark.svg");
+  }
 }
 
 /* Tables line up with the text instead of floating in the middle. */

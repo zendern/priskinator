@@ -1,5 +1,11 @@
-<img class="logo light" src="https://raw.githubusercontent.com/zendern/priskinator/main/assets/logo/logo-light.svg" alt="priskinator logo: glasses, a raised eyebrow and a green, amber and red mouth">
-<img class="logo dark" src="https://raw.githubusercontent.com/zendern/priskinator/main/assets/logo/logo-dark.svg" alt="">
+<div class="logo" align="center">
+<picture>
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/zendern/priskinator/main/assets/logo/logo-dark.svg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/zendern/priskinator/main/assets/logo/logo-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/zendern/priskinator/main/assets/logo/logo-animated-dark.svg">
+  <img src="https://raw.githubusercontent.com/zendern/priskinator/main/assets/logo/logo-animated-light.svg" alt="priskinator logo: glasses, a raised eyebrow and a green, amber and red mouth" width="160" height="160">
+</picture>
+</div>
 
 # priskinator
 
