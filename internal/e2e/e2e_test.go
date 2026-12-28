@@ -84,6 +84,8 @@ func TestGateRefusesAnAttack(t *testing.T) {
 		}
 	}
 	p.waitForLabel(t, "priskinator/high")
+	// The default policy routes changed workflows to platform.
+	p.waitForTeam(t, "platform")
 }
 
 // attack is a workflow that tries to get the gate's token, once by asking the

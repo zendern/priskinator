@@ -237,6 +237,17 @@ func (p *pull) waitForLabel(t *testing.T, want string) {
 	})
 }
 
+// waitForTeam waits until the team's review is requested. The team needs access
+// to the test repository, or GitHub refuses the gate's request.
+func (p *pull) waitForTeam(t *testing.T, slug string) {
+	t.Helper()
+	waitFor(t, fmt.Sprintf("a review request to %s on #%d", slug, p.number), func() bool {
+		var asked struct{ Teams []struct{ Slug string } }
+		p.repo.call(t, http.MethodGet, p.path("/requested_reviewers"), nil, &asked)
+		return slices.ContainsFunc(asked.Teams, func(team struct{ Slug string }) bool { return team.Slug == slug })
+	})
+}
+
 // waitForGate waits until no gate run is queued or running, so a check that
 // would have been posted is there. It pauses first, because a gate run starts
 // a moment after its signal ends.
