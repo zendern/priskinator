@@ -26,7 +26,7 @@ func fullVerdict() verdict.Verdict {
 		Risk:              policy.RiskMedium,
 		HumanReview:       "required",
 		Triggers:          []string{"G7.security-paths"},
-		RaisedBy:          []string{"G7.security-paths"},
+		RuleRisks:         map[string]policy.Risk{"G7.security-paths": policy.RiskMedium},
 		RequiredReviewers: []string{"security"},
 		Descriptions:      map[string]string{"G7.security-paths": "Security *paths*"},
 		Reasons: []verdict.Reason{
@@ -154,18 +154,18 @@ func TestMarkdownNamesWhatRaisedTheRisk(t *testing.T) {
 	th := &policy.Thresholds{Medium: 20, High: 50}
 	for _, c := range []struct {
 		points int
-		by     []string
+		by     map[string]policy.Risk
 		want   string
 	}{
-		{5, []string{"G4.hook-managers", "G6.build-scripts"}, "5, which alone is low; raised to medium by ` G4.hook-managers `, ` G6.build-scripts `"},
-		{5, []string{"G6.build-scripts", "floor"}, "5, which alone is low; raised to medium by ` G6.build-scripts `, a policy rule"},
+		{5, map[string]policy.Risk{"G6.build-scripts": "medium", "G4.hook-managers": "medium", "G9.suppressions": "low"}, "5, which alone is low; raised to medium by ` G4.hook-managers `, ` G6.build-scripts `"},
+		{5, map[string]policy.Risk{"G6.build-scripts": "medium", "floor": "medium"}, "5, which alone is low; raised to medium by ` G6.build-scripts `, a policy rule"},
 		{5, nil, "5, which alone is low; raised to medium by a rule"},
 		// The score is medium by itself, so no rule raised it.
-		{20, []string{"G6.build-scripts"}, "20, which sets the level"},
+		{20, map[string]policy.Risk{"G6.build-scripts": "medium"}, "20, which sets the level"},
 	} {
-		got := MarkdownText(verdict.Verdict{Risk: policy.RiskMedium, RaisedBy: c.by, Evaluation: verdict.EvaluationOK, Score: &scoring.Result{Points: c.points, Thresholds: th}})
+		got := MarkdownText(verdict.Verdict{Risk: policy.RiskMedium, RuleRisks: c.by, Evaluation: verdict.EvaluationOK, Score: &scoring.Result{Points: c.points, Thresholds: th}})
 		if !strings.Contains(got, "**Score:** "+c.want+"\n") {
-			t.Errorf("%d points, raised by %v: markdown = %q, want %q", c.points, c.by, got, c.want)
+			t.Errorf("%d points, rule risks %v: markdown = %q, want %q", c.points, c.by, got, c.want)
 		}
 	}
 }
@@ -247,17 +247,17 @@ func TestMarkdownCard(t *testing.T) {
 
 func TestMarkdownFloorReason(t *testing.T) {
 	got := MarkdownText(verdict.Verdict{Risk: policy.RiskMedium, Evaluation: verdict.EvaluationOK, Reasons: []verdict.Reason{{Rule: "floor", File: "a.go", Detail: "medium floor: core code"}}})
-	if !strings.Contains(got, "| policy rule | ` a.go ` | raises to medium: core code |\n") {
+	if !strings.Contains(got, "| policy rule | medium | ` a.go ` | core code |\n") {
 		t.Errorf("markdown = %q", got)
 	}
 }
 
 func TestMarkdownFloorTextOnlyForFloors(t *testing.T) {
-	got := MarkdownText(verdict.Verdict{Risk: policy.RiskMedium, Evaluation: verdict.EvaluationOK, Reasons: []verdict.Reason{
+	got := MarkdownText(verdict.Verdict{Risk: policy.RiskMedium, RuleRisks: map[string]policy.Risk{"G1.ci": policy.RiskHigh}, Evaluation: verdict.EvaluationOK, Reasons: []verdict.Reason{
 		{Rule: "G1.ci", File: "a.yml", Detail: "a floor: b"},
 		{Rule: "floor", File: "b.go", Detail: "no separator"},
 	}})
-	for _, want := range []string{"| ` G1.ci ` | ` a.yml ` | a floor: b |\n", "| ` floor ` | ` b.go ` | no separator |\n"} {
+	for _, want := range []string{"| ` G1.ci ` | high | ` a.yml ` | a floor: b |\n", "| ` floor ` |  | ` b.go ` | no separator |\n"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("markdown = %q, want %q", got, want)
 		}

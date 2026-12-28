@@ -18,9 +18,9 @@
 
 a note
 
-| Rule | File | Detail |
-|---|---|---|
-| ` G7.security-paths ` Security \*paths\* | ` auth/login.go ` | matches "auth/\*\*" |
+| Rule | Risk | File | Detail |
+|---|---|---|---|
+| ` G7.security-paths ` Security \*paths\* | medium | ` auth/login.go ` | matches "auth/\*\*" |
 
 <details>
 <summary>Not checked yet (2)</summary>

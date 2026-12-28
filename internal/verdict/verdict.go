@@ -60,10 +60,9 @@ type Verdict struct {
 	BotEligible bool
 	ChangeClass string
 	Triggers    []string
-	// RaisedBy lists, sorted, the rules that set Risk when it is above low:
-	// triggers, and RuleFloor for a scoring floor. The verdict JSON leaves it
-	// out.
-	RaisedBy          []string
+	// RuleRisks is the risk each fired trigger fired at, plus RuleFloor when a
+	// scoring floor raised the score's risk. The verdict JSON leaves it out.
+	RuleRisks         map[string]policy.Risk
 	RequiredReviewers []string
 	// Descriptions give the policy's description of each fired or
 	// unevaluated rule that has one, so a report can say what the rule is for.
@@ -106,7 +105,7 @@ type Inputs struct {
 	DiffSHA256 string
 }
 
-// RuleFloor names a scoring floor in a verdict's reasons and RaisedBy: floors
+// RuleFloor names a scoring floor in a verdict's reasons and RuleRisks: floors
 // have a description but no ID.
 const RuleFloor = "floor"
 
@@ -312,7 +311,6 @@ func Evaluate(in Input) Verdict {
 	}
 
 	slices.Sort(v.Triggers)
-	slices.Sort(v.RaisedBy)
 	for _, id := range slices.Concat(v.Triggers, v.NotEvaluated) {
 		if t := p.Triggers[id]; t != nil && t.Description != "" {
 			if v.Descriptions == nil {
@@ -339,20 +337,26 @@ type builder struct {
 	v *Verdict
 }
 
-// raise lifts the verdict's risk to r and records by, the rule behind it, if
-// any, when r is the verdict's risk. A risk the verdict can't name, such
+// raise lifts the verdict's risk to r and records it for by, the rule behind it,
+// if any. A risk the verdict can't name, such
 // as a custom rule that sets none, counts as high, so the verdict always
 // carries low, medium or high (ADR 0003, fail closed).
 func (b builder) raise(by string, r policy.Risk) {
 	if r != policy.RiskLow && r != policy.RiskMedium {
 		r = policy.RiskHigh
 	}
-	if r.Rank() > b.v.Risk.Rank() {
-		b.v.Risk, b.v.RaisedBy = r, nil
+	b.v.Risk = policy.MaxRisk(b.v.Risk, r)
+	if by == "" {
+		return
 	}
-	if by != "" && r != policy.RiskLow && r == b.v.Risk && !slices.Contains(b.v.RaisedBy, by) {
-		b.v.RaisedBy = append(b.v.RaisedBy, by)
+	if b.v.RuleRisks == nil {
+		b.v.RuleRisks = map[string]policy.Risk{}
 	}
+	// Two engines can fire one rule; it keeps the higher risk.
+	if have, ok := b.v.RuleRisks[by]; ok {
+		r = policy.MaxRisk(have, r)
+	}
+	b.v.RuleRisks[by] = r
 }
 
 func (b builder) fire(id string, r policy.Risk, reviewers []string) {

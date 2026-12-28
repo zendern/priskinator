@@ -3,6 +3,7 @@ package report
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/zendern/priskinator/internal/policy"
@@ -70,19 +71,19 @@ func MarkdownText(v verdict.Verdict) string {
 		}
 	}
 	if len(reasons) > 0 {
-		b.WriteString("\n| Rule | File | Detail |\n|---|---|---|\n")
+		b.WriteString("\n| Rule | Risk | File | Detail |\n|---|---|---|---|\n")
 		for _, r := range reasons {
 			file := ""
 			if r.File != "" {
 				file = code(r.File)
 			}
-			rule, detail := rule(v, r.Rule), r.Detail
-			// A floor is a policy rule too: "medium floor: auth code" reads
-			// as "raises to medium: auth code".
-			if risk, desc, ok := strings.Cut(detail, " floor: "); ok && r.Rule == verdict.RuleFloor {
-				rule, detail = "policy rule", "raises to "+risk+": "+desc
+			rule, risk, detail := rule(v, r.Rule), string(v.RuleRisks[r.Rule]), r.Detail
+			// A floor is a policy rule too, and its detail starts with its own
+			// risk: "medium floor: auth code".
+			if floor, desc, ok := strings.Cut(detail, " floor: "); ok && r.Rule == verdict.RuleFloor {
+				rule, risk, detail = "policy rule", floor, desc
 			}
-			fmt.Fprintf(&b, "| %s | %s | %s |\n", rule, file, text(detail))
+			fmt.Fprintf(&b, "| %s | %s | %s | %s |\n", rule, risk, file, text(detail))
 		}
 	}
 	// Rules with no engine yet are listed so nobody takes them as checked.
@@ -176,9 +177,16 @@ func writeBreakdown(b *strings.Builder, v verdict.Verdict, s *scoring.Result) {
 	setBy := "which sets the level"
 	if v.Risk != alone {
 		by := "a rule"
-		if len(v.RaisedBy) > 0 {
+		var ids []string
+		for id, risk := range v.RuleRisks {
+			if risk == v.Risk {
+				ids = append(ids, id)
+			}
+		}
+		if len(ids) > 0 {
+			slices.Sort(ids)
 			// The rule table calls a floor a policy rule too.
-			by = strings.ReplaceAll(codes(v.RaisedBy), code(verdict.RuleFloor), "a policy rule")
+			by = strings.ReplaceAll(codes(ids), code(verdict.RuleFloor), "a policy rule")
 		}
 		setBy = fmt.Sprintf("which alone is %s; raised to %s by %s", alone, v.Risk, by)
 	}
