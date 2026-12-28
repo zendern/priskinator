@@ -57,9 +57,13 @@ type Verdict struct {
 	HumanReview string
 	// BotEligible and ChangeClass are computed and recorded but never acted on
 	// under ADR 0004 option A.
-	BotEligible       bool
-	ChangeClass       string
-	Triggers          []string
+	BotEligible bool
+	ChangeClass string
+	Triggers    []string
+	// RaisedBy lists, sorted, the rules that set Risk when it is above low:
+	// triggers, and RuleFloor for a scoring floor. The verdict JSON leaves it
+	// out.
+	RaisedBy          []string
 	RequiredReviewers []string
 	// Descriptions give the policy's description of each fired or
 	// unevaluated rule that has one, so a report can say what the rule is for.
@@ -101,6 +105,10 @@ type Inputs struct {
 	// leaves it out, since the commits already name the change.
 	DiffSHA256 string
 }
+
+// RuleFloor names a scoring floor in a verdict's reasons and RaisedBy: floors
+// have a description but no ID.
+const RuleFloor = "floor"
 
 // Reason is one thing that contributed to the verdict, with its evidence.
 type Reason struct {
@@ -273,10 +281,14 @@ func Evaluate(in Input) Verdict {
 
 	score := scoring.Score(p, in.ChangeSet, in.Generated)
 	v.Score = &score
-	b.raise(score.Risk)
+	by := "" // the points alone are not a rule
+	if score.Risk != score.Tier {
+		by = RuleFloor
+	}
+	b.raise(by, score.Risk)
 	for _, fl := range score.Floors {
 		for _, path := range fl.Paths {
-			b.reason("floor", path, string(fl.Risk)+" floor: "+fl.Description)
+			b.reason(RuleFloor, path, string(fl.Risk)+" floor: "+fl.Description)
 		}
 	}
 	for _, f := range score.Factors {
@@ -300,6 +312,7 @@ func Evaluate(in Input) Verdict {
 	}
 
 	slices.Sort(v.Triggers)
+	slices.Sort(v.RaisedBy)
 	for _, id := range slices.Concat(v.Triggers, v.NotEvaluated) {
 		if t := p.Triggers[id]; t != nil && t.Description != "" {
 			if v.Descriptions == nil {
@@ -326,21 +339,27 @@ type builder struct {
 	v *Verdict
 }
 
-// raise lifts the verdict's risk to r. A risk the verdict can't name, such
+// raise lifts the verdict's risk to r and records by, the rule behind it, if
+// any, when r is the verdict's risk. A risk the verdict can't name, such
 // as a custom rule that sets none, counts as high, so the verdict always
 // carries low, medium or high (ADR 0003, fail closed).
-func (b builder) raise(r policy.Risk) {
+func (b builder) raise(by string, r policy.Risk) {
 	if r != policy.RiskLow && r != policy.RiskMedium {
 		r = policy.RiskHigh
 	}
-	b.v.Risk = policy.MaxRisk(b.v.Risk, r)
+	if r.Rank() > b.v.Risk.Rank() {
+		b.v.Risk, b.v.RaisedBy = r, nil
+	}
+	if by != "" && r != policy.RiskLow && r == b.v.Risk && !slices.Contains(b.v.RaisedBy, by) {
+		b.v.RaisedBy = append(b.v.RaisedBy, by)
+	}
 }
 
 func (b builder) fire(id string, r policy.Risk, reviewers []string) {
 	if !slices.Contains(b.v.Triggers, id) {
 		b.v.Triggers = append(b.v.Triggers, id)
 	}
-	b.raise(r)
+	b.raise(id, r)
 	for _, rv := range reviewers {
 		if !slices.Contains(b.v.RequiredReviewers, rv) {
 			b.v.RequiredReviewers = append(b.v.RequiredReviewers, rv)
@@ -374,7 +393,7 @@ func (b builder) ai(ai AI) {
 		return
 	}
 	for _, run := range ai.Runs {
-		b.raise(run.Risk)
+		b.raise("", run.Risk)
 		for _, f := range run.Findings {
 			b.fire(f.Rule, policy.RiskLow, nil)
 			b.reason(f.Rule, "", f.Detail)

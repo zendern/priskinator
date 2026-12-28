@@ -5,7 +5,7 @@
 <details>
 <summary>Details</summary>
 
-**Score:** 0, which alone is low; raised by a rule
+**Score:** 0, which alone is low; raised to high by ` G2.gate-governance `, ` policy-loosening `
 
 <sub>Levels: low 0–19 · medium 20–49 · high 50+</sub>
 

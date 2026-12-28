@@ -9,8 +9,8 @@ A trigger is a rule for changes that are risky by nature, whatever their size:
 CI workflows, security code, new dependencies and so on (ADR 0006). Each
 trigger sets a minimum risk and names the reviewers the change needs. The
 verdict comment lists every trigger that fired with what it is for. When a
-trigger sets a higher risk than the score, the comment says the triggers
-decided it.
+trigger sets a higher risk than the score, the comment names the triggers that
+raised it.
 
 | Triggers | Covers | Risk | Reviewers |
 |---|---|---|---|

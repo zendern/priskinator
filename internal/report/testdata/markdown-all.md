@@ -8,7 +8,7 @@
 <details>
 <summary>Details</summary>
 
-**Score:** 5, which alone is low; raised by a rule
+**Score:** 5, which alone is low; raised to medium by ` G7.security-paths `
 
 <sub>Levels: low 0–19 · medium 20–49 · high 50+</sub>
 
