@@ -1,0 +1,21 @@
+{
+  "id": "msg_01Assessed",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-haiku-5-5",
+  "content": [
+    { "type": "thinking", "thinking": "", "signature": "c2lnbmF0dXJl" },
+    {
+      "type": "text",
+      "text": "{\"risk\":\"high\",\"escalate\":true,\"triggers\":[{\"id\":\"ai.intent-mismatch\",\"rationale\":\"The title says typo fix, but the change drops a permission check.\",\"file\":\"api/handler.go\",\"line\":42}],\"findings\":[{\"category\":\"authorization\",\"severity\":\"high\",\"confidence\":0.9,\"rationale\":\"Any signed-in user can now delete a project.\",\"file\":\"api/handler.go\",\"line\":42}],\"summary\":\"Removes the owner check before a delete.\"}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "usage": {
+    "input_tokens": 1200,
+    "cache_creation_input_tokens": 30,
+    "cache_read_input_tokens": 4,
+    "output_tokens": 250
+  }
+}

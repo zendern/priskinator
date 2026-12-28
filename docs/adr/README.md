@@ -45,6 +45,7 @@ Decisions for priskinator, recorded per [ADR 0001](0001-record-architecture-deci
 | [0038](0038-gate-every-pull-request-in-a-stack.md) | Gate every pull request in a stack, and rate each on its own changes | accepted |
 | [0039](0039-find-secrets-with-gitleaks.md) | Find secrets with a pinned gitleaks, configured only by the base branch | accepted |
 | [0040](0040-pin-ast-grep-only-in-mise.md) | Pin ast-grep only in `mise.toml` | accepted |
+| [0046](0046-call-ai-providers-through-one-adapter-each.md) | Call each AI provider through its own adapter, and check every answer in one place | accepted |
 
 ## Open decisions
 
