@@ -11,6 +11,9 @@ triggers:
     add_paths:
       - "internal/policy/defaults.yaml"
       - "internal/policy/*.schema.json"
+      # What the AI is told and how it must answer (ADR 0047).
+      - "internal/ai/prompts/**"
+      - "internal/ai/*.schema.json"
 
 scoring:
   # Added to the default exclusions: the verdict card images, which

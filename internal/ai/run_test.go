@@ -30,7 +30,7 @@ func (m *model) Complete(ctx context.Context, req provider.Request) (provider.Re
 }
 
 func request() Request {
-	return Request{System: "instructions", Input: "diff", MaxOutputTokens: 1, Timeout: time.Minute}
+	return Request{Prompt: Prompt{system: "instructions", input: "diff"}, MaxOutputTokens: 1, Timeout: time.Minute}
 }
 
 func TestRun(t *testing.T) {
@@ -88,8 +88,8 @@ func TestRunCanceled(t *testing.T) {
 
 func TestRunRefusesAnUnlimitedRequest(t *testing.T) {
 	for name, change := range map[string]func(*Request){
-		"no instructions": func(r *Request) { r.System = "" },
-		"no input":        func(r *Request) { r.Input = "" },
+		"no instructions": func(r *Request) { r.Prompt.system = "" },
+		"no input":        func(r *Request) { r.Prompt.input = "" },
 		"no token cap":    func(r *Request) { r.MaxOutputTokens = 0 },
 		"no timeout":      func(r *Request) { r.Timeout = 0 },
 	} {

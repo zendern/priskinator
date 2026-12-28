@@ -11,10 +11,9 @@ import (
 
 // Request is one assessment to run.
 type Request struct {
-	// System holds the instructions. No text from the pull request goes here.
-	System string
-	// Input is the material to assess, with secrets already removed.
-	Input string
+	// Prompt is what to send. Only Assemble makes one, so nothing reaches a
+	// provider before its secrets are removed.
+	Prompt Prompt
 	// MaxOutputTokens caps the answer, including any thinking.
 	MaxOutputTokens int
 	// Timeout covers the whole call, retries included.
@@ -35,8 +34,8 @@ type Result struct {
 // whatever the provider promised about its format. Any failure is an error,
 // never an assessment that found nothing (ADR 0003).
 func Run(ctx context.Context, p provider.Provider, req Request) (Result, error) {
-	if req.System == "" || req.Input == "" {
-		return Result{}, errors.New("AI assessment: no instructions or no input")
+	if req.Prompt.system == "" || req.Prompt.input == "" {
+		return Result{}, errors.New("AI assessment: no prompt")
 	}
 	if req.MaxOutputTokens <= 0 || req.Timeout <= 0 {
 		return Result{}, errors.New("AI assessment: needs an output token cap and a timeout")
@@ -45,7 +44,7 @@ func Run(ctx context.Context, p provider.Provider, req Request) (Result, error) 
 	defer cancel()
 	start := time.Now()
 	reply, err := p.Complete(ctx, provider.Request{
-		System: req.System, Input: req.Input, Schema: assessmentSchema, MaxOutputTokens: req.MaxOutputTokens,
+		System: req.Prompt.system, Input: req.Prompt.input, Schema: assessmentSchema, MaxOutputTokens: req.MaxOutputTokens,
 	})
 	result := Result{Reply: reply, Latency: time.Since(start)}
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
