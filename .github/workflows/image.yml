@@ -14,6 +14,8 @@ on:
       - .github/workflows/image.yml
       - .github/workflows/actions.lock
       - scripts/check-image.sh
+      - scripts/publish-image.sh
+      - scripts/verify-image.sh
       - mise.lock
       - mise.toml
       - go.mod
@@ -25,6 +27,12 @@ on:
     paths: *paths
 
 permissions: {}
+
+env:
+  MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
+  # The tasks run here need only docker and the runner's gh and jq, so install
+  # none of the pinned tools.
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
 
 concurrency:
   # A new push replaces a pull request's build. Every commit on main is published.
@@ -48,16 +56,21 @@ jobs:
           persist-credentials: false
           # The check evaluates this pull request, which needs the history.
           fetch-depth: "0"
+      - uses: jdx/mise-action@v5.6.1
+        with:
+          version: 2026.12.9
+          install: false
+          cache: false
       - name: Log in to Docker Hardened Images
         env:
-          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-        run: docker login dhi.io --username "$DOCKERHUB_USERNAME" --password-stdin <<<"$DOCKERHUB_TOKEN"
-      - run: docker build --build-arg "VERSION=$GITHUB_SHA" --tag priskinator .
+          REGISTRY_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          REGISTRY_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: mise run registry-login dhi.io
+      - run: mise run image-build
       - env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: scripts/check-image.sh priskinator "$BASE_SHA" "$HEAD_SHA"
+        run: mise run image-check priskinator "$BASE_SHA" "$HEAD_SHA"
 
   publish:
     name: publish image
@@ -77,34 +90,29 @@ jobs:
           persist-credentials: false
           # The check evaluates the commit pushed against its parent.
           fetch-depth: "0"
+      - uses: jdx/mise-action@v5.6.1
+        with:
+          version: 2026.12.9
+          install: false
+          cache: false
       # Check the image for this machine before publishing anything.
       - name: Log in to Docker Hardened Images
         env:
-          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-        run: docker login dhi.io --username "$DOCKERHUB_USERNAME" --password-stdin <<<"$DOCKERHUB_TOKEN"
-      - run: docker build --build-arg "VERSION=$GITHUB_SHA" --tag priskinator .
-      - run: scripts/check-image.sh priskinator "$(git rev-parse HEAD^)" "$(git rev-parse HEAD)"
+          REGISTRY_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          REGISTRY_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: mise run registry-login dhi.io
+      - run: mise run image-build
+      - run: mise run image-check priskinator "$(git rev-parse HEAD^)" "$(git rev-parse HEAD)"
+      - name: Log in to GHCR
+        env:
+          REGISTRY_USERNAME: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: mise run registry-login ghcr.io
       - name: Build for both platforms and push
         id: push
         env:
-          GH_TOKEN: ${{ github.token }}
-          ACTOR: ${{ github.actor }}
-          # Building for two platforms at once needs BuildKit in a container.
           BUILDKIT: moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
-        run: |
-          docker login ghcr.io --username "$ACTOR" --password-stdin <<<"$GH_TOKEN"
-          docker buildx create --use --driver-opt "image=$BUILDKIT"
-          # Provenance comes from the signed attestation below, not BuildKit's
-          # unsigned one.
-          docker buildx build --platform linux/amd64,linux/arm64 --provenance=false \
-            --build-arg "VERSION=$GITHUB_SHA" \
-            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --tag "$IMAGE:sha-$GITHUB_SHA" --metadata-file "$RUNNER_TEMP/image.json" --push .
-          digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/image.json")
-          echo "digest=$digest" >>"$GITHUB_OUTPUT"
-          echo "Published \`$IMAGE@$digest\`" >>"$GITHUB_STEP_SUMMARY"
+        run: mise run image-publish "$IMAGE"
       - uses: actions/attest@v4.2.2
         with:
           subject-name: ${{ env.IMAGE }}
@@ -114,6 +122,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           DIGEST: ${{ steps.push.outputs.digest }}
-        run: >-
-          gh attestation verify "oci://$IMAGE@$DIGEST" --repo "$GITHUB_REPOSITORY"
-          --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/image.yml" --source-ref refs/heads/main
+        run: mise run image-verify "$IMAGE@$DIGEST"

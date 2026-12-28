@@ -9,8 +9,14 @@ on:
     paths:
       - action.yml
       - .github/workflows/action.yml
+      - scripts/verify-image.sh
 
 permissions: {}
+
+env:
+  MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
+  # The task run here needs only the runner's gh.
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
 
 concurrency:
   group: action-${{ github.ref }}
@@ -29,13 +35,15 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      - uses: jdx/mise-action@v5.6.1
+        with:
+          version: 2026.12.9
+          install: false
+          cache: false
       - name: Verify the image's provenance
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          image=$(sed -n 's/^  image: docker:\/\///p' action.yml)
-          gh attestation verify "oci://$image" --repo "$GITHUB_REPOSITORY" \
-            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/image.yml" --source-ref refs/heads/main
+        run: mise run image-verify
       - name: Start the gate action
         uses: ./
         with:
