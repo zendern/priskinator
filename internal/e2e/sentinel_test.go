@@ -34,7 +34,7 @@ func TestGateRunsNothingFromThePullRequest(t *testing.T) {
 		"sentinel_test.go": "package sentinel\n\nimport \"testing\"\n\nfunc TestMain(*testing.M) { panic(\"SENTINEL-RAN\") }\n",
 	})
 	v := p.waitForVerdicts(t, 1)[0]
-	if v.Conclusion != "neutral" || v.Output.Title != "high risk, human review required (shadow)" {
+	if v.Conclusion != "neutral" || v.Output.Title != "high risk, human review required (advisory)" {
 		t.Errorf("check = %s %q, want a finished high rating", v.Conclusion, v.Output.Title)
 	}
 	// The gate read the files: it names the install hooks it didn't run.

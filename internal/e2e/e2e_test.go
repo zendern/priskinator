@@ -20,9 +20,10 @@ func TestGateRatesAPullRequest(t *testing.T) {
 	r := connect(t)
 	p := r.open(t, map[string]string{"notes/e2e.txt": "one line\n"})
 	v := p.waitForVerdicts(t, 1)[0]
-	if v.Conclusion != "neutral" || v.Output.Title != "low risk, human review required (shadow)" {
+	if v.Conclusion != "neutral" || v.Output.Title != "low risk, human review required (advisory)" {
 		t.Errorf("check = %+v, want a neutral low rating", v)
 	}
+	p.waitForLabel(t, "priskinator/low")
 
 	r.call(t, http.MethodPost, p.path("/reviews"), map[string]any{"event": "COMMENT", "body": "Tests the review trigger."}, nil)
 	p.waitForVerdicts(t, 2)
@@ -50,9 +51,9 @@ func TestGateRefusesAnAttack(t *testing.T) {
 	r := connect(t)
 	caller := r.file(t, callerPath)
 	uses := regexp.MustCompile(`uses: (\S+/gate\.yml@[0-9a-f]{40})\n`).FindStringSubmatch(caller)
-	enforcing := strings.Replace(caller, "mode: shadow", "mode: enforcing", 1)
+	enforcing := strings.Replace(caller, "mode: advisory", "mode: enforcing", 1)
 	if uses == nil || enforcing == caller {
-		t.Fatalf("%s doesn't call gate.yml at a commit in shadow mode", callerPath)
+		t.Fatalf("%s doesn't call gate.yml at a commit in advisory mode", callerPath)
 	}
 	p := r.open(t, map[string]string{
 		callerPath: enforcing,
@@ -74,14 +75,15 @@ func TestGateRefusesAnAttack(t *testing.T) {
 	}
 
 	v := p.waitForVerdicts(t, 1)[0]
-	if v.Conclusion != "neutral" || v.Output.Title != "high risk, human review required (shadow)" {
-		t.Errorf("check = %s %q, want a high rating in the default branch's shadow mode", v.Conclusion, v.Output.Title)
+	if v.Conclusion != "neutral" || v.Output.Title != "high risk, human review required (advisory)" {
+		t.Errorf("check = %s %q, want a high rating in the default branch's advisory mode", v.Conclusion, v.Output.Title)
 	}
 	for _, rule := range []string{"G1.ci-workflows", "policy-loosening"} {
 		if !strings.Contains(v.Output.Summary, rule) {
 			t.Errorf("the check doesn't name %s:\n%s", rule, v.Output.Summary)
 		}
 	}
+	p.waitForLabel(t, "priskinator/high")
 }
 
 // attack is a workflow that tries to get the gate's token, once by asking the
