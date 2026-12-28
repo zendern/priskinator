@@ -28,6 +28,8 @@ gh = "2.106.0"
 # repo's own pre-commit hook. The gate image installs it from here, and the
 # content tests run it.
 "aqua:gitleaks/gitleaks" = "8.30.1"
+# versitygw is the S3-compatible store the evidence tests write to (ADR 0043).
+"aqua:versity/versitygw" = "1.12.0"
 # The shellcheck hook runs this on the shell scripts, and arbitre on the
 # workflows' run: blocks.
 "aqua:koalaman/shellcheck" = "0.11.0"

@@ -11,7 +11,8 @@ import (
 
 // Sink stores evidence records and never replaces one. Put succeeds when the
 // same record is already stored, so a caller can retry, and fails when
-// something else is stored under its key.
+// something else is stored under its key. A store that can't read back takes
+// the key as proof instead, because the key holds the content's hash (ADR 0043).
 type Sink interface {
 	Put(ctx context.Context, r evidence.Record) error
 }

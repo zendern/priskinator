@@ -14,7 +14,7 @@ Decisions for priskinator, recorded per [ADR 0001](0001-record-architecture-deci
 | [0006](0006-mandatory-human-review-triggers.md) | Mandatory human-review triggers: path plus content rules | accepted; amended by 0027, 0034, 0035, 0036, 0039 |
 | [0007](0007-risk-and-complexity-scoring.md) | Risk and complexity scoring: transparent additive points | accepted; amended by 0023, 0027, 0028 |
 | [0008](0008-ai-assessment-layer.md) | AI assessment layer: optional, provider-agnostic, escalate-only, fully configurable | accepted; amended by 0025 |
-| [0009](0009-compliance-evidence-and-segregation-of-duties.md) | Compliance evidence, segregation of duties, waivers, break-glass | accepted; amended by 0030 |
+| [0009](0009-compliance-evidence-and-segregation-of-duties.md) | Compliance evidence, segregation of duties, waivers, break-glass | accepted; amended by 0030, 0043 |
 | [0010](0010-policy-configuration-and-inheritance.md) | Policy configuration: layered, tighten-only, tested | accepted; amended by 0019, 0020, 0025, 0028, 0031 |
 | [0011](0011-platform-and-distribution.md) | Platform and distribution: forge-agnostic core, GitHub first | accepted; amended by 0023, 0031 |
 | [0012](0012-implementation-language.md) | Implementation language: Go, content rules through ast-grep | accepted; amended by 0026, 0039, 0040 |
@@ -35,7 +35,7 @@ Decisions for priskinator, recorded per [ADR 0001](0001-record-architecture-deci
 | [0027](0027-rate-comment-only-changes-lower.md) | Rate changes that only edit inert comments lower | accepted |
 | [0028](0028-floors-may-skip-tests.md) | Floors may skip test files, identified by fixed conventions | accepted |
 | [0029](0029-start-the-gate-from-workflow-run.md) | Start the gate from `workflow_run`, not `pull_request_target`, and match GitHub's new OIDC subjects | accepted; amended by 0038 |
-| [0030](0030-evidence-records-embed-the-verdict.md) | Evidence records embed the verdict JSON and are named by time and content hash | accepted |
+| [0030](0030-evidence-records-embed-the-verdict.md) | Evidence records embed the verdict JSON and are named by time and content hash | accepted; amended by 0043 |
 | [0031](0031-policy-test-command.md) | `priskinator test-policy` runs a repo's fixtures against its own policy | accepted |
 | [0033](0033-the-gate-fetches-its-own-commits.md) | The gate downloads the commits itself, and its job can read pull requests | accepted |
 | [0034](0034-detect-g9-gaming-signals.md) | Detect G9 gaming signals with ast-grep rules and two change-shape checks | accepted |
@@ -45,6 +45,7 @@ Decisions for priskinator, recorded per [ADR 0001](0001-record-architecture-deci
 | [0038](0038-gate-every-pull-request-in-a-stack.md) | Gate every pull request in a stack, and rate each on its own changes | accepted |
 | [0039](0039-find-secrets-with-gitleaks.md) | Find secrets with a pinned gitleaks, configured only by the base branch | accepted |
 | [0040](0040-pin-ast-grep-only-in-mise.md) | Pin ast-grep only in `mise.toml` | accepted |
+| [0043](0043-store-evidence-in-s3-with-object-lock.md) | Store evidence in S3 with object lock, through a role that can only write | accepted |
 
 ## Open decisions
 

@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted; amended by 0043
 date: 2026-12-24
 decision-makers: Nathan Zender
 ---
@@ -26,6 +26,8 @@ ADR 0009 sketched the evaluation record before the verdict had a published forma
 2. Embed the verdict JSON unchanged in a small envelope
 
 ## Decision Outcome
+
+Amended by ADR 0043: the S3 sink takes a key that is already stored as the same record, because the key holds the hash and it can't read. The original text is kept below for history.
 
 Chosen option: "Embed the verdict JSON unchanged", because the record then holds the published verdict and nothing can drift.
 
