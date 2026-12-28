@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/zendern/priskinator/internal/approval"
 	"github.com/zendern/priskinator/internal/forge/github"
-	"github.com/zendern/priskinator/internal/report"
 	"github.com/zendern/priskinator/internal/verdict"
 )
 
@@ -22,7 +22,7 @@ const labelPrefix = "priskinator/"
 // is the result and this is only help for the people reading it, so a failure
 // is returned as a warning and stops nothing. app is the App the check was
 // posted as.
-func advise(ctx context.Context, post *github.Client, repo github.Repo, app string, pulls []github.PullRequest, v verdict.Verdict) (warnings []string) {
+func advise(ctx context.Context, post *github.Client, repo github.Repo, app string, pulls []github.PullRequest, v verdict.Verdict, counted map[int]approval.Result) (warnings []string) {
 	warn := func(err error) {
 		if err != nil {
 			warnings = append(warnings, err.Error())
@@ -46,7 +46,8 @@ func advise(ctx context.Context, post *github.Client, repo github.Repo, app stri
 				}
 			}
 		}
-		warn(post.PutComment(ctx, repo, p.Number, app, commentMarker, verdictComment(p.HeadSHA, v)))
+		res, ok := counted[p.Number]
+		warn(post.PutComment(ctx, repo, p.Number, app, commentMarker, verdictComment(p.HeadSHA, summary(v, res, ok))))
 	}
 	return warnings
 }
@@ -87,8 +88,8 @@ func unasked(events []github.Event, owner string, teams []string) []string {
 	return out
 }
 
-// verdictComment is the verdict comment's Markdown. It ends with a request for the
+// verdictComment is the comment with a verdict's summary. It ends with a request for the
 // reactions ADR 0013 measures the advisory phase by.
-func verdictComment(head string, v verdict.Verdict) string {
-	return fmt.Sprintf("## priskinator\n\n%s\n<sub>Rated `%.12s`. Was this useful? React with 👍 yes, 👎 no or 😕 not sure.</sub>\n", report.MarkdownText(v), head)
+func verdictComment(head, summary string) string {
+	return fmt.Sprintf("## priskinator\n\n%s\n<sub>Rated `%.12s`. Was this useful? React with 👍 yes, 👎 no or 😕 not sure.</sub>\n", summary, head)
 }

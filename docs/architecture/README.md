@@ -90,6 +90,8 @@ sequenceDiagram
   E-->>G: Verdict
   G->>H: Look up the default branch and pull requests again
   Note over G: Pull request moved or closed: post nothing<br/>Default branch moved: evaluate again, up to 3 times
+  G->>H: Reviews, who can write, who is in which team
+  Note over G: Count the approvals the verdict needs
   G->>H: Check run
   opt Advisory or enforcing
     G->>H: Risk label, team requests, one comment
@@ -98,8 +100,8 @@ sequenceDiagram
 ```
 
 In shadow mode the check is always neutral. In enforcing mode it stays pending
-on every pull request, because approvals are not counted yet
-([#44](https://github.com/zendern/priskinator/issues/44)).
+until the pull request has the approvals its verdict needs
+([ADR 0044](../adr/0044-count-approvals-in-the-gate.md)).
 
 ## Where trust ends
 

@@ -14,6 +14,6 @@ permissions:
   # Advisory and enforcing mode also label the pull request, ask teams for a
   # review and keep one comment. Shadow mode doesn't need this line.
   pull_requests: write
-  # Lets the gate see the organization's teams, which asking one for a review
-  # needs. Only for organizations: a personal account has no teams.
+  # Lets the gate see the organization's teams, to ask one for a review and to
+  # count its members' approvals. Only for organizations: a personal account has no teams.
   # members: read

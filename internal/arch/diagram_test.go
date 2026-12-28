@@ -29,7 +29,7 @@ var layers = []layer{
 	{"Gate", []string{"internal/gate"}},
 	{"Orchestration and rendering", []string{"internal/engine", "internal/report"}},
 	{"Core", []string{
-		"internal/verdict", "internal/triggers", "internal/scoring", "internal/content",
+		"internal/approval", "internal/verdict", "internal/triggers", "internal/scoring", "internal/content",
 		"internal/changeset", "internal/codeowners", "internal/policy",
 	}},
 	{"Adapters", []string{

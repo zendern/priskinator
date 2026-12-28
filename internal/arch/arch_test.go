@@ -28,11 +28,12 @@ var allowed = map[string][]string{
 	"cmd/priskinator": {"internal/engine", "internal/evidence", "internal/evidence/sink", "internal/evidence/sink/file", "internal/gate", "internal/report"},
 
 	// The gate connects the engine and report to the adapters (ADR 0022).
-	"internal/gate": {"internal/broker", "internal/engine", "internal/fetch", "internal/forge/github", "internal/report", "internal/verdict"},
+	"internal/gate": {"internal/approval", "internal/broker", "internal/engine", "internal/fetch", "internal/forge/github", "internal/report", "internal/verdict"},
 
 	"internal/engine": {"internal/changeset", "internal/codeowners", "internal/content", "internal/fixture", "internal/fixture/changes", "internal/policy", "internal/scoring", "internal/triggers", "internal/verdict"},
-	"internal/report": {"internal/fixture", "internal/policy", "internal/scoring", "internal/verdict"},
+	"internal/report": {"internal/approval", "internal/fixture", "internal/policy", "internal/scoring", "internal/verdict"},
 
+	"internal/approval":   {"internal/codeowners", "internal/policy", "internal/verdict"},
 	"internal/verdict":    {"internal/changeset", "internal/codeowners", "internal/policy", "internal/scoring", "internal/triggers"},
 	"internal/scoring":    {"internal/changeset", "internal/policy"},
 	"internal/triggers":   {"internal/changeset", "internal/policy"},
@@ -65,7 +66,8 @@ var allowed = map[string][]string{
 // even through a dependency: the evaluation core (ADR 0011) and the renderer
 // (ADR 0022).
 var offline = []string{
-	"internal/changeset", "internal/codeowners", "internal/content", "internal/engine", "internal/policy",
+	"internal/approval", "internal/changeset", "internal/codeowners", "internal/content", "internal/engine",
+	"internal/policy",
 	"internal/report", "internal/scoring", "internal/triggers", "internal/verdict",
 }
 

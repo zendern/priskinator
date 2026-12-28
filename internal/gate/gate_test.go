@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -23,6 +24,8 @@ type fakeForge struct {
 	// single is the reply for pull request 7 on its own.
 	single string
 	auth   []string
+	// more are replies by path that only some tests need.
+	more map[string]string
 	// later replaces pulls after the list has been read once.
 	later string
 	// tips replace tip, one after each read of the default branch.
@@ -51,7 +54,9 @@ func (f *fakeForge) RoundTrip(r *http.Request) (*http.Response, error) {
 		"/repos/o/r/pulls/7":        f.single,
 
 		"/repos/o/r/issues/7/comments": `[]`,
+		"/repos/o/r/pulls/7/reviews":   `[]`,
 	}
+	maps.Copy(replies, f.more)
 	status, body := http.StatusOK, replies[r.URL.Path]
 	if body == "" || r.URL.Path == f.broken {
 		status, body = http.StatusInternalServerError, `{"message":"broken"}`

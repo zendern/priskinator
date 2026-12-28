@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/zendern/priskinator/internal/approval"
 	"github.com/zendern/priskinator/internal/policy"
 	"github.com/zendern/priskinator/internal/scoring"
 	"github.com/zendern/priskinator/internal/verdict"
@@ -41,6 +42,58 @@ func sourceRef(version string) string {
 // Paths and details come from the change under review, so every one of them is
 // escaped: a crafted file name can't add formatting, links or @mentions.
 func MarkdownText(v verdict.Verdict) string {
+	return markdown(v, "")
+}
+
+// GateMarkdown is MarkdownText with the approvals counted so far.
+func GateMarkdown(v verdict.Verdict, a approval.Result) string {
+	return markdown(v, approvalsText(a))
+}
+
+// approvalsText says who approved, and what is still needed.
+func approvalsText(a approval.Result) string {
+	who := make([]string, len(a.Approvers))
+	for i, p := range a.Approvers {
+		who[i] = p.Login
+	}
+	if a.Met {
+		return fmt.Sprintf("\n**Approvals:** all done, by %s\n", codes(who))
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "\n**Approvals:** %d of %d", len(who), a.Total)
+	if len(who) > 0 {
+		fmt.Fprintf(&b, ", by %s", codes(who))
+	}
+	b.WriteString(". Still needed:\n\n")
+	for _, n := range a.Missing {
+		fmt.Fprintf(&b, "- %s\n", need(n))
+	}
+	for _, p := range a.Problems {
+		fmt.Fprintf(&b, "- a check that failed: %s\n", text(p))
+	}
+	return b.String()
+}
+
+// need names one missing approval.
+func need(n approval.Need) string {
+	if n.Team != "" {
+		return "a member of team " + code(n.Team)
+	}
+	if n.More == 1 {
+		return "1 more approval"
+	}
+	if n.More > 0 {
+		return fmt.Sprintf("%d more approvals", n.More)
+	}
+	more := ""
+	if rest := len(n.Owned.Paths) - 1; rest > 0 {
+		more = fmt.Sprintf(" and %d more", rest)
+	}
+	return fmt.Sprintf("a code owner of %s%s: %s", codes(n.Owned.Paths[:1]), more, codes(n.Owned.Owners))
+}
+
+// markdown renders v with approvals below its reviewers.
+func markdown(v verdict.Verdict, approvals string) string {
 	var b strings.Builder
 	ref := sourceRef(v.Inputs.ToolVersion)
 	// The card shows the risk level, with alt text for when it doesn't load, so
@@ -57,7 +110,7 @@ func MarkdownText(v verdict.Verdict) string {
 	}
 	// Only who must review and which rules fired stay in view; everything
 	// else waits in one collapsed section.
-	fmt.Fprintf(&b, "**Reviewers:** %s\n", codes(v.RequiredReviewers))
+	fmt.Fprintf(&b, "**Reviewers:** %s\n%s", codes(v.RequiredReviewers), approvals)
 	b.WriteString("\n<details>\n<summary>Details</summary>\n\n")
 	if sc := v.Score; sc != nil {
 		writeBreakdown(&b, v, sc)

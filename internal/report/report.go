@@ -131,3 +131,8 @@ func Title(v verdict.Verdict) string {
 	}
 	return what + ", human review " + v.HumanReview
 }
+
+// ApprovedTitle is Title once v has every approval it needs.
+func ApprovedTitle(v verdict.Verdict) string {
+	return string(v.Risk) + " risk, approved"
+}

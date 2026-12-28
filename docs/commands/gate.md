@@ -19,9 +19,20 @@ In the workflow, `mode` decides what is posted:
 |---|---|---|
 | `print` | none | no |
 | `shadow` (the workflow's default) | always neutral | no |
-| `advisory` | shows the result, never blocks | yes |
-| `enforcing` | stays pending while a human review is required | yes |
+| `advisory` | passes once the review the verdict asks for is done, neutral until then | yes |
+| `enforcing` | the same, but pending until then | yes |
 
-Don't make an `enforcing` check required yet: every verdict asks for a human review today, so it never passes.
+## Approvals
+
+| Verdict | Needs approval from |
+|---|---|
+| low | 1 person |
+| medium | 1 person, and a code owner of each owned file |
+| high | 2 people, and a code owner of each owned file |
+| names reviewer teams | also a member of each team |
+
+One approval can meet several of these. It counts when it is for the latest commit and comes from someone who can write to the repository, not from the author or a bot. Code owners come from the default branch's `CODEOWNERS`. The check lists what is still missing.
+
+Before you require an `enforcing` check, know who can approve: with a single maintainer, or with teams in the policy but no organization, some pull requests can never pass. ADR 0044 has the details.
 
 Posting needs a token that only the workflow can get, so `--mode` works only there.
