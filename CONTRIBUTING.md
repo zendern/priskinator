@@ -33,6 +33,6 @@ The Go tools are built with the pinned Go, so they can analyze this module. `mis
 ## Pull requests
 
 - Use the PR template and link the issue.
-- Stacked PRs are fine: base the PR on the branch it builds on.
+- Stacked PRs are fine: base the PR on the branch it builds on. To update a stack, rebase its branches; GitHub won't merge a stack that has merge commits.
 - The `priskinator-gate` workflow rates every PR in advisory mode: a check, a risk label and one comment. It never blocks a merge. It runs the published gate version that the workflow names, so a rule you change counts only after that version moves. `BASE=<base> mise run verdict` rates your branch locally with your own code. [docs/setup.md](docs/setup.md) explains the workflow.
 - Changes under `.github/`, policy files, or `docs/adr/` require review from a code owner.
