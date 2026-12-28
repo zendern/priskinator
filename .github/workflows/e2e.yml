@@ -1,0 +1,32 @@
+name: e2e
+
+# Runs the installed gate for real: opens pull requests in the test repository,
+# checks what the gate posts, and closes them. It tests the gate version that
+# repository has installed, not this checkout.
+#
+# No token is stored. The test asks the token broker for one, and the trust
+# policy e2e in the test repository accepts only this workflow on main.
+on:
+  schedule:
+    - cron: "41 7 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+# Two runs at once would only compete for runners.
+concurrency:
+  group: e2e
+
+jobs:
+  e2e:
+    name: end-to-end
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # proves to the token broker which workflow is asking
+    steps:
+      - uses: zendern/gha-shared/setup@v4.0.0
+        with:
+          go-version-file: go.mod
+      - run: mise run e2e

@@ -57,6 +57,7 @@ var allowed = map[string][]string{
 	"internal/fixture/changes":     {"internal/changeset", "internal/fixture"},
 	"internal/fixture/fixturetest": {"internal/fixture"},
 	"internal/arch":                {},
+	"internal/e2e":                 {},
 }
 
 // offline are the packages that must not reach the network or the adapters,

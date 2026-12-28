@@ -22,6 +22,7 @@ mise run cover                                      # tests with the 95% coverag
 mise run all-tests                                  # every test suite (today, tests with the coverage gate)
 BASE=origin/main mise run mutate-diff               # mutation-test the packages changed since BASE (slow)
 mise run fuzz                                       # fuzz the git diff parsers, FUZZTIME each (default 30s); seeds in internal/changeset/testdata/fuzz-seeds/
+mise run e2e                                        # test the installed gate on GitHub; opens PRs in toro-fast-CHI/s4-target, so it needs a token there
 mise run vuln                                       # govulncheck
 mise run licenses                                   # go-licenses against the allow list
 mise run build                                      # ./bin/priskinator
@@ -50,6 +51,7 @@ The verdict pipeline (ADR 0003): change set, then mandatory triggers, content ru
 - **`templates/github`**: the caller workflows and the trust policy that adopters copy, explained in `docs/setup.md`. The caller and the policy name the same `gate.yml` commit; a test in `internal/gate` checks it. They follow ADR 0029: change them, the ADR and the guide together.
 - **`Dockerfile`**: the gate action's image: `priskinator`, the ast-grep and gitleaks `mise.lock` pins, and git. `.github/workflows/image.yml` builds it on pull requests, checks it with `scripts/check-image.sh`, and publishes it from `main` to GHCR with signed provenance (ADR 0011). The hadolint and trivy hooks check it, and `.trivyignore.yaml` lists the trivy rules that don't apply, with reasons.
 - **`internal/testgit`**: `testgit.New(t)` builds a scratch git repository with an isolated, signing-free configuration and no hooks; `Write`, `Symlink` and `Commit` build commits. Import it only from `_test.go` files (depguard's `test-helpers` rule).
+- **`internal/e2e`**: no code, only tests that open pull requests in a test repository and check what the installed gate posts there. They are skipped unless `E2E_REPOSITORY` is set. The `e2e` workflow runs them nightly and on demand.
 - **`internal/arch`**: no code, only a test that checks the package layers with `go list` (ADR 0022). A new package fails it until you add it to the layer table there.
 
 Fail closed: an unknown or invalid value must make a verdict stricter, never looser. For example, `Risk.Rank` ranks unknown risks highest.
