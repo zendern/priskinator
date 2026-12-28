@@ -1,0 +1,20 @@
+version: 1
+
+triggers:
+  # A new rule: a payments change always needs the payments team.
+  repo.payments:
+    description: Code that charges cards
+    paths: ["payments/**"]
+    reviewers: [payments]
+    risk: high
+
+  # A built-in rule, watching one more folder.
+  G7.security-paths:
+    add_paths: ["accounts/login/**"]
+
+scoring:
+  # A minimum rating for paths that are risky however small the change.
+  floors:
+    - description: migrations are hard to undo
+      paths: ["db/migrations/**"]
+      risk: medium

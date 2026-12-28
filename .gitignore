@@ -1,6 +1,7 @@
 # Build output and pinned tools
 /bin/
 /dist/
+/site/
 
 # Test artifacts
 *.out

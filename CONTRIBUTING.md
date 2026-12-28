@@ -26,6 +26,10 @@ The Go tools are built with the pinned Go, so they can analyze this module. `mis
 - **Coverage**: `mise run cover` runs the race tests with a coverage profile and fails under 95% for any file, package, or the total (`.testcoverage.yml`). CI runs it through `mise run all-tests`. Excluding a path needs a reason in that file; today only `cmd/priskinator/main.go`, which holds just `main`, is excluded.
 - **Mutation testing**: [gremlins](https://gremlins.dev) mutates covered code and fails under 95% test efficacy or 95% mutant coverage (`.gremlins.yaml`), or when more than 2% of mutants time out or never get a test result, because gremlins leaves those out of efficacy. It takes minutes rather than seconds, so it isn't in `mise run check` or the hooks. `BASE=<branch> mise run mutate-diff` mutates every package with Go changes since that branch, tests included, so a PR that only adds tests is measured too. The `mutation` workflow runs that on non-draft PRs that target `main` (a stacked PR runs it once it is retargeted to `main`) and `mise run mutate` on the whole module weekly. A surviving (`LIVED`) mutant is a line whose change no test notices: add the assertion, or say in the PR why it doesn't matter (for example, an equivalent mutant).
 
+## Docs site
+
+`docs/` is published at <https://zendern.github.io/priskinator/> when `main` changes. `mise run docs` previews it, and `mise run docs-build` checks its links and runs the tests of the policy that the guide shows (`docs/examples/shop`). List a new page in `docs/SUMMARY.md`. A new command or flag needs its page updated in the same PR. Keep pages short, and link decision records by their GitHub URL, because they aren't on the site.
+
 ## Pull requests
 
 - Use the PR template and link the issue.

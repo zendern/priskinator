@@ -4,13 +4,13 @@ The gate rates each pull request in GitHub Actions and posts the verdict as a ch
 
 ## 1. Install the token broker's App
 
-Install [octo-sts](https://github.com/apps/octo-sts/installations/new) on the repository. It gives the gate a token for a few minutes, only when the run matches the trust policy below. An organization with compliance needs can host its own broker instead ([ADR 0017](adr/0017-actions-gate-with-oidc-token-broker.md)).
+Install [octo-sts](https://github.com/apps/octo-sts/installations/new) on the repository. It gives the gate a token for a few minutes, only when the run matches the trust policy below. An organization with compliance needs can host its own broker instead ([ADR 0017](https://github.com/zendern/priskinator/blob/main/docs/adr/0017-actions-gate-with-oidc-token-broker.md)).
 
 The check posts under the App's name. Don't add another trust policy that grants `checks: write` or `statuses: write`, because whoever matches it could post a fake check.
 
 ## 2. Add the files
 
-Copy these from [`templates/github`](../templates/github):
+Copy these from [`templates/github`](https://github.com/zendern/priskinator/tree/main/templates/github):
 
 | File | Goes to |
 |---|---|
@@ -49,4 +49,4 @@ If no check appears, open the `priskinator-gate` run. A refused token means that
 
 ## What a linter may say
 
-zizmor and arbitre call `workflow_run` and `issue_comment` dangerous, because both run with the default branch's rights. The gate uses them safely: it takes only a commit ID or a pull request number from the event, runs nothing from the pull request, and checks that a commenter has write access ([ADR 0029](adr/0029-start-the-gate-from-workflow-run.md)).
+zizmor and arbitre call `workflow_run` and `issue_comment` dangerous, because both run with the default branch's rights. The gate uses them safely: it takes only a commit ID or a pull request number from the event, runs nothing from the pull request, and checks that a commenter has write access ([ADR 0029](https://github.com/zendern/priskinator/blob/main/docs/adr/0029-start-the-gate-from-workflow-run.md)).

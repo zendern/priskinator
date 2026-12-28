@@ -13,6 +13,7 @@
 [![mutation](https://github.com/zendern/priskinator/actions/workflows/mutation.yml/badge.svg?branch=main)](https://github.com/zendern/priskinator/actions/workflows/mutation.yml?query=branch%3Amain)
 [![CodeRabbit Pull Request Reviews](https://img.shields.io/coderabbit/prs/github/zendern/priskinator?utm_source=oss&utm_medium=github&utm_campaign=zendern%2Fpriskinator&labelColor=171717&color=FF570A&link=https%3A%2F%2Fcoderabbit.ai&label=CodeRabbit+Reviews)](https://coderabbit.ai)
 [![Go](https://img.shields.io/github/go-mod/go-version/zendern/priskinator?logo=go&logoColor=white)](go.mod)
+[![Docs](https://img.shields.io/badge/docs-zendern.github.io%2Fpriskinator-2E7D32)](https://zendern.github.io/priskinator/)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue)](LICENSE)
 [![mise](https://img.shields.io/badge/mise-enabled-7C4DFF?logo=mise&logoColor=white)](https://mise.jdx.dev)
 [![prek](https://img.shields.io/badge/prek-enabled-DE611A?logo=precommit&logoColor=white)](https://prek.j178.dev)

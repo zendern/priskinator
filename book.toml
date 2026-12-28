@@ -1,0 +1,25 @@
+# The docs site, https://zendern.github.io/priskinator/, built by mdBook.
+# `mise run docs` previews it. docs/SUMMARY.md is the menu: a page that isn't
+# listed there, such as an ADR, isn't on the site.
+[book]
+title = "priskinator"
+description = "Rate the merge risk of pull requests, and write and test the policy behind it"
+language = "en"
+src = "docs"
+
+[build]
+build-dir = "site"
+create-missing = false
+
+[output.html]
+site-url = "/priskinator/"
+git-repository-url = "https://github.com/zendern/priskinator"
+edit-url-template = "https://github.com/zendern/priskinator/edit/main/{path}"
+theme = "assets/site"
+additional-css = ["assets/site/priskinator.css"]
+default-theme = "light"
+preferred-dark-theme = "navy"
+no-section-label = true
+
+[output.html.print]
+enable = false

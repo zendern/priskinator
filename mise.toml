@@ -35,6 +35,9 @@ gh = "2.106.0"
 # (the containers preset in .pre-commit-config.yaml).
 "aqua:hadolint/hadolint" = "2.17.0"
 "aqua:aquasecurity/trivy" = "0.77.0"
+# mdbook builds the docs site from docs/ (book.toml), and lychee checks its links.
+"github:rust-lang/mdBook" = "0.5.4"
+"aqua:lycheeverse/lychee" = "0.24.2"
 # The Go tools below are built by `go install` with the go tool above
 # (GOTOOLCHAIN=local, see [env]): tools built with an older Go refuse to
 # analyze this module.
@@ -172,9 +175,23 @@ description = "Install every pinned tool (mise install)"
 run = "mise install"
 
 [tasks.clean]
-description = "Remove ./bin"
-run = "rm -rf bin"
+description = "Remove ./bin and ./site"
+run = "rm -rf bin site"
 
 [tasks.verdict-cards]
 description = "Regenerate the rating images the verdict comment links to (assets/verdict)"
 run = "go run scripts/verdict-cards.go"
+
+[tasks.docs]
+description = "Preview the docs site at http://localhost:3000, rebuilt as you edit docs/"
+run = "mdbook serve"
+
+[tasks.docs-build]
+description = "Build the docs site into ./site, run its example policy's tests and check its links"
+run = [
+  "go run ./cmd/priskinator test-policy --repo docs/examples/shop",
+  "mdbook build",
+  # Links between pages only, so a run needs no network. 404.html has absolute
+  # paths that only work on the published site.
+  "lychee --offline --include-fragments --no-progress --exclude-path 404.html site",
+]
