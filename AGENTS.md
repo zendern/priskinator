@@ -22,7 +22,7 @@ mise run cover                                      # tests with the 95% coverag
 mise run all-tests                                  # every test suite (today, tests with the coverage gate)
 BASE=origin/main mise run mutate-diff               # mutation-test the packages changed since BASE (slow)
 mise run fuzz                                       # fuzz the git diff parsers, FUZZTIME each (default 30s); seeds in internal/changeset/testdata/fuzz-seeds/
-mise run e2e                                        # test the installed gate on GitHub; opens PRs in toro-fast-CHI/s4-target, so it needs a token there
+mise run e2e                                        # test the installed gate on GitHub; opens PRs in toro-fast-CHI/priskinator-e2e, so it needs a token there
 mise run vuln                                       # govulncheck
 mise run licenses                                   # go-licenses against the allow list
 mise run build                                      # ./bin/priskinator
