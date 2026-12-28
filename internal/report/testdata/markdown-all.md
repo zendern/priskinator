@@ -8,7 +8,7 @@
 <details>
 <summary>Details</summary>
 
-**Score:** 5, which alone is low; raised by a rule
+**Score:** 5, which alone is low; raised to medium by ` G7.security-paths `
 
 <sub>Levels: low 0–19 · medium 20–49 · high 50+</sub>
 
@@ -18,9 +18,9 @@
 
 a note
 
-| Rule | File | Detail |
-|---|---|---|
-| ` G7.security-paths ` Security \*paths\* | ` auth/login.go ` | matches "auth/\*\*" |
+| Rule | Risk | File | Detail |
+|---|---|---|---|
+| ` G7.security-paths ` Security \*paths\* | medium | ` auth/login.go ` | matches "auth/\*\*" |
 
 <details>
 <summary>Not checked yet (2)</summary>

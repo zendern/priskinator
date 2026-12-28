@@ -5,14 +5,14 @@
 <details>
 <summary>Details</summary>
 
-**Score:** 0, which alone is low; raised by a rule
+**Score:** 0, which alone is low; raised to high by ` G2.gate-governance `, ` policy-loosening `
 
 <sub>Levels: low 0–19 · medium 20–49 · high 50+</sub>
 
-| Rule | File | Detail |
-|---|---|---|
-| ` G2.gate-governance ` priskinator policy and prompts, trust policies, ownership and repository settings | ` .priskinator/policy.yaml ` | matches ".priskinator/\*\*" |
-| ` policy-loosening ` | ` /limits/max_changed_lines ` | raises 5000 to 9000 |
+| Rule | Risk | File | Detail |
+|---|---|---|---|
+| ` G2.gate-governance ` priskinator policy and prompts, trust policies, ownership and repository settings | high | ` .priskinator/policy.yaml ` | matches ".priskinator/\*\*" |
+| ` policy-loosening ` | high | ` /limits/max_changed_lines ` | raises 5000 to 9000 |
 
 [How priskinator rates a PR](https://github.com/zendern/priskinator/blob/main/docs/verdict.md)
 

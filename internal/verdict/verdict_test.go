@@ -460,7 +460,7 @@ func TestEvaluateRuleWithoutRiskIsHigh(t *testing.T) {
 	}
 	for _, r := range []policy.Risk{policy.RiskLow, policy.RiskMedium} {
 		v := Verdict{Risk: policy.RiskLow}
-		builder{v: &v}.raise(r)
+		builder{v: &v}.raise("", r)
 		if v.Risk != r {
 			t.Errorf("raise(%s) = %s", r, v.Risk)
 		}
@@ -571,5 +571,55 @@ func TestFloorSkipTestsKeepsNonTestFiles(t *testing.T) {
 	only := Evaluate(Input{Policy: res, ChangeSet: changeset.ChangeSet{Files: []changeset.File{test}}})
 	if only.Risk != policy.RiskLow {
 		t.Fatalf("a test-only change = %s, want low", only.Risk)
+	}
+}
+
+func TestRuleRisksHoldWhatEachRuleFiredAt(t *testing.T) {
+	floors := resolved(t, "version: 1\nscoring:\n  floors:\n    - {description: core, paths: [\"internal/**\"], risk: medium}\n")
+	comment := file("mise.toml", 1)
+	comment.CommentOnly = true
+	for name, tc := range map[string]struct {
+		in   Input
+		want map[string]policy.Risk
+	}{
+		"no rule": {Input{Policy: floors, ChangeSet: docs()}, nil},
+		"one trigger, two files": {
+			Input{Policy: floors, ChangeSet: changeset.ChangeSet{Files: []changeset.File{file("mise.lock", 1), file("mise.toml", 1)}}},
+			map[string]policy.Risk{"G6.build-scripts": "medium"},
+		},
+		"two triggers at different risks": {
+			Input{Policy: floors, ChangeSet: changeset.ChangeSet{Files: []changeset.File{file(".github/workflows/ci.yml", 1), file("mise.toml", 1)}}},
+			map[string]policy.Risk{"G1.ci-workflows": "high", "G6.build-scripts": "medium"},
+		},
+		"a trigger at low risk": {Input{Policy: floors, ChangeSet: changeset.ChangeSet{Files: []changeset.File{comment}}}, map[string]policy.Risk{"G6.build-scripts": "low"}},
+		"a floor and a trigger": {
+			Input{Policy: floors, ChangeSet: changeset.ChangeSet{Files: []changeset.File{file("internal/a.go", 1), file("mise.toml", 1)}}},
+			map[string]policy.Risk{"G6.build-scripts": "medium", RuleFloor: "medium"},
+		},
+		// The path rule fires at low for a comment-only edit, the content rule at
+		// its full risk: the higher one counts.
+		"one rule from two engines": {
+			Input{
+				Policy: floors, ChangeSet: changeset.ChangeSet{Files: []changeset.File{comment}},
+				Content: Content{Findings: []triggers.Finding{
+					{Rule: "G6.build-scripts", Path: "mise.toml", Line: 1, Detail: "x"},
+					{Rule: "G3.lint-config", Path: "mise.toml", Line: 1, Detail: "x"},
+				}},
+			},
+			map[string]policy.Risk{"G3.lint-config": "medium", "G6.build-scripts": "medium"},
+		},
+		"the AI alone, above a trigger": {
+			Input{
+				Policy: floors, ChangeSet: changeset.ChangeSet{Files: []changeset.File{file("mise.toml", 1)}},
+				AI: AI{Enabled: true, Runs: []AIRun{{Risk: policy.RiskHigh}}},
+			},
+			map[string]policy.Risk{"G6.build-scripts": "medium"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := Evaluate(tc.in).RuleRisks; !maps.Equal(got, tc.want) {
+				t.Errorf("RuleRisks = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

@@ -3,6 +3,7 @@ package report
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/zendern/priskinator/internal/policy"
@@ -59,7 +60,7 @@ func MarkdownText(v verdict.Verdict) string {
 	fmt.Fprintf(&b, "**Reviewers:** %s\n", codes(v.RequiredReviewers))
 	b.WriteString("\n<details>\n<summary>Details</summary>\n\n")
 	if sc := v.Score; sc != nil {
-		writeBreakdown(&b, v.Risk, sc)
+		writeBreakdown(&b, v, sc)
 	}
 	// The score table already shows each factor's detail.
 	var reasons []verdict.Reason
@@ -70,19 +71,19 @@ func MarkdownText(v verdict.Verdict) string {
 		}
 	}
 	if len(reasons) > 0 {
-		b.WriteString("\n| Rule | File | Detail |\n|---|---|---|\n")
+		b.WriteString("\n| Rule | Risk | File | Detail |\n|---|---|---|---|\n")
 		for _, r := range reasons {
 			file := ""
 			if r.File != "" {
 				file = code(r.File)
 			}
-			rule, detail := rule(v, r.Rule), r.Detail
-			// A floor is a policy rule too: "medium floor: auth code" reads
-			// as "raises to medium: auth code".
-			if risk, desc, ok := strings.Cut(detail, " floor: "); ok && r.Rule == "floor" {
-				rule, detail = "policy rule", "raises to "+risk+": "+desc
+			rule, risk, detail := rule(v, r.Rule), string(v.RuleRisks[r.Rule]), r.Detail
+			// A floor is a policy rule too, and its detail starts with its own
+			// risk: "medium floor: auth code".
+			if floor, desc, ok := strings.Cut(detail, " floor: "); ok && r.Rule == verdict.RuleFloor {
+				rule, risk, detail = "policy rule", floor, desc
 			}
-			fmt.Fprintf(&b, "| %s | %s | %s |\n", rule, file, text(detail))
+			fmt.Fprintf(&b, "| %s | %s | %s | %s |\n", rule, risk, file, text(detail))
 		}
 	}
 	// Rules with no engine yet are listed so nobody takes them as checked.
@@ -164,18 +165,30 @@ func cardName(risk policy.Risk, s *scoring.Result, review bool) (string, bool) {
 	return fmt.Sprintf("%s-%s-%d-%s", risk, tier, step, r), true
 }
 
-// writeBreakdown states the score and what set the risk, then lists the
+// writeBreakdown states the score and which rules set the risk, then lists the
 // factors that added points, the policy rules that raised the risk,
 // exclusions and notes. The bands behind each factor are policy detail that
 // the JSON keeps.
-func writeBreakdown(b *strings.Builder, risk policy.Risk, s *scoring.Result) {
+func writeBreakdown(b *strings.Builder, v verdict.Verdict, s *scoring.Result) {
 	alone := s.Risk
 	if th := s.Thresholds; th != nil {
 		alone = pointsTier(s.Points, *th)
 	}
 	setBy := "which sets the level"
-	if risk != alone {
-		setBy = fmt.Sprintf("which alone is %s; raised by a rule", alone)
+	if v.Risk != alone {
+		by := "a rule"
+		var ids []string
+		for id, risk := range v.RuleRisks {
+			if risk == v.Risk {
+				ids = append(ids, id)
+			}
+		}
+		if len(ids) > 0 {
+			slices.Sort(ids)
+			// The rule table calls a floor a policy rule too.
+			by = strings.ReplaceAll(codes(ids), code(verdict.RuleFloor), "a policy rule")
+		}
+		setBy = fmt.Sprintf("which alone is %s; raised to %s by %s", alone, v.Risk, by)
 	}
 	fmt.Fprintf(b, "**Score:** %d, %s\n", s.Points, setBy)
 	if th := s.Thresholds; th != nil {
