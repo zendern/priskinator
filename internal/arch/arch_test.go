@@ -30,15 +30,16 @@ var allowed = map[string][]string{
 	// The gate connects the engine and report to the adapters (ADR 0022).
 	"internal/gate": {"internal/broker", "internal/engine", "internal/fetch", "internal/forge/github", "internal/report", "internal/verdict"},
 
-	"internal/engine": {"internal/changeset", "internal/content", "internal/fixture", "internal/fixture/changes", "internal/policy", "internal/scoring", "internal/triggers", "internal/verdict"},
+	"internal/engine": {"internal/changeset", "internal/codeowners", "internal/content", "internal/fixture", "internal/fixture/changes", "internal/policy", "internal/scoring", "internal/triggers", "internal/verdict"},
 	"internal/report": {"internal/fixture", "internal/policy", "internal/scoring", "internal/verdict"},
 
-	"internal/verdict":   {"internal/changeset", "internal/policy", "internal/scoring", "internal/triggers"},
-	"internal/scoring":   {"internal/changeset", "internal/policy"},
-	"internal/triggers":  {"internal/changeset", "internal/policy"},
-	"internal/content":   {"internal/changeset", "internal/policy"},
-	"internal/changeset": {},
-	"internal/policy":    {},
+	"internal/verdict":    {"internal/changeset", "internal/codeowners", "internal/policy", "internal/scoring", "internal/triggers"},
+	"internal/scoring":    {"internal/changeset", "internal/policy"},
+	"internal/triggers":   {"internal/changeset", "internal/policy"},
+	"internal/content":    {"internal/changeset", "internal/policy"},
+	"internal/changeset":  {},
+	"internal/codeowners": {},
+	"internal/policy":     {},
 
 	// Adapters take the core's types as data (ADR 0011).
 	"internal/ai":                 {"internal/changeset", "internal/policy"},
@@ -64,7 +65,7 @@ var allowed = map[string][]string{
 // even through a dependency: the evaluation core (ADR 0011) and the renderer
 // (ADR 0022).
 var offline = []string{
-	"internal/changeset", "internal/content", "internal/engine", "internal/policy",
+	"internal/changeset", "internal/codeowners", "internal/content", "internal/engine", "internal/policy",
 	"internal/report", "internal/scoring", "internal/triggers", "internal/verdict",
 }
 

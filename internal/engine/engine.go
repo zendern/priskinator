@@ -15,6 +15,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/zendern/priskinator/internal/changeset"
+	"github.com/zendern/priskinator/internal/codeowners"
 	"github.com/zendern/priskinator/internal/content"
 	"github.com/zendern/priskinator/internal/policy"
 	"github.com/zendern/priskinator/internal/scoring"
@@ -175,9 +176,13 @@ func evaluate(ctx context.Context, req Request, k *known) (verdict.Verdict, erro
 		}
 	}
 	hp, proposed := headChanges(guard, org, res, basePF, headPF)
+	owned, err := owners(ctx, req, base, cs, gopts)
+	if err != nil {
+		return verdict.Verdict{}, err
+	}
 	markCommentOnly(ctx, req, cs, gopts)
 	markTests(ctx, req, cs, gopts)
-	return verdict.Evaluate(verdict.Input{
+	v := verdict.Evaluate(verdict.Input{
 		Policy:    res,
 		ChangeSet: *cs,
 		Generated: gen,
@@ -188,7 +193,33 @@ func evaluate(ctx context.Context, req Request, k *known) (verdict.Verdict, erro
 			supplyChain(ctx, req, res.Policy, cs, gopts),
 			scanSecrets(ctx, req, base, res.Policy, cs, gopts),
 		),
-	}), nil
+	})
+	v.CodeOwners = owned
+	return v, nil
+}
+
+// owners returns who owns the changed files by trusted's CODEOWNERS, the base
+// commit's, so a change can't pick its own approvers (ADR 0044). A renamed file
+// counts under its old path too. A CODEOWNERS file that can't be read is an
+// error, not a repository without owners.
+func owners(ctx context.Context, req Request, trusted string, cs *changeset.ChangeSet, gopts changeset.Options) ([]codeowners.Owned, error) {
+	var paths []string
+	for _, f := range cs.Files {
+		paths = append(paths, f.Path)
+		if f.Status == changeset.StatusRenamed {
+			paths = append(paths, f.OldPath)
+		}
+	}
+	for _, path := range codeowners.Paths {
+		data, ok, err := changeset.ReadFile(ctx, req.Repo, trusted, path, codeowners.MaxBytes, gopts)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			return codeowners.Parse(data).Group(paths), nil
+		}
+	}
+	return nil, nil
 }
 
 // mergeContent joins the results of the content checks. An error in one fails

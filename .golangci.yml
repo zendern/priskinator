@@ -40,6 +40,7 @@ linters:
         core:
           files:
             - "**/internal/changeset/**"
+            - "**/internal/codeowners/**"
             - "**/internal/content/**"
             - "**/internal/engine/**"
             - "**/internal/policy/**"
@@ -76,6 +77,7 @@ linters:
         core-layers:
           files:
             - "**/internal/changeset/**"
+            - "**/internal/codeowners/**"
             - "**/internal/content/**"
             - "**/internal/policy/**"
             - "**/internal/scoring/**"
