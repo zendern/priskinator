@@ -6,7 +6,7 @@ decision-makers: Nathan Zender
 
 # Store evidence in S3 with object lock, through a role that can only write
 
-Amends ADR 0009 (decision 2, the bullet that names MinIO) and ADR 0030 (Decision Outcome, how a sink treats a record that is already there).
+Amends ADR 0009 (decision 2, the bullet that names MinIO), ADR 0022 (Layers, what `internal/gate` may import) and ADR 0030 (Decision Outcome, how a sink treats a record that is already there, and which evaluations get a record).
 
 ## Context and Problem Statement
 
@@ -46,6 +46,9 @@ Chosen options: "take 'already there' as stored", because the key is the hash of
 - The only credentials are a 15-minute session of a role, which the sink gets by exchanging the job's GitHub OIDC token with `AssumeRoleWithWebIdentity`. It has no setting for a key, and it reads no AWS variables or configuration files, so a stored key can't be picked up by accident.
 - The role's two policies are in `templates/aws`. The trust policy names the repository and its owner by ID, the default branch, and the gate workflow at a full commit ID. The permission policy allows adding objects under the repository's prefix, and only with `If-None-Match`, which makes the store refuse an overwrite even from changed code.
 - The AWS SDK for Go is used in this package only, which a depguard rule checks. It is the reference client for conditional writes, object lock and web identity.
+- The gate writes the record, because it must happen between the verdict and the check: one record for each pull request the check is for, then the check. If a write fails, the verdict becomes a failed evaluation, so the check fails in advisory and enforcing mode. In shadow mode it stays neutral and says so. The check says only that the record wasn't stored; the reason goes to the job's log, because it can name a cloud account.
+- A verdict that is out of date before it is posted (the pull request moved on or closed) gets no record. It decided nothing, and the run for the new commit writes its own.
+- Replacement for ADR 0022's `internal/gate` row: it may also import `internal/evidence`, `internal/evidence/sink` and `internal/evidence/sink/s3`.
 - Replacement for ADR 0009's MinIO bullet: versitygw, pinned in `mise.toml`, is the S3-compatible store that local development and the tests use.
 
 ### Consequences
@@ -57,7 +60,7 @@ Chosen options: "take 'already there' as stored", because the key is the hash of
 
 ### Confirmation
 
-Tests in `internal/evidence/sink/s3` write to a versitygw process and check that a record is stored once, that the bucket's owner can neither delete it nor shorten its lock, and that a bucket without object lock is an error. Tests of the role run versitygw's IAM service with the policies from `templates/aws` and a stand-in for GitHub's token issuer. They check that the role can add a record and can't overwrite, read, list or delete one or write in another repository's folder, and that a token with any other owner, repository, branch, workflow or audience is refused. Tests with recorded answers cover a lost answer, a refusal and a redirect.
+Tests in `internal/evidence/sink/s3` write to a versitygw process and check that a record is stored once, that the bucket's owner can neither delete it nor shorten its lock, and that a bucket without object lock is an error. Tests of the role run versitygw's IAM service with the policies from `templates/aws` and a stand-in for GitHub's token issuer. They check that the role can add a record and can't overwrite, read, list or delete one or write in another repository's folder, and that a token with any other owner, repository, branch, workflow or audience is refused. Gate tests check that the record is written before the check and that a refused write fails it. Tests with recorded answers cover a lost answer, a refusal and a redirect.
 
 ## Pros and Cons of the Options
 

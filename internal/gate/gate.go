@@ -9,6 +9,7 @@ package gate
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"time"
 
 	"github.com/zendern/priskinator/internal/engine"
+	"github.com/zendern/priskinator/internal/evidence/sink"
 	"github.com/zendern/priskinator/internal/fetch"
 	"github.com/zendern/priskinator/internal/forge/github"
 	"github.com/zendern/priskinator/internal/report"
@@ -66,6 +68,9 @@ type Request struct {
 	Transport http.RoundTripper
 	// Publish says how to post the verdict as a check run; nil posts nothing.
 	Publish *Publish
+	// Evidence says where to store a record of the posted verdict; nil stores
+	// none. It needs Publish.
+	Evidence *Evidence
 	// download replaces fetch.Commits in tests.
 	download func(ctx context.Context, dir, url, token string, commits ...string) error
 }
@@ -83,8 +88,9 @@ type Result struct {
 	// Superseded is true when the pull requests moved to another commit or
 	// closed during the evaluation, so the verdict was not posted.
 	Superseded bool
-	// Warnings are the parts of the advice on the pull request that failed.
-	// The check stands without them.
+	// Warnings are what else went wrong: why the evidence was not stored, which
+	// also fails the verdict, and the parts of the advice on the pull request
+	// that failed, which the check stands without.
 	Warnings []string
 }
 
@@ -105,11 +111,25 @@ var commitID = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 // decide. Outside shadow mode it then shows the verdict on the pull requests
 // too.
 //
+// With req.Evidence it stores a record of the verdict before posting it. When
+// that fails, the verdict becomes a failure (ADR 0009). A superseded verdict is
+// neither posted nor stored.
+//
 // An error means the verdict was not written or not posted, so the caller must
 // not report success.
 func Run(ctx context.Context, w io.Writer, req Request) (Result, error) {
 	if !commitID.MatchString(req.HeadSHA) {
 		return Result{}, fmt.Errorf("head %q is not a full commit ID", req.HeadSHA)
+	}
+	var records sink.Sink
+	if req.Evidence != nil {
+		if req.Publish == nil {
+			return Result{}, errors.New("evidence is only stored for a verdict that is posted")
+		}
+		var err error
+		if records, err = req.Evidence.open(req); err != nil {
+			return Result{}, err
+		}
 	}
 	repo, client, err := reader(req)
 	if err != nil {
@@ -144,6 +164,12 @@ func Run(ctx context.Context, w io.Writer, req Request) (Result, error) {
 	} else {
 		res.Verdict, pulls, res.Superseded = settle(ctx, client, repo, req, base, pulls)
 		if !res.Superseded {
+			if records != nil {
+				if err := store(ctx, records, req, pulls, res.Verdict); err != nil {
+					res.Verdict = failed(errNotStored, res.Verdict.Inputs)
+					res.Warnings = append(res.Warnings, fmt.Sprintf("evidence: %v", err))
+				}
+			}
 			check := req.Publish.check(req.HeadSHA, res.Verdict)
 			app, err := post.PostCheck(ctx, repo, check)
 			if err != nil {
@@ -151,7 +177,7 @@ func Run(ctx context.Context, w io.Writer, req Request) (Result, error) {
 			}
 			res.Posted = string(check.Conclusion)
 			if req.Publish.Mode != Shadow {
-				res.Warnings = advise(ctx, post, repo, app, pulls, res.Verdict)
+				res.Warnings = append(res.Warnings, advise(ctx, post, repo, app, pulls, res.Verdict)...)
 			}
 		}
 	}

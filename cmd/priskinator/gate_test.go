@@ -161,6 +161,51 @@ func TestGatePublishes(t *testing.T) {
 	}
 }
 
+// TestGateTakesTheEvidenceFlags points the store at a compatible server that
+// answers nothing it asks, which fails the check.
+func TestGateTakesTheEvidenceFlags(t *testing.T) {
+	r := testgit.New(t)
+	base := r.Commit("base")
+	r.Write("README.md", "# readme\n")
+	head := r.Commit("docs")
+	g := github(t, map[string]string{
+		"/repos/o/r":               `{"default_branch":"main"}`,
+		"/repos/o/r/branches/main": fmt.Sprintf(`{"commit":{"sha":%q}}`, base),
+		"/repos/o/r/pulls":         fmt.Sprintf(`[{"number":7,"state":"open","base":{"ref":"main"},"head":{"sha":%q}}]`, head),
+		"/token":                   `{"value":"proof"}`,
+		"/sts/exchange":            `{"token":"minted"}`,
+		"/repos/o/r/check-runs":    `{"id":1,"app":{"slug":"gate"}}`,
+	})
+	for k, v := range map[string]string{
+		"ACTIONS_ID_TOKEN_REQUEST_URL": "https://runner.example/token", "ACTIONS_ID_TOKEN_REQUEST_TOKEN": "runner",
+		"GITHUB_ACTIONS": "true", "GITHUB_SERVER_URL": "https://github.com", "GITHUB_REPOSITORY": "o/r", "GITHUB_RUN_ID": "42",
+	} {
+		t.Setenv(k, v)
+	}
+	args := []string{
+		"gate", "--repository", "o/r", "--head-sha", head, "--repo", r.Dir, "--mode", "shadow",
+		"--evidence-bucket", "b", "--evidence-region", "eu-west-1", "--evidence-role", "arn:aws:iam::1:role/evidence",
+		"--evidence-endpoint", "https://store.example", "--evidence-sts-endpoint", "https://tokens.example", "--evidence-audience", "aud",
+	}
+	_, stderr, code := runCLI(args...)
+	if code != exitError || !strings.Contains(stderr, `posted check "priskinator": neutral`) ||
+		!strings.Contains(stderr, "warning: evidence: pull request 7: ") || !strings.Contains(stderr, "assume arn:aws:iam::1:role/evidence") {
+		t.Errorf("exit %d, stderr %q", code, stderr)
+	}
+	if !slices.Contains(g.outside, "https://runner.example/token?audience=aud") || !slices.Contains(g.outside, "https://tokens.example/") {
+		t.Errorf("requests = %q", g.outside)
+	}
+
+	_, stderr, code = runCLI(append(args, "--evidence-retention-days", "-1")...)
+	if code != exitError || !strings.Contains(stderr, "retention of -1 days") {
+		t.Errorf("exit %d, stderr %q", code, stderr)
+	}
+	_, stderr, code = runCLI(append(args, "--evidence-endpoint", "http://store.example")...)
+	if code != exitError || !strings.Contains(stderr, "want https") {
+		t.Errorf("exit %d, stderr %q", code, stderr)
+	}
+}
+
 func TestGateFromAnEvent(t *testing.T) {
 	r := testgit.New(t)
 	base := r.Commit("base")
@@ -223,6 +268,8 @@ func TestGateUsage(t *testing.T) {
 		{"--repository", "o/r", "--head-sha", "abc", "--mode", "loud"},
 		{"--repository", "o/r", "--head-sha", "abc", "--mode", ""},
 		{"--repository", "o/r", "--head-sha", "abc", "--mode", "shadow", "--check-name", ""},
+		{"--repository", "o/r", "--head-sha", "abc", "--mode", "shadow", "--evidence-region", "eu-west-1"},
+		{"--repository", "o/r", "--head-sha", "abc", "--evidence-bucket", "b", "--evidence-region", "eu-west-1", "--evidence-role", "arn"},
 		{"--bogus"},
 	} {
 		stdout, stderr, code := runCLI(append([]string{"gate"}, args...)...)

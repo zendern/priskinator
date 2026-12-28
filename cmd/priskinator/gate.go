@@ -33,7 +33,8 @@ open pull request after a push to the default branch.
 With --mode shadow, advisory or enforcing it also posts the verdict as a check run, with a token it gets from
 the token broker for the job's GitHub OIDC token. The advisory and enforcing
 modes also label the pull request with its risk, request reviews from the teams
-the verdict names, and keep one comment with it. Set these flags in the caller
+the verdict names, and keep one comment with it. With --evidence-bucket it stores
+a record of the verdict first, and the check fails when it can't. Set these flags in the caller
 workflow on the default branch, never from the pull request.
 
 Flags:
@@ -48,6 +49,7 @@ const printMode = "print"
 func runGate(args []string, stdout, stderr io.Writer) int {
 	req := gate.Request{ToolVersion: version, Getenv: os.Getenv}
 	var pub gate.Publish
+	var ev gate.Evidence
 	var format, mode string
 	var fromEvent bool
 	var pr int
@@ -72,6 +74,13 @@ func runGate(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&pub.Broker.URL, "broker-url", "", "token broker address (default: https://octo-sts.dev)")
 	fs.StringVar(&pub.Broker.Audience, "broker-audience", "", "audience the broker expects (default: the broker's host)")
 	fs.StringVar(&pub.Broker.Identity, "broker-identity", "", "trust policy name in .github/chainguard, without .sts.yaml (default: priskinator)")
+	fs.StringVar(&ev.Bucket, "evidence-bucket", "", "S3 bucket with object lock to store a record of each posted verdict in (default: none)")
+	fs.StringVar(&ev.Region, "evidence-region", "", "region of the evidence bucket")
+	fs.StringVar(&ev.Role, "evidence-role", "", "ARN of the role that writes to the evidence bucket")
+	fs.StringVar(&ev.Endpoint, "evidence-endpoint", "", "address of an S3-compatible store (default: AWS)")
+	fs.StringVar(&ev.STSEndpoint, "evidence-sts-endpoint", "", "address that exchanges the job's token for the role (default: the store's)")
+	fs.StringVar(&ev.Audience, "evidence-audience", "", "audience the role expects in the job's token (default: sts.amazonaws.com)")
+	fs.IntVar(&ev.RetentionDays, "evidence-retention-days", 0, "days a record can't be deleted (default: 397, which covers 13 months)")
 	fs.StringVar(&format, "format", string(report.Human), "output format: human, json or markdown")
 	if err := fs.Parse(args); err != nil {
 		return exitUsage
@@ -90,6 +99,15 @@ func runGate(args []string, stdout, stderr io.Writer) int {
 			return exitUsage
 		}
 		req.Publish = &pub
+	}
+
+	if ev != (gate.Evidence{}) {
+		// Half a configuration must not look like evidence is being kept.
+		if req.Publish == nil || ev.Bucket == "" {
+			fs.Usage()
+			return exitUsage
+		}
+		req.Evidence = &ev
 	}
 
 	ctx := context.Background()
