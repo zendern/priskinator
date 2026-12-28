@@ -77,7 +77,8 @@ is green for the public octo-sts only.
 | Evaluation and merge record formats | [0009](../adr/0009-compliance-evidence-and-segregation-of-duties.md) | On `main`. `evaluate` writes evaluation records, the gate doesn't yet | v0.1.0 |
 | Gate in shadow and advisory modes | [0017](../adr/0017-actions-gate-with-oidc-token-broker.md), [0029](../adr/0029-start-the-gate-from-workflow-run.md) | On `main`, running here in advisory mode | v0.1.0 |
 | Signed binaries and changelog | [0011](../adr/0011-platform-and-distribution.md) | In #240 (#141) | v0.1.0 |
-| Write-once store, merge record collector, waivers, auditor report | [0009](../adr/0009-compliance-evidence-and-segregation-of-duties.md) | Not started (#48, #49, #50, #54) | v0.2.0 |
+| Waivers | [0009](../adr/0009-compliance-evidence-and-segregation-of-duties.md), [0045](../adr/0045-time-limited-waivers.md) | In review (#50) | v0.2.0 |
+| Write-once store, merge record collector, auditor report | [0009](../adr/0009-compliance-evidence-and-segregation-of-duties.md) | Not started (#48, #49, #54) | v0.2.0 |
 | Approval counting | [0004](../adr/0004-what-a-low-risk-verdict-permits.md), [0044](../adr/0044-count-approvals-in-the-gate.md) | In review (#44) | v0.2.0 |
 | Settings check, self-hosted broker | [0005](../adr/0005-trust-boundary-and-enforcement.md), [0017](../adr/0017-actions-gate-with-oidc-token-broker.md) | Not started (#52, #41) | v0.2.0 |
 | AI assessment | [0008](../adr/0008-ai-assessment-layer.md), [0025](../adr/0025-org-allowlist-for-ai-providers.md) | Policy fields only (#55 to #59) | v0.3.0 |

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/zendern/priskinator/internal/changeset"
 	"github.com/zendern/priskinator/internal/codeowners"
@@ -116,6 +117,29 @@ type Inputs struct {
 // have a description but no ID.
 const RuleFloor = "floor"
 
+// RuleWaiver names a waiver in a verdict's reasons: one that kept a rule from
+// firing for a file, or one that would have but doesn't apply (ADR 0045).
+const RuleWaiver = "waiver"
+
+// waiverWarnDays is how long before a waiver's last day its reason counts down.
+const waiverWarnDays = 14
+
+// waiverDetail says what w did, with who answers for it and until when.
+func waiverDetail(w triggers.Waived, now time.Time) string {
+	left := w.Waiver.DaysLeft(now)
+	if left < 0 {
+		return fmt.Sprintf("%s for %s expired on %s", w.Waiver.ID, w.Waiver.Rule, w.Waiver.Expires)
+	}
+	if !w.Active {
+		return fmt.Sprintf("%s for %s does not apply: it expires on %s, more than %d days ahead", w.Waiver.ID, w.Waiver.Rule, w.Waiver.Expires, policy.MaxWaiverDays)
+	}
+	soon := ""
+	if left <= waiverWarnDays {
+		soon = fmt.Sprintf(", %d days left", left)
+	}
+	return fmt.Sprintf("%s waives %s until %s%s (owner %s): %s", w.Waiver.ID, w.Waiver.Rule, w.Waiver.Expires, soon, w.Waiver.Owner, w.Waiver.Justification)
+}
+
 // Reason is one thing that contributed to the verdict, with its evidence.
 type Reason struct {
 	Rule   string
@@ -165,6 +189,8 @@ type Input struct {
 	// Content is the content rules' result, run outside Evaluate.
 	Content Content
 	AI      AI
+	// Now decides which waivers apply (ADR 0045). With the zero time none do.
+	Now time.Time
 }
 
 // Content is the content rules' result as data (ADR 0026): the engine runs
@@ -241,18 +267,16 @@ func Evaluate(in Input) Verdict {
 	v := Verdict{Risk: policy.RiskLow, HumanReview: HumanReviewRequired, Evaluation: EvaluationOK}
 	b := builder{v: &v}
 
-	for _, h := range triggers.Evaluate(p, in.ChangeSet) {
+	hits := slices.Concat(triggers.Evaluate(p, in.ChangeSet), triggers.ContentHits(p, in.Content.Findings))
+	hits, waived := triggers.Waive(p, hits, in.Now)
+	for _, h := range hits {
 		b.fire(h.Rule, h.Risk, h.Reviewers)
 		for _, e := range h.Files {
 			b.reason(h.Rule, e.Path, e.Reason)
 		}
 	}
-
-	for _, h := range triggers.ContentHits(p, in.Content.Findings) {
-		b.fire(h.Rule, h.Risk, h.Reviewers)
-		for _, e := range h.Files {
-			b.reason(h.Rule, e.Path, e.Reason)
-		}
+	for _, w := range waived {
+		b.reason(RuleWaiver, w.Path, waiverDetail(w, in.Now))
 	}
 	if in.Content.Err != nil {
 		b.degrade(TriggerContentUnavailable, "", policy.RiskHigh, "content rules did not run: "+in.Content.Err.Error())
@@ -345,6 +369,10 @@ func Evaluate(in Input) Verdict {
 // so they stay tested when classes arrive.
 func eligible(v Verdict) bool {
 	if v.Risk != policy.RiskLow || len(v.Triggers) > 0 || v.Evaluation != EvaluationOK {
+		return false
+	}
+	// A waived rule would have asked for a person, so a bot can't approve.
+	if slices.ContainsFunc(v.Reasons, func(r Reason) bool { return r.Rule == RuleWaiver }) {
 		return false
 	}
 	return v.ChangeClass != ""

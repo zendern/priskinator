@@ -33,7 +33,8 @@ type PolicyTest struct {
 // TestPolicy evaluates every fixture in t and returns how each did, in file
 // name order. A fixture that sets its own policy uses that in place of the
 // repo policy file. It is an error, not a pass, when there is nothing to test
-// or a policy file is invalid (ADR 0031).
+// or a policy file is invalid (ADR 0031). Waivers don't apply, so a fixture
+// gives the same result every day.
 func TestPolicy(t PolicyTest) ([]fixture.Outcome, error) {
 	org, err := readOrgPolicy(t.OrgPolicyPath)
 	if err != nil {

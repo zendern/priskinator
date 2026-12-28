@@ -24,6 +24,21 @@ A built-in name, such as `G1.ci-workflows`, changes that rule. A name of your ow
 | `enabled` | `false` turns the rule off |
 | `comment_only` | `full` keeps the rule's rating even when only comments changed |
 
+## Waivers: `waivers`
+
+A waiver keeps one rule from firing for some paths until a date. Every setting is required.
+
+| Setting | Meaning |
+|---|---|
+| `id` | Names the waiver in verdicts, such as a ticket number |
+| `rule` | The rule to waive, such as `G6.build-scripts` |
+| `paths` | Globs of the files it covers |
+| `justification` | Why the exception is fine |
+| `owner` | Who answers for it |
+| `expires` | Last day it applies (UTC), as `2027-02-28`. At most 90 days ahead |
+
+You can't waive a rule that the organization baseline sets. `test-policy` ignores waivers.
+
 ## Score: `scoring`
 
 | Setting | Meaning | Default |

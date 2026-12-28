@@ -127,7 +127,7 @@ func ContentHits(p *policy.Policy, findings []Finding) []Hit {
 func Evaluate(p *policy.Policy, cs changeset.ChangeSet) []Hit {
 	e := evaluator{
 		policy: p,
-		fold:   p.Match.CaseSensitive == nil || !*p.Match.CaseSensitive,
+		fold:   foldsCase(p),
 		files:  map[string][]Evidence{},
 	}
 	// Rules without paths never match one, so they need no filtering here.

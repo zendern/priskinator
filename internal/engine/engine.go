@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"go.yaml.in/yaml/v3"
 
@@ -62,6 +63,8 @@ type Request struct {
 	// Rules are the content rules to run; nil means the shipped packs
 	// (content.Default).
 	Rules *content.Pack
+	// Now decides which waivers apply (ADR 0045); zero means the current time.
+	Now time.Time
 }
 
 // Evaluate evaluates the change in req and returns its verdict. It always
@@ -182,7 +185,12 @@ func evaluate(ctx context.Context, req Request, k *known) (verdict.Verdict, erro
 	}
 	markCommentOnly(ctx, req, cs, gopts)
 	markTests(ctx, req, cs, gopts)
+	now := req.Now
+	if now.IsZero() {
+		now = time.Now()
+	}
 	v := verdict.Evaluate(verdict.Input{
+		Now:       now,
 		Policy:    res,
 		ChangeSet: *cs,
 		Generated: gen,

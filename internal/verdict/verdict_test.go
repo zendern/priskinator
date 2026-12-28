@@ -440,6 +440,7 @@ func TestEligible(t *testing.T) {
 		"a trigger":       {Risk: policy.RiskLow, Evaluation: EvaluationOK, ChangeClass: "docs-only", Triggers: []string{"G10.binary"}},
 		"degraded":        {Risk: policy.RiskLow, Evaluation: EvaluationDegraded, ChangeClass: "docs-only"},
 		"no change class": {Risk: policy.RiskLow, Evaluation: EvaluationOK},
+		"a waiver":        {Risk: policy.RiskLow, Evaluation: EvaluationOK, ChangeClass: "docs-only", Reasons: []Reason{{Rule: RuleWaiver}}},
 	} {
 		if eligible(v) {
 			t.Errorf("%s: eligible", name)

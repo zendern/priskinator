@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/bmatcuk/doublestar/v4"
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -138,7 +140,14 @@ func decodeYAML(data []byte) (any, error) {
 	return jsonschema.UnmarshalJSON(bytes.NewReader(buf))
 }
 
+// expiresPath is where a policy holds a date.
+var expiresPath = regexp.MustCompile(`^/waivers/\d+/expires$`)
+
 func toJSONValue(v any, path string) (any, error) {
+	// YAML reads an unquoted date as a time.
+	if t, ok := v.(time.Time); ok && expiresPath.MatchString(path) {
+		return t.Format(time.DateOnly), nil
+	}
 	switch v := v.(type) {
 	case map[string]any:
 		out := make(map[string]any, len(v))
@@ -353,6 +362,10 @@ func check(p *Policy) []Problem {
 		globs("/scoring/floors/"+strconv.Itoa(i)+"/paths", fl.Paths)
 	}
 	globs("/scoring/exclude_paths", p.Scoring.ExcludePaths)
+	for i, w := range p.Waivers {
+		globs("/waivers/"+strconv.Itoa(i)+"/paths", w.Paths)
+	}
+	checkWaivers(p.Waivers, add)
 	seen := map[string]bool{}
 	for i, sup := range p.AI.Allowed {
 		if seen[sup.Provider] {

@@ -178,6 +178,7 @@ func Overlay(base, org *Policy) *Policy {
 		}
 		setStr(&bt.CommentOnly, ot.CommentOnly)
 	}
+	out.Waivers = append(out.Waivers, cloneWaivers(org.Waivers)...)
 	if org.CommentOnly.Risk != "" {
 		out.CommentOnly.Risk = org.CommentOnly.Risk
 	}
@@ -250,6 +251,8 @@ func Overlay(base, org *Policy) *Policy {
 //     model and endpoint must be the baseline's or allowed together by its
 //     ai.allowed list; that list can only shrink. These refusals are never
 //     applied, even over the defaults (see mergeSupplier).
+//   - waivers: fewer. Each one a repo adds is a loosening of the rule it
+//     names, refused where the repo couldn't switch that rule off.
 func Merge(base, repo *Policy) (*Policy, []Weakening) {
 	return merge(base, repo, func(string) bool { return true })
 }
@@ -342,6 +345,7 @@ func merge(base, repo *Policy, locked func(path string) bool) (*Policy, []Weaken
 	}
 
 	mergeAI(&out.AI, base.AI, repo.AI, weaken, refuse)
+	mergeWaivers(out, repo.Waivers, locked, func(w Weakening) { ws = append(ws, w) })
 	return out, ws
 }
 
@@ -711,5 +715,6 @@ func clone(p *Policy) *Policy {
 	out.AI.Enabled = cloneBoolPtr(p.AI.Enabled)
 	out.AI.Required = cloneBoolPtr(p.AI.Required)
 	out.AI.Allowed = cloneSuppliers(p.AI.Allowed)
+	out.Waivers = cloneWaivers(p.Waivers)
 	return &out
 }
