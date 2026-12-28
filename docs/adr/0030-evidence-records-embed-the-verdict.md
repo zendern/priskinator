@@ -27,7 +27,7 @@ ADR 0009 sketched the evaluation record before the verdict had a published forma
 
 ## Decision Outcome
 
-Amended by ADR 0043: the S3 sink takes a key that is already stored as the same record, because the key holds the hash and it can't read. The original text is kept below for history.
+Amended by ADR 0043: the S3 sink takes a key that is already stored as the same record, because the key holds the hash and it can't read, and the gate keeps no record of a verdict it doesn't post. The original text is kept below for history.
 
 Chosen option: "Embed the verdict JSON unchanged", because the record then holds the published verdict and nothing can drift.
 

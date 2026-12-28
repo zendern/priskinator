@@ -1,5 +1,5 @@
 ---
-status: accepted; amended by 0030, 0031, 0033
+status: accepted; amended by 0030, 0031, 0033, 0043
 date: 2026-12-24
 decision-makers: Nathan Zender
 ---
@@ -29,7 +29,7 @@ Chosen option: "Shared `internal/engine` and `internal/report` packages", becaus
 
 ### Layers
 
-Amended by ADR 0033: `internal/fetch`, which downloads the commits, is an adapter the gate may import. Amended by ADR 0030: `cmd/priskinator` may also import `internal/evidence`, to store the record of an evaluation. Amended by ADR 0031: `internal/engine` and `internal/report` may import `internal/fixture`, to run policy fixtures. The original text is kept below for history.
+Amended by ADR 0043: `internal/gate` may also import `internal/evidence` and its S3 sink. Amended by ADR 0033: `internal/fetch`, which downloads the commits, is an adapter the gate may import. Amended by ADR 0030: `cmd/priskinator` may also import `internal/evidence`, to store the record of an evaluation. Amended by ADR 0031: `internal/engine` and `internal/report` may import `internal/fixture`, to run policy fixtures. The original text is kept below for history.
 
 Imports go in one direction only.
 
