@@ -24,4 +24,16 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
-      - run: echo "The gate runs next, from the default branch."
+      # Finishing this job is what starts the gate. The text is for whoever opens
+      # the check to see what it did.
+      - name: Hand over to priskinator-gate
+        env:
+          GATE_RUNS: ${{ github.server_url }}/${{ github.repository }}/actions/workflows/priskinator-gate.yml
+        run: |
+          tee -a "$GITHUB_STEP_SUMMARY" <<EOF
+          ### This job only starts the priskinator gate
+
+          It checks nothing, so a pass here says nothing about the pull request's risk.
+
+          When it finishes, [priskinator-gate]($GATE_RUNS) starts from the default branch, where this pull request can't change it. The gate posts its verdict as the "priskinator" check.
+          EOF
