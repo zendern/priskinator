@@ -1,5 +1,5 @@
 ---
-status: accepted; amended by 0030
+status: accepted; amended by 0030, 0043
 date: 2026-10-13
 decision-makers: Nathan Zender
 ---
@@ -73,6 +73,8 @@ The merged SHA gives deployment tooling a key to link the production artifact ba
 ### 2. Evidence storage
 
 Amended by ADR 0030: a repository's prefix is `<host>/<repo>/`, so the same name on two git hosts does not share one.
+
+Amended by ADR 0043: the tests use versitygw instead of MinIO, which is archived. The original text is kept below for history.
 
 | Option | Tamper-evident | Retention control | Notes |
 |---|---|---|---|

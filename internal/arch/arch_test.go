@@ -46,6 +46,7 @@ var allowed = map[string][]string{
 	"internal/evidence":           {"internal/policy", "internal/report", "internal/verdict"},
 	"internal/evidence/sink":      {"internal/evidence"},
 	"internal/evidence/sink/file": {"internal/evidence", "internal/evidence/sink"},
+	"internal/evidence/sink/s3":   {"internal/evidence"},
 	"internal/fetch":              {},
 	"internal/forge/github":       {"internal/changeset", "internal/policy", "internal/report", "internal/verdict"},
 

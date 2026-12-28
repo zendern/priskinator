@@ -364,6 +364,53 @@ checksum_source = "mise-versions"
 url = "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-pc-windows-msvc.zip"
 url_api = "https://api.github.com/repos/lycheeverse/lychee/releases/assets/409959491"
 
+[[tools."aqua:versity/versitygw"]]
+version = "1.12.0"
+backend = "aqua:versity/versitygw"
+specifiers = ["1.12.0"]
+
+[tools."aqua:versity/versitygw"."platforms.linux-arm64"]
+checksum = "sha256:3d7f2cf798db0d50029af945a713cf0377b67a50d314b0ad3f4b0fe47970d7b6"
+checksum_source = "mise-versions"
+url = "https://github.com/versity/versitygw/releases/download/v1.12.0/versitygw_v1.12.0_Linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/versity/versitygw/releases/assets/846510478"
+
+[tools."aqua:versity/versitygw"."platforms.linux-arm64-musl"]
+checksum = "sha256:3d7f2cf798db0d50029af945a713cf0377b67a50d314b0ad3f4b0fe47970d7b6"
+checksum_source = "mise-versions"
+url = "https://github.com/versity/versitygw/releases/download/v1.12.0/versitygw_v1.12.0_Linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/versity/versitygw/releases/assets/846510478"
+
+[tools."aqua:versity/versitygw"."platforms.linux-x64"]
+checksum = "sha256:15b44981a0e50e3c96eaa44c416b396a12122fe3f625e71f2db1c26cf36d508e"
+checksum_source = "mise-versions"
+url = "https://github.com/versity/versitygw/releases/download/v1.12.0/versitygw_v1.12.0_Linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/versity/versitygw/releases/assets/846510486"
+
+[tools."aqua:versity/versitygw"."platforms.linux-x64-musl"]
+checksum = "sha256:15b44981a0e50e3c96eaa44c416b396a12122fe3f625e71f2db1c26cf36d508e"
+checksum_source = "mise-versions"
+url = "https://github.com/versity/versitygw/releases/download/v1.12.0/versitygw_v1.12.0_Linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/versity/versitygw/releases/assets/846510486"
+
+[tools."aqua:versity/versitygw"."platforms.macos-arm64"]
+checksum = "sha256:82ac17ed41ab90feff4faf02c4e97ed9ef6bbfa5f20575171376deb54b40f6b3"
+checksum_source = "mise-versions"
+url = "https://github.com/versity/versitygw/releases/download/v1.12.0/versitygw_v1.12.0_Darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/versity/versitygw/releases/assets/846510269"
+
+[tools."aqua:versity/versitygw"."platforms.macos-x64"]
+checksum = "sha256:89f9e40c397aeeff7d83d9452782a42078210df14d29cd00b1d85144eff5aa9a"
+checksum_source = "mise-versions"
+url = "https://github.com/versity/versitygw/releases/download/v1.12.0/versitygw_v1.12.0_Darwin_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/versity/versitygw/releases/assets/846510488"
+
+[tools."aqua:versity/versitygw"."platforms.windows-x64"]
+checksum = "sha256:7781769570a5e85cdeb3bcb02f9206f51267a335a16bf536123e07397f45a31d"
+checksum_source = "mise-versions"
+url = "https://github.com/versity/versitygw/releases/download/v1.12.0/versitygw_v1.12.0_Windows_x86_64.zip"
+url_api = "https://api.github.com/repos/versity/versitygw/releases/assets/846510265"
+
 [[tools.gh]]
 version = "2.106.0"
 backend = "aqua:cli/cli"
